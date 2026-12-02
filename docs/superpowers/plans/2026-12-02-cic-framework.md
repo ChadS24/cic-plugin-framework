@@ -63,6 +63,10 @@ Consume: descriptor/constructor/destructor documentados en `docs/abi/cic-sh4.md`
   `tools/run_host_tests.py`. Solo host; sin cross-build ni coche.
 - [x] Implementar bootstrap con app nativa siempre construida si es posible,
   XML con botón Abrir y fallback fijo; sin acceso a HDD ni updateModel en factory.
+- [ ] Trampolines: registrar en factory un handler por ID reservado de CFW.xml
+  (acciones; eventos comp/ev y data update si el perfil los exporta), reenvío a
+  `dispatch` del runtime solo en ATTACHED. Añadir `dispatch` a `CicFwRuntimeV1`,
+  tests host de reenvío/ignorado y check ELF de imports opcionales vía dlsym.
 - [ ] Cargar runtime desde handler de apertura, validar/attach y llamar open explícito;
   medir que no dependa de un evento de foco ya pasado. Probar reintento cuando falta
   archivo y bloqueo de reintento cuando ya se cargó un ELF incompatible.
@@ -93,6 +97,10 @@ Consume: bootstrap y runtime de prueba de tarea 1.
   documentar layouts realmente observados, separando inferencias.
 - [ ] Crear fixtures para traducción de claves de app a IDs reservados y tests
   de selección vacía, selección fuera de rango y actualización del contenido.
+- [ ] Definir `CFW.xml` genérico: listas/detalle, N raAction/raDataModel, un
+  terminalUI con property 26, `vehicle.location` y actionEvent->hmiAction.
+  Fijar N e IDs con medida de bytes (objetivo +1-2 KiB). Validar en coche que el
+  terminalUI reservado recibe teclas sin módulo cargado (sin efectos).
 - [ ] Implementar `cic_ui.cpp` para las plantillas fijas, sin importar vtable ARM.
 - [ ] Validar en coche listas con 0, 1 y varios elementos, selección, BACK/MENU,
   vuelta a la app y actualización repetida. No ejecutar diagnóstico.

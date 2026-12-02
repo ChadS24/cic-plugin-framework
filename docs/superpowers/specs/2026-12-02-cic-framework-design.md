@@ -40,7 +40,7 @@ HmiMain
 
 El directorio corto `CFW` evita repetir los problemas históricos del escáner CIC con
 nombres largos. `CFW.so` exporta `pluginAppInfo`, construye una `bmw::PluginApp` nativa,
-registra un handler mínimo de «Abrir aplicaciones», que carga el runtime por ruta
+registra trampolines para todos los IDs reservados (ver "Trampolines"); el de «Abrir aplicaciones» carga el runtime por ruta
 absoluta desde HDD y le entrega un contexto prestado. Siempre
 devuelve la app nativa si pudo construirla, aunque falle el runtime. El XML fijo
 contiene el acceso y una pantalla inicial con texto de indisponibilidad por defecto.
@@ -67,6 +67,40 @@ si la actualización de listas se valida en CIC.
 El SDK ARM es una referencia, no prueba de compatibilidad. Si esta puerta falla,
 no se entrega un framework supuestamente dinámico: se revisa el diseño antes de
 implementar el catálogo. No se amplía silenciosamente el XML de flash por cada app.
+
+### XML genérico reservado (sin XML por app)
+
+`PluginApp::start` lee DescFile durante el bucle de arranque de HmiMain
+(LIBAPPFRAMEWORK_ANALISIS §8.1), antes de que hbdebug esté garantizado montado:
+el XML vive siempre en flash. Para no añadir un XML por app, `CFW.xml` declara un
+conjunto fijo de elementos reservados que el runtime asigna a módulos:
+
+| Reservado | Uso | Consumidor previsto |
+|---|---|---|
+| estado lista apps + lista elementos + detalle | plantillas SDK | apps SDK (Tarea 2) |
+| N `raAction` + N `raDataModel` | botones y textos con modelo | SDK y nativos |
+| 1 `terminalUI` con `property 26` | vídeo/teclas a pantalla completa | nativo (p. ej. AA) |
+| `raDataRequestModel vehicle.location` | posición del vehículo | nativo / servicio GPS |
+| `actionEvent` -> `hmiAction` | navegación desde código (`triggerEvent`) | runtime |
+
+El texto `text=` de botones es fijo; lo dinámico va en listas o etiquetas con modelo.
+Una app nativa no obtiene entrada propia en el menú principal: se abre desde la lista
+de "Apps" y navega a los estados reservados. N y los IDs exactos se fijan en Tarea 2
+con medida de bytes; coste previsto 1-2 KiB dentro del presupuesto de flash.
+Ampliar el conjunto reservado exige nueva versión del paquete de flash, no por app.
+
+### Trampolines de handlers en el bootstrap
+
+`addHandler` solo inserta en un mapa de `PluginApp` (+72) y `invokeCommand` lo busca
+en cada despacho (análisis estático), así que un registro tardío probablemente
+funciona, pero no hay prueba en coche y registrar desde dentro de un handler del
+mismo mapa podría reubicarlo durante el despacho. Por eso el bootstrap registra en
+la factory un trampolín para **cada** ID reservado de `CFW.xml`: acciones
+(`addHandler`), eventos de componente (`addHandler(comp, ev)`, si existe en el
+perfil) y data updates (`addDataUpdateHandler`, resuelto por dlsym, opcional).
+Cada trampolín reenvía `(tipo, id, Parcel prestado)` al runtime si está en ATTACHED
+y devuelve false sin efecto en otro caso. El runtime nunca llama a addHandler; los
+IDs reservados son la única superficie de eventos. Coste previsto: cientos de bytes.
 
 La creación arbitraria de estados/controles nativos, cargar XML adicionales en vivo
 y reutilizar el remoting A4A son investigación posterior, no requisitos de V1.

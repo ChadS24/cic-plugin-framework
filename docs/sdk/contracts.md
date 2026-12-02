@@ -21,6 +21,12 @@ el loader mantiene cargado hasta fin de proceso incluso un ELF cuyo descriptor r
 shutdown se ejecuta en el hilo HMI y cancela el uso de la app antes de destruirla.
 Los tamaños exactos y firmas C se fijan en la primera puerta de implementación.
 
+Eventos: el bootstrap registra trampolines para todos los IDs reservados en la factory
+y los reenvía con un callback del descriptor, previsto `dispatch(context, kind, id,
+parcel)` (kind = acción, evento de componente o data update; parcel prestado y opaco
+para apps SDK). Se añade como campo nuevo de `CicFwRuntimeV1` antes de congelar V1.
+El runtime no llama a addHandler.
+
 No hay un SDK de menús dentro del bootstrap. El descriptor propio de runtime no es
 pluginAppInfo y no utiliza sus palabras opacas para versionado.
 
