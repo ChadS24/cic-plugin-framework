@@ -2,7 +2,7 @@
 
 Framework autónomo de aplicaciones para BMW CIC HIGH, QNX 6.3.x / SH4 little-endian.
 
-**Estado: diseño; sin cargador ni runtime implementados y sin pruebas en vehículo.**
+**Estado: bootstrap y runtime de prueba compilan (Tarea 1, build + tests host); sin pruebas en vehículo.**
 
 Una instalación pequeña y estable en flash conecta el HMI original con un runtime
 actualizable desde el HDD. Las aplicaciones y servicios residen íntegramente en HDD.

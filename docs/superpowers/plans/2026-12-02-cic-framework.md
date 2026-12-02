@@ -61,17 +61,23 @@ Consume: descriptor/constructor/destructor documentados en `docs/abi/cic-sh4.md`
   (máquina de estados portable con dlopen inyectado: reintento si falta archivo,
   bloqueo tras ELF rechazado, sin dlclose), `tests/host/test_loader.c`,
   `tools/run_host_tests.py`. Solo host; sin cross-build ni coche.
-- [ ] Implementar bootstrap con app nativa siempre construida si es posible,
+- [x] Implementar bootstrap con app nativa siempre construida si es posible,
   XML con botón Abrir y fallback fijo; sin acceso a HDD ni updateModel en factory.
 - [ ] Cargar runtime desde handler de apertura, validar/attach y llamar open explícito;
   medir que no dependa de un evento de foco ya pasado. Probar reintento cuando falta
   archivo y bloqueo de reintento cuando ya se cargó un ELF incompatible.
 - [ ] Probar attach fallido antes del compromiso y errores degradados después del
   primer handler; no depender de unregister. Mantener todos los ELF cargados.
-- [ ] Implementar un runtime de prueba que solo registra el evento de página.
-- [ ] Añadir checks ELF: SH4/32/LE, pluginAppInfo 20 bytes, create+12/destroy+16,
+- [x] Implementar un runtime de prueba que solo registra el evento de página.
+- [x] Añadir checks ELF: SH4/32/LE, pluginAppInfo 20 bytes, create+12/destroy+16,
   dependencias sin stubs empaquetados y contador de bytes de flash <= 16384.
-- [ ] Ejecutar tests y cross-build; emitir recibo de tamaño sin afirmar prueba real.
+  Hecho 2026-12-02: `src/bootstrap/bootstrap.cpp`, `src/cic/cic_plugin_abi.h`,
+  `packaging/flash/CF.{xml,manifest}`, `src/runtime/probe.c` (log en
+  `/mnt/hbdebug/cicfw/probe.log`), `tools/build.py`, `tools/check_elf.py`.
+  Recibo de build: flash 5650 B (CF.so stripped 4644 B). Solo build: pendiente
+  latencia, arranque frío y fallback en coche. Dependencia MOST del manifest
+  copiada de AAP sin verificar si es necesaria.
+- [x] Ejecutar tests y cross-build; emitir recibo de tamaño sin afirmar prueba real.
 - [ ] En coche autorizado: arrancar en frío con runtime presente, ausente e
   incompatible. Comprobar navegación original y fallback; anotar firmware/hashes.
 - [ ] Medir latencia síncrona de active/dlopen en primera apertura con HDD frío; si

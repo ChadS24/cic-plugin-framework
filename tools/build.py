@@ -1,0 +1,131 @@
+#!/usr/bin/env python3
+"""Cross-build SH4 del bootstrap (flash) y runtime de prueba (HDD).
+
+Emite out/pkg/{flash,hdd} y out/receipt.txt. No despliega nada al vehículo.
+Toolchain: QNX 6.3 ntosh-*-3.3.5 (QNX_HOST/QNX_TARGET), igual que cic-aa-plugin.
+"""
+import hashlib
+import os
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / 'tools'))
+import check_elf  # noqa: E402
+
+# Bibliotecas reales en el coche: solo se generan stubs de enlace (nunca se empaquetan).
+PROVIDERS = {
+    'libCoreFramework.A.so': {
+        '_ZN3bmw11BasicStringIcEC1EPKc',
+        '_ZN3bmw11BasicStringIcED1Ev',
+    },
+    'libAppFramework.A.so': {
+        '_ZN3bmw9PluginAppC1ERNS_11IDispatcherENS_11BasicStringIcEERKNS_6BundleES7_',
+        '_ZN3bmw9PluginApp10addHandlerEjRKNS_8DelegateIbRKNS_6ParcelEvvvEE',
+        '_ZN3bmw9PluginApp11updateModelEjPKc',
+    },
+    'libecpp-ne.so.4': {'_Znwj'},
+}
+CFLAGS = ['-m4', '-ml', '-fPIC', '-Os', '-I' + str(ROOT / 'include'), '-I' + str(ROOT / 'src')]
+CXXFLAGS = CFLAGS + ['-fno-exceptions', '-fno-rtti', '-fcheck-new']
+
+
+def exe(name):
+    return name + '.exe' if os.name == 'nt' else name
+
+
+class Tool:
+    def __init__(self):
+        self.host = Path(os.environ.get('QNX_HOST', 'C:/QNX630/host/win32/x86'))
+        self.target = Path(os.environ.get('QNX_TARGET', 'C:/QNX630/target/qnx6'))
+        self.bin = self.host / 'usr/bin'
+        if not (self.bin / exe('ntosh-gcc-3.3.5')).exists():
+            raise SystemExit(f'QNX SH toolchain not found in {self.bin} (set QNX_HOST)')
+        self.env = os.environ.copy()
+        self.env.update(QNX_HOST=str(self.host), QNX_TARGET=str(self.target))
+        self.env['PATH'] = str(self.bin) + os.pathsep + self.env['PATH']
+        self.libc = self.target / 'shle/lib/libc.so.2'
+        self.libgcc = self.host / 'usr/lib/gcc-lib/sh-unknown-nto-qnx6.3.0/3.3.5/pic/libgcc.a'
+
+    def run(self, tool, args):
+        cmd = [str(self.bin / exe(tool))] + [str(a) for a in args]
+        for _ in range(10):  # el toolchain cygwin falla a veces en fork
+            r = subprocess.run(cmd, env=self.env, capture_output=True, text=True)
+            if r.returncode == 0:
+                return r.stdout + r.stderr
+            if not any(k in r.stderr for k in ('fork', 'heap allocated', 'died')):
+                break
+            time.sleep(0.3)
+        raise SystemExit(f'FAILED: {" ".join(cmd)}\n{r.stdout}{r.stderr}')
+
+
+def stub_lib(t, out, soname, names):
+    asm = out / (soname + '.s')
+    asm.write_text('.text\n.align 2\n' + ''.join(
+        f'.global {n}\n.type {n},@function\n{n}:\n .long 0\n' for n in sorted(names)))
+    t.run('ntosh-as', ['-little', '-o', out / (soname + '.o'), asm])
+    t.run('ntosh-ld', ['-EL', '-shared', '-soname', soname, '-o', out / soname, out / (soname + '.o')])
+    return out / soname
+
+
+def link(t, out_so, soname, objs, libs):
+    t.run('ntosh-ld', ['-EL', '-shared', '-soname', soname, '-z', 'defs', '-o', out_so]
+          + objs + libs + [t.libc, t.libgcc])
+    t.run('ntosh-strip', [out_so])
+    return out_so
+
+
+def main():
+    t = Tool()
+    out = ROOT / 'out'
+    b = out / 'build'
+    stubs = b / 'stubs'
+    for d in (b, stubs):
+        d.mkdir(parents=True, exist_ok=True)
+
+    loader_o = b / 'loader.o'
+    t.run('ntosh-gcc-3.3.5', CFLAGS + ['-c', ROOT / 'src/bootstrap/loader.c', '-o', loader_o])
+    boot_o = b / 'bootstrap.o'
+    t.run('ntosh-g++-3.3.5', CXXFLAGS + ['-c', ROOT / 'src/bootstrap/bootstrap.cpp', '-o', boot_o])
+    stub_libs = [stub_lib(t, stubs, so, names) for so, names in PROVIDERS.items()]
+    cf_so = link(t, b / 'CF.so', 'CF.so', [boot_o, loader_o], stub_libs)
+
+    probe_o = b / 'probe.o'
+    t.run('ntosh-gcc-3.3.5', CFLAGS + ['-c', ROOT / 'src/runtime/probe.c', '-o', probe_o])
+    rt_so = link(t, b / 'runtime.so', 'runtime.so', [probe_o], [])
+
+    pkg = out / 'pkg'
+    if pkg.exists():
+        shutil.rmtree(pkg)
+    flash, hdd = pkg / 'flash/CF', pkg / 'hdd/cicfw'
+    flash.mkdir(parents=True)
+    hdd.mkdir(parents=True)
+    shutil.copyfile(cf_so, flash / 'CF.so')
+    for n in ('CF.xml', 'CF.manifest'):
+        shutil.copyfile(ROOT / 'packaging/flash' / n, flash / n)
+    shutil.copyfile(rt_so, hdd / 'runtime.so')
+
+    errors = check_elf.check_bootstrap(flash / 'CF.so', set(PROVIDERS))
+    errors += check_elf.check_runtime(hdd / 'runtime.so')
+    total, lines = 0, []
+    for p in sorted(pkg.rglob('*')):
+        if p.is_file():
+            data = p.read_bytes()
+            if 'flash' in p.parts:
+                total += len(data)
+            lines.append(f'{len(data):8d}  {hashlib.sha256(data).hexdigest()}  {p.relative_to(pkg).as_posix()}')
+    if total > check_elf.FLASH_BUDGET:
+        errors.append(f'flash total {total} > {check_elf.FLASH_BUDGET}')
+    receipt = ['CIC framework build receipt (build only: NOT a car test)',
+               *lines, f'flash total bytes: {total} / {check_elf.FLASH_BUDGET}',
+               'checks: ' + ('OK' if not errors else 'FAIL'), *errors]
+    (out / 'receipt.txt').write_text('\n'.join(receipt) + '\n')
+    print('\n'.join(receipt))
+    return 1 if errors else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
