@@ -80,14 +80,14 @@ conjunto fijo de elementos reservados que el runtime asigna a módulos:
 | estado lista apps + lista elementos + detalle | plantillas SDK | apps SDK (Tarea 2) |
 | N `raAction` + N `raDataModel` | botones y textos con modelo | SDK y nativos |
 | 1 `terminalUI` con `property 26` | vídeo/teclas a pantalla completa | nativo (p. ej. AA) |
-| `raDataRequestModel vehicle.location` | posición del vehículo | nativo / servicio GPS |
+| 14 `raDataRequestModel` (230-243): `vehicle.*` location/speed/parkingbrake/speedlock/acceleration/mileage_in_km/tankrange/vin, `mmi.*` language/units/timezone, DateTime, `office.*` messagescount/tts | datos del vehículo y HMI | runtime, nativos y servicios |
 | `actionEvent` -> `hmiAction` | navegación desde código (`triggerEvent`) | runtime |
 
 El texto `text=` de botones es fijo; lo dinámico va en listas o etiquetas con modelo.
 Una app nativa no obtiene entrada propia en el menú principal: se abre desde la lista
 de "Apps" y navega a los estados reservados. N y los IDs exactos se fijan en Tarea 2
 con medida de bytes; coste previsto 1-2 KiB dentro del presupuesto de flash.
-Ampliar el conjunto reservado exige nueva versión del paquete de flash, no por app.
+Ampliar el conjunto reservado exige nueva versión del paquete de flash, no por app.`nLos tipos de datos son todos los encontrados (XML BMW extraído + strings de HmiMain);`nacceleration, mileage_in_km, tankrange y vin solo aparecen en el binario. Si un tipo`ndesconocido hace que HmiMain rechace CFW.xml, retirarlo (prueba de coche Tarea 1).
 
 ### Trampolines de handlers en el bootstrap
 

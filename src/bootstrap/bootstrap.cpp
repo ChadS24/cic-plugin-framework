@@ -34,7 +34,7 @@ struct Tramp {
     uint32_t kind;
     uint32_t id;
 };
-static Tramp g_tramps[CF_ACTION_COUNT + 1];
+static Tramp g_tramps[CF_ACTION_COUNT + CF_DATA_COUNT];
 
 static const char *fallback_text(CicFwStatus rc)
 {
@@ -79,14 +79,16 @@ static void register_trampolines(bmw::PluginApp *app)
     }
     void *self = dlopen(0, 2);
     void *sym = self ? dlsym(self, kAddDataUpdate) : 0;
-    if (sym) {
-        Tramp *t = &g_tramps[CF_ACTION_COUNT];
+    if (!sym)
+        return;
+    AddDataUpdateHandler add;
+    __builtin_memcpy(&add, &sym, sizeof add); /* gcc 3.3 prohíbe el cast directo */
+    for (i = 0; i < CF_DATA_COUNT; ++i) {
+        Tramp *t = &g_tramps[CF_ACTION_COUNT + i];
         t->kind = CICFW_EV_DATA_UPDATE;
-        t->id = CF_DATA_LOCATION;
+        t->id = CF_DATA_FIRST + i;
         h.object = t;
-        AddDataUpdateHandler add;
-        __builtin_memcpy(&add, &sym, sizeof add); /* gcc 3.3 prohíbe el cast directo */
-        add(app, CF_DATA_LOCATION, h);
+        add(app, CF_DATA_FIRST + i, h);
     }
 }
 

@@ -83,7 +83,11 @@ def reserved_ids():
     text = (ROOT / 'src/bootstrap/reserved.h').read_text()
     v = {k: int(n) for k, n in re.findall(r'#define (CF_\w+)\s+(\d+)u', text)}
     actions = {v['CF_ACTION_OPEN']} | set(range(v['CF_ACTION_FIRST'], v['CF_ACTION_FIRST'] + v['CF_ACTION_COUNT']))
-    return actions, {v['CF_MODEL_STATUS']}
+    data = {int(i): t for i, t in re.findall(r'^\s*\*\s+(\d{3})\s+(\S+)\s+(?:xml|bin)\s*$', text, re.M)}
+    expect = set(range(v['CF_DATA_FIRST'], v['CF_DATA_FIRST'] + v['CF_DATA_COUNT']))
+    if set(data) != expect:
+        raise SystemExit(f'reserved.h CF_DATA_TYPES table {sorted(data)} != range {sorted(expect)}')
+    return actions, {v['CF_MODEL_STATUS']}, data
 
 
 def check_xml(path):
@@ -92,8 +96,11 @@ def check_xml(path):
     root = ET.parse(path).getroot()
     xa = {int(e.get('id')) for e in root.iter('raAction')}
     xm = {int(e.get('id')) for e in root.iter('raDataModel')}
-    actions, models = reserved_ids()
+    actions, models, data = reserved_ids()
+    xd = {int(e.get('id')): e.get('modelType') for e in root.iter('raDataRequestModel')}
     errs = []
+    if xd != data:
+        errs.append(f'CFW.xml raDataRequestModel {sorted(set(xd.items()) ^ set(data.items()))} out of sync with reserved.h')
     if xa != actions:
         errs.append(f'CFW.xml raAction {sorted(xa ^ actions)} out of sync with reserved.h')
     if xm != models:
