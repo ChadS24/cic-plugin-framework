@@ -37,7 +37,7 @@ no implementar la segunda fase asumiendo resultados de coche inexistentes.
 | Área | Archivos | Responsabilidad |
 |---|---|---|
 | ABI privado | `src/cic/cic_plugin_abi.h` | declaraciones mínimas CIC, fuera SDK público |
-| Bootstrap | `src/bootstrap/bootstrap.cpp`, `packaging/flash/CF.*` | factory, fallback y puente runtime |
+| Bootstrap | `src/bootstrap/bootstrap.cpp`, `packaging/flash/CFW.*` | factory, fallback y puente runtime |
 | Build | `tools/build.py`, `tools/check_elf.py`, `tools/report_size.py` | reproducibilidad, ABI y presupuesto |
 | SDK | `include/cicfw/runtime.h`, `include/cicfw/module.h` | contratos C versionados |
 | Adaptador | `src/runtime/cic_ui.cpp`, `src/runtime/runtime.cpp` | host HMI y ciclo de vida |
@@ -72,9 +72,9 @@ Consume: descriptor/constructor/destructor documentados en `docs/abi/cic-sh4.md`
 - [x] Añadir checks ELF: SH4/32/LE, pluginAppInfo 20 bytes, create+12/destroy+16,
   dependencias sin stubs empaquetados y contador de bytes de flash <= 16384.
   Hecho 2026-12-02: `src/bootstrap/bootstrap.cpp`, `src/cic/cic_plugin_abi.h`,
-  `packaging/flash/CF.{xml,manifest}`, `src/runtime/probe.c` (log en
+  `packaging/flash/CFW.{xml,manifest}`, `src/runtime/probe.c` (log en
   `/mnt/hbdebug/cicfw/probe.log`), `tools/build.py`, `tools/check_elf.py`.
-  Recibo de build: flash 5650 B (CF.so stripped 4644 B). Solo build: pendiente
+  Recibo de build: flash 5650 B (CFW.so stripped 4644 B). Solo build: pendiente
   latencia, arranque frío y fallback en coche. Dependencia MOST del manifest
   copiada de AAP sin verificar si es necesaria.
 - [x] Ejecutar tests y cross-build; emitir recibo de tamaño sin afirmar prueba real.
@@ -124,7 +124,7 @@ Produce: app de estado instalada solo en HDD, actualizable con rollback.
 Consume: catálogo y SDK de tarea 3; no requiere EDIABAS.
 
 - [ ] Crear ejemplo que publique lista y detalle mediante SDK, sin clases BMW.
-- [ ] Añadir tests de paquete: solo CF fijo en flash, módulos en HDD, ausencia de
+- [ ] Añadir tests de paquete: solo CFW fijo en flash, módulos en HDD, ausencia de
   stubs/PRG/claves, hashes de readback y selección active válida/inválida.
 - [ ] Implementar empaquetado y recibo de releases. No desplegar automáticamente.
 - [ ] Validar en coche: nueva app por HDD/refresco, reinicio para versión ya cargada,

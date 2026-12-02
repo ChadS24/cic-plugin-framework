@@ -15,7 +15,7 @@ código externo. Antes de importar código fijar revisión, licencia y atribucio
 | CPU/toolchain | ARM, QNX 6.5 | SH4 LE, herramientas 6.3 existentes |
 | pluginAppInfo | descriptor 24 B documentado | layout usado 20 B, create+12/destroy+16 |
 | Clase PluginApp | vtable/layout reconstruidos NBT | usar declaración CIC funcional; no trasplantar |
-| Carga | directorios y convenciones ID5 | EFS_RO/CF + runtime HDD |
+| Carga | directorios y convenciones ID5 | EFS_RO/CFW + runtime HDD |
 | Conector | ejemplo Etch | verificar patrón local CIC existente |
 | UI dinámica | modelos y propiedades de XML | validar listas CIC; no asumir creación arbitraria |
 | Scheduling | post/Runnable NBT | verificar símbolos/ciclo de vida CIC antes de usar |

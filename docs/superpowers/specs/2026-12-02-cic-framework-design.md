@@ -30,7 +30,7 @@ una decisión propuesta por el diseño, no una opción de recuperación ya proba
 
 ```text
 HmiMain
-  -> CF.manifest + CF.xml + CF.so                 FLASH
+  -> CFW.manifest + CFW.xml + CFW.so                 FLASH
        -> releases/<version>/libcicfw.so         HDD, dentro de HmiMain
             -> adaptador CIC + catálogo + UI
             -> apps/<id>/<version>/module.so     HDD, dentro de HmiMain
@@ -38,8 +38,8 @@ HmiMain
                        -> diagnóstico C++ -> servidor CIC existente
 ```
 
-El directorio corto `CF` evita repetir los problemas históricos del escáner CIC con
-nombres largos. `CF.so` exporta `pluginAppInfo`, construye una `bmw::PluginApp` nativa,
+El directorio corto `CFW` evita repetir los problemas históricos del escáner CIC con
+nombres largos. `CFW.so` exporta `pluginAppInfo`, construye una `bmw::PluginApp` nativa,
 registra un handler mínimo de «Abrir aplicaciones», que carga el runtime por ruta
 absoluta desde HDD y le entrega un contexto prestado. Siempre
 devuelve la app nativa si pudo construirla, aunque falle el runtime. El XML fijo

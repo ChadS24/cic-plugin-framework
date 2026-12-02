@@ -20,7 +20,7 @@ void *dlsym(void *, const char *);
 
 #define CF_RUNTIME_PATH "/mnt/hbdebug/cicfw/runtime.so"
 
-/* IDs reservados de packaging/flash/CF.xml */
+/* IDs reservados de packaging/flash/CFW.xml */
 enum { CF_ACTION_OPEN = 101, CF_MODEL_STATUS = 102 };
 
 static void *op_load(void *, const char *path) { return dlopen(path, 2 /* RTLD_NOW */); }

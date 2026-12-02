@@ -3,10 +3,10 @@
 ## Flash, una vez
 
 ```text
-/mnt/EFS_RO/Hmi/data/ro/Plugins/CF/
-  CF.manifest
-  CF.xml
-  CF.so
+/mnt/EFS_RO/Hmi/data/ro/Plugins/CFW/
+  CFW.manifest
+  CFW.xml
+  CFW.so
 ```
 
 El manifiesto utilizará las rutas y conector local que se confirmen con la referencia
@@ -43,5 +43,5 @@ solo durabilidad. La versión ya cargada se mantiene hasta el reinicio.
 
 Rollback: restaurar active anterior y reiniciar. Si falta HDD o runtime: UI básica
 local; restaurar desde USB sin reinstalar flash. Para retirar el framework: restaurar
-el inventario previo de su directorio CF y reiniciar, conservando el resto de plugins.
+el inventario previo de su directorio CFW y reiniciar, conservando el resto de plugins.
 Todos estos pasos son procedimientos propuestos, no un instalador ejecutable.
