@@ -38,6 +38,16 @@ Cada app crea como máximo una instancia en V1; open/close pueden repetirse.
 Orden: query -> validación -> create -> (open -> event* -> close)* -> destroy.
 destroy ocurre durante cierre del runtime, sin descargar el ELF.
 
+## Niveles de módulo
+
+Ver diseño, "Niveles de módulo y modelo de confianza". En el descriptor de módulo:
+- Sin `CICFW_CAP_NATIVE`: el módulo solo usa `CicFwHostV1`. El runtime no le
+  entrega handles BMW.
+- Con `CICFW_CAP_NATIVE`: el descriptor incluye perfil HmiMain requerido. Si no
+  coincide con el detectado, estado incompatible y ningún callback. El runtime le da
+  el handle nativo prestado; el módulo restaura todo parche en close/destroy.
+- Ninguno de los dos está aislado: un módulo cargado tiene el acceso de HmiMain.
+  Solo módulos propios revisados. V1 implementa únicamente el nivel SDK.
 ## Datos y propiedad
 
 - API C con enteros de ancho fijo y estructuras con tamaño explícito.

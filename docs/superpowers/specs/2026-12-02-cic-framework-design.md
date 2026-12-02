@@ -81,6 +81,26 @@ tamaño de estructura y capacidades. Las versiones mayores desconocidas se recha
 antes de invocar callbacks. No se exponen detalles de layout de BMW a las apps.
 Ver documentos de ABI y contratos para propiedad y ciclo de vida.
 
+### Niveles de módulo y modelo de confianza
+
+Runtime y módulos se cargan con dlopen dentro de HmiMain: mismo proceso, permisos
+y memoria que el HMI. No hay aislamiento; cualquier módulo cargado puede técnicamente
+llamar símbolos o direcciones privadas, igual que Android Auto. Un fallo derriba
+HmiMain. La política limita lo que el framework soporta, no lo que el código puede hacer:
+
+1. **SDK** (por defecto): solo `CicFwHostV1`. Sin tipos BMW ni perfil de firmware;
+   portable entre variantes CIC soportadas por el runtime.
+2. **Nativo** (confianza): declara `CICFW_CAP_NATIVE` y un perfil HmiMain exacto.
+   El runtime solo lo carga si el perfil detectado coincide; si no, aparece como
+   no disponible sin invocar callbacks. Puede usar ABI privada (hooks, vídeo, teclas,
+   datos de vehículo) bajo su propia responsabilidad: comprobación de firmas antes de
+   cada parche, restauración en close/destroy y ejecución en el hilo correcto.
+
+Solo módulos propios revisados en ambos niveles; no se cargan módulos de terceros.
+Lo que varios módulos nativos repitan se promueve a capacidad del SDK con sus
+comprobaciones de perfil centralizadas en el adaptador. V1 implementa solo el nivel SDK;
+el nivel nativo se diseña tras las puertas de Tarea 2.
+
 ## Ciclo de vida y fallos
 
 1. HMI crea la app nativa y registra el handler de apertura. No lee HDD ni carga
