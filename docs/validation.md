@@ -15,6 +15,7 @@ Ninguna puerta de coche pasada. Columna Estado: solo evidencia de build/host.
 | Rollback | activar versión anterior y reiniciar sin cambiar flash | durabilidad a corte eléctrico | no iniciado |
 | Trampolines/eventos | botón Prueba -> `disp 1 0110` en probe.log; data updates con perfil que exporte addDataUpdateHandler | semántica de cada Parcel | tests host; coche pendiente |
 | XML reservado | `Apps` visible con XML completo; si no, con XML seguro | uso real de cada modelType | check_xml en build |
+| LVGL autónomo | demo real en memoria, límites/stride/BGRA/RGB565, alternancia VFB/fallos, ELF SH4 ejecutable | visibilidad, fluidez o recuperación real en CIC | host/build OK; coche pendiente; ver gfx-lvgl.md |
 
 Pruebas host para validadores y secuencias de callbacks con mocks; no emular clases
 BMW inventando layouts. Pruebas ELF separadas de tests host. Recibos de coche con

@@ -146,17 +146,25 @@ Consume: catálogo y SDK de tarea 3; no requiere EDIABAS.
 
 ### gfx LVGL (overlay por layermanager)
 
-Diseño: sección "Proyecto posterior: gfx LVGL". Empieza tras la puerta de Tarea 1
-(terminalUI/trampolines en coche); cada paso con recibo de coche antes del siguiente.
+Diseño: sección "Proyecto posterior: gfx LVGL". El 2026-12-02 el usuario autorizó
+adelantar el port/build con una demo autónoma en HDD. La integración con CFW y las
+afirmaciones de compatibilidad siguen condicionadas a las puertas de coche.
+
+- [x] Preparación local autónoma: LVGL 8.3.11 fijado, alias C99 para QNX 6.3,
+  `src/gfx/` con adaptador privado GF/lmgr, pruebas de límites/VFB y render LVGL
+  real en host; ejecutable SH4 y paquete manual con recuperación/recibo.
+  Ver [plan de demo](2026-12-02-lvgl-demo.md) y [uso/validación](../../gfx-lvgl.md).
 
 - [x] Paso 0: overlay lmgr en coche (aapsplash del instalador AA, cid 300, VFB doble
   buffer, restaurar {256}). Hecho en cic-aa-plugin PR #34, sin parpadeo.
 - [ ] Paso 1: `src/gfx/lmgr.c` propio (connect/register/getvfb/update/show/restore),
   reimplementado a partir de lo aprendido en aapsplash, sin depender de cic-aa-plugin.
+  Implementado y probado en host/build; checkbox abierto por validación de coche.
   Prueba coche: rectángulo con HMI en uso normal 60 s; registrar si 256 vuelve
   delante y con qué frecuencia; restauración tras SIGTERM/SIGKILL del proceso.
-- [ ] Paso 2: port LVGL (v9 con -std=gnu99 o v8.3): flush a todas las superficies
-  VFB, verificación de orden de píxel, tick con clock_gettime. Medir fps, CPU y RAM
+- [ ] Paso 2: port LVGL 8.3.11 con gnu99: flush a todas las superficies VFB,
+  verificación de orden de píxel, tick con clock_gettime. Port local compilado;
+  checkbox abierto por verificación de coche/rendimiento. Medir fps, CPU y RAM
   en coche con una pantalla demo; objetivo animación fluida sin afectar al HMI.
 - [ ] Paso 3: entrada: teclas de terminalUI reservado -> runtime -> memoria
   compartida -> indev encoder LVGL. Tests host del protocolo de teclas.

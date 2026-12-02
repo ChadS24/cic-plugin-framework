@@ -9,6 +9,8 @@ OUT = ROOT / "out" / "host"
 
 TESTS = {
     "test_loader": ["tests/host/test_loader.c", "src/bootstrap/loader.c"],
+    "test_gfx_pixels": ["tests/host/test_gfx_pixels.c", "src/gfx/pixels.c"],
+    "test_gfx_lmgr": ["tests/host/test_gfx_lmgr.c", "src/gfx/lmgr.c", "src/gfx/pixels.c"],
 }
 
 FLAGS = ["-std=c89", "-pedantic", "-Wall", "-Wextra", "-Werror", "-O1",
@@ -27,6 +29,10 @@ def main() -> int:
             continue
         if subprocess.call([str(exe)]) != 0:
             rc = 1
+    if subprocess.call([sys.executable, str(ROOT / 'tests/host/test_gfx_tools.py')]) != 0:
+        rc = 1
+    if subprocess.call([sys.executable, str(ROOT / 'tests/host/test_gfx_launcher.py')]) != 0:
+        rc = 1
     return rc
 
 

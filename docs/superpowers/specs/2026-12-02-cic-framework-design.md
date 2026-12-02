@@ -113,6 +113,12 @@ Gráficos propios a pantalla completa con LVGL (MIT, C) en un **proceso aparte**
 HDD, `cicfw-gfx`, dibujando por encima del HMI mediante el cliente del layermanager.
 Un fallo del proceso no derriba HmiMain. No forma parte de V1.
 
+Actualización 2026-12-02: el usuario autoriza adelantar una demo autónoma de LVGL
+en HDD antes de las puertas de coche del framework. Implementación local en
+`src/gfx/`, LVGL 8.3.11 fijado por commit y SHA256, adaptador GF privado y launcher
+manual de recuperación. No cambia el contrato V1 ni declara superadas las pruebas
+de vehículo; [detalles y límites](../../gfx-lvgl.md).
+
 Base ya probada en coche (cic-aa-plugin, aapsplash del instalador, PR #34, 2b79e8e):
 `lmgrComponentConnect` -> `lmgrRegisterDisplayable(cid 300, w, h)` -> `lmgrGetVfb`
 (VFB doble buffer: pintar todas las superficies, si no hay franjas/parpadeo) ->

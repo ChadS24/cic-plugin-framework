@@ -8,12 +8,14 @@
 - [IDEmu issue #5](https://github.com/herrbimmer/IDEmu/issues/5): apps propias en CIC
   emulado (QEMU SH7785) con LVGL sobre layermanager (`lmgr*`). Solo emulador. Licencia
   PolyForm Noncommercial: referencia de técnica, no copiar código. Ver proyecto gfx LVGL.
-- [LVGL](https://github.com/lvgl/lvgl) (MIT): candidato para el proyecto gfx; fijar versión
-  (v9 con gnu99 o v8.3) y atribución antes de importarlo.
+- [LVGL](https://github.com/lvgl/lvgl) (MIT): port autónomo fijado en 8.3.11,
+  commit `74d0a816a440eea53e030c4f1af842a94f7ce3d3`. Hash en
+  `tools/lvgl.lock.json`; licencia upstream incluida en el paquete gfx.
 - [EdiabasLib](https://github.com/uholeschak/ediabaslib): referencia para futuro intérprete diagnóstico C++ reducido.
 
-Consultados el 2026-12-02 sobre main; no se ha fijado un commit upstream ni copiado
-código externo. Antes de importar código fijar revisión, licencia y atribuciones.
+Consultados el 2026-12-02. Solo LVGL está fijado y se descarga para build a la caché
+ignorada `out/deps`; no se importa código de los otros proyectos. La revisión,
+licencia y atribución de cada nueva dependencia deben fijarse antes de importarla.
 
 | Tema | NBT EVO toolkit | Decisión CIC |
 |---|---|---|

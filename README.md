@@ -18,7 +18,7 @@ No requiere teléfono, PC ni servidor externo durante su funcionamiento.
 | Runtime de prueba `runtime.so` (log en HDD) | compila |
 | Instalador USB, prueba en coche Tarea 1 | **pendiente** |
 | Listas nativas, catálogo, SDK de módulos (Tareas 2-4) | diseño |
-| gfx LVGL por layermanager | proyecto posterior planificado |
+| gfx LVGL por layermanager | demo autónoma SH4 + render real en host; coche pendiente |
 
 **Nada se ha probado en vehículo.** Un build o un test host no demuestran
 compatibilidad (ver [validación](docs/validation.md)).
@@ -40,6 +40,8 @@ tests/host/                    tests C89 del loader (gcc nativo)
 tools/build.py                 cross-build SH4, strip, checks y recibo
 tools/check_elf.py             checks ELF sin toolchain
 tools/run_host_tests.py        compila y ejecuta tests host
+src/gfx/                      LVGL, framebuffer y adaptador privado GF/lmgr
+tools/build_gfx.py             demo autónoma HDD; --host-test para render en memoria
 docs/                          diseño, ABI, contratos, despliegue, validación, plan
 ```
 
@@ -66,6 +68,17 @@ enlazadas por stubs; `addDataUpdateHandler` se importa directo; hay constructore
 estáticos; los IDs de `CFW.xml` no coinciden con `reserved.h`; o flash > 16384 B.
 Los stubs de enlace nunca se empaquetan. **build.py no despliega nada al coche.**
 
+Demo gráfica independiente (LVGL 8.3.11 fijado por commit/SHA256, licencia MIT):
+
+```powershell
+python tools/build_gfx.py --host-test
+python tools/build_gfx.py
+```
+
+Genera `out/cicfw-gfx-demo.zip`: ejecutable HDD, launcher manual con recuperación,
+licencia y recibo. No se instala automáticamente ni se integra aún con iDrive/CFW.
+Ver [uso, ABI gráfica y pendientes reales](docs/gfx-lvgl.md).
+
 ## Lectura
 
 - [Diseño y decisiones](docs/superpowers/specs/2026-12-02-cic-framework-design.md)
@@ -76,6 +89,7 @@ Los stubs de enlace nunca se empaquetan. **build.py no despliega nada al coche.*
 - [Validación y límites](docs/validation.md)
 - [Referencias y límites de reutilización](docs/references.md)
 - [Orden de implementación](docs/superpowers/plans/2026-12-02-cic-framework.md)
+- [Port LVGL autónomo](docs/gfx-lvgl.md)
 - [Reglas para agentes](AGENTS.md)
 
 ## Decisiones principales

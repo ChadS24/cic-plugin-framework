@@ -1,0 +1,15 @@
+#ifndef CF_GFX_QNX_BACKEND_H
+#define CF_GFX_QNX_BACKEND_H
+#include "lmgr.h"
+typedef struct {
+    void *dev, *display;
+    void *handles[CF_GFX_MAX_BUFFERS + 1];
+    int sid[CF_GFX_MAX_BUFFERS + 1];
+    const char *owner_path;
+    int restore_failed;
+} CfQnxGfx;
+extern const CfLmgrOps cf_qnx_lmgr_ops;
+int cf_qnx_gfx_init(CfQnxGfx *, int *, int *);
+void cf_qnx_gfx_finish(CfQnxGfx *);
+int cf_qnx_gfx_restore(const char *owner_path);
+#endif
