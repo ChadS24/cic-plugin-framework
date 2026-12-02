@@ -10,3 +10,6 @@
 - Las llamadas HMI se ejecutan en el hilo HMI validado; diagnóstico y E/S bloqueante van fuera.
 - No incluir firmware, PRG, credenciales ni claves del usuario en Git.
 - No desplegar al vehículo como parte de una compilación. Emitir paquetes y recibos revisables.
+- Cada cambio de código actualiza en el mismo commit: tabla de estado del README,
+  checkboxes del plan, contratos si cambia una firma y validación si cambia una puerta.
+- Mantener `reserved.h` y `CFW.xml` sincronizados (build.py lo verifica).

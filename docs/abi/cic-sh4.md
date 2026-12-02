@@ -46,6 +46,29 @@ delete de una declaración incompleta ni un allocator C++ diferente.
 y la ruta de handlers Parcel. No imponer esa exportación como dependencia del loader.
 updateModel no debe ejecutarse desde create antes de que el adaptador esté iniciado.
 
+## Uso en este repositorio (`src/cic/cic_plugin_abi.h`)
+
+Solo se declaran: ctor de PluginApp, `addHandler(unsigned, Delegate)`,
+`updateModel(unsigned, const char*)`, ctor/dtor de `BasicString<char>` y
+`operator new` (`_Znwj`, libecpp-ne.so.4). Asserts de compilación: punteros 32 bits,
+Delegate 8 B, `CicPluginAppInfo` 20 B. Bibliotecas enlazadas por stubs (nunca
+empaquetados): libCoreFramework.A.so, libAppFramework.A.so, libecpp-ne.so.4; real: libc.so.2.
+
+Datos de libAppFramework relevantes (`../04_analysis/LIBAPPFRAMEWORK_ANALISIS.md`, estático):
+- `Delegate::empty()` es cierto si object o stub son 0: el object puede ser cualquier
+  puntero no nulo. Los trampolines usan como object una entrada `{kind, id}` propia.
+- `addHandler(id, d)` inserta en un mapa de PluginApp (+72); `invokeCommand` lo busca en
+  cada despacho y devuelve 0 si no hay handler.
+- `addDataUpdateHandler(id, d)` (mapa +120) **no se importa**: se resuelve con
+  `dlsym(dlopen(0, 2), ...)` como hace AAPlugin con `vehicle.location`; si falta, los
+  data updates no se registran. check_elf rechaza una importación directa.
+- `PluginApp::start` lee DescFile en el bucle de arranque de HmiMain (§8.1): el XML
+  debe estar en flash.
+
+HmiMain no ejecuta constructores estáticos de plugins (lección cic-aa-plugin v25):
+globales solo POD con inicialización cero o constante; check_elf rechaza `.ctors`.
+gcc 3.3.5 prohíbe convertir `void*` a puntero a función: usar memcpy.
+
 ## Herramientas
 
 Base existente: `ntosh-g++-3.3.5`, `-m4 -ml -fPIC -Os -fno-exceptions -fno-rtti`.

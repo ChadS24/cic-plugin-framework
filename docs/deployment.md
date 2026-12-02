@@ -9,9 +9,21 @@
   CFW.so
 ```
 
-El manifiesto utilizará las rutas y conector local que se confirmen con la referencia
-CIC. No importar Etch ni rutas ID5 del NBT. La variante con override ro requiere
+El manifiesto (`packaging/flash/CFW.manifest`) usa rutas absolutas
+`/usr/Hmi/data/ro/Plugins/CFW/` (HmiMain resuelve contra getRo(), no /mnt/EFS_RO)
+y la dependencia `pluginAppConnector` MOST/0 copiada de AAP; su necesidad para una
+app no-AA está sin verificar. La flash ocupa hoy 7339 B (recibo de build, no df real).
+No importar Etch ni rutas ID5 del NBT. La variante con override ro requiere
 comprobar la ubicación real del descriptor y manifiesto antes de instalar.
+
+## Tarea 1 (prueba de coche, provisional)
+
+El bootstrap actual carga una ruta fija `/mnt/hbdebug/cicfw/runtime.so` (runtime de
+prueba) y el probe escribe `/mnt/hbdebug/cicfw/probe.log` (attach, open, `disp k id`,
+shutdown). El selector `active`/`releases` de abajo sustituye esa ruta en Tarea 3.
+El USB de prueba llevará dos XML: completo (14 data request models) y seguro (sin los
+4 tipos solo vistos en el binario: acceleration, mileage_in_km, tankrange, vin), por si
+HmiMain rechaza el completo y `Apps` no aparece en el menú. Instalador: pendiente.
 
 ## HDD
 

@@ -5,6 +5,11 @@
 - [Runtime NBT](https://github.com/vandelayautollc/nbt-evo-toolkit/blob/main/capabilities/plugins/docs/06-runtime-api-reference.md).
 - [Manifiesto NBT](https://github.com/vandelayautollc/nbt-evo-toolkit/blob/main/capabilities/plugins/docs/02-manifest-format.md).
 - [iDriveDeck](https://github.com/inotbarnacle/iDriveDeck): referencia de aplicaciones futuras.
+- [IDEmu issue #5](https://github.com/herrbimmer/IDEmu/issues/5): apps propias en CIC
+  emulado (QEMU SH7785) con LVGL sobre layermanager (`lmgr*`). Solo emulador. Licencia
+  PolyForm Noncommercial: referencia de técnica, no copiar código. Ver proyecto gfx LVGL.
+- [LVGL](https://github.com/lvgl/lvgl) (MIT): candidato para el proyecto gfx; fijar versión
+  (v9 con gnu99 o v8.3) y atribución antes de importarlo.
 - [EdiabasLib](https://github.com/uholeschak/ediabaslib): referencia para futuro intérprete diagnóstico C++ reducido.
 
 Consultados el 2026-12-02 sobre main; no se ha fijado un commit upstream ni copiado

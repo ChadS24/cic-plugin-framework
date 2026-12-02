@@ -1,12 +1,70 @@
-# CIC Plugin Framework
+# CIC Plugin Framework (CFW)
 
 Framework autónomo de aplicaciones para BMW CIC HIGH, QNX 6.3.x / SH4 little-endian.
 
-**Estado: bootstrap y runtime de prueba compilan (Tarea 1, build + tests host); sin pruebas en vehículo.**
-
-Una instalación pequeña y estable en flash conecta el HMI original con un runtime
-actualizable desde el HDD. Las aplicaciones y servicios residen íntegramente en HDD.
+Una instalación pequeña y estable en flash (`CFW`) conecta el HMI original con un
+runtime actualizable desde el HDD. Las aplicaciones y servicios residen en HDD.
 No requiere teléfono, PC ni servidor externo durante su funcionamiento.
+
+## Estado (2026-12-02)
+
+| Parte | Estado |
+|---|---|
+| Diseño, contratos, plan | escritos; ver "Lectura" |
+| Contrato bootstrap -> runtime (`include/cicfw/runtime.h`) | implementado, no congelado |
+| Loader portable (`src/bootstrap/loader.c`) | implementado; tests host pasan |
+| Bootstrap `CFW.so` + `CFW.xml` + `CFW.manifest` | compila SH4; checks ELF/XML OK |
+| Trampolines de IDs reservados (acciones 110-117, datos 230-243) | compila; sin prueba de coche |
+| Runtime de prueba `runtime.so` (log en HDD) | compila |
+| Instalador USB, prueba en coche Tarea 1 | **pendiente** |
+| Listas nativas, catálogo, SDK de módulos (Tareas 2-4) | diseño |
+| gfx LVGL por layermanager | proyecto posterior planificado |
+
+**Nada se ha probado en vehículo.** Un build o un test host no demuestran
+compatibilidad (ver [validación](docs/validation.md)).
+
+Último recibo de build: flash **7339 / 16384 B** (CFW.so stripped 5128 B,
+CFW.xml 1707 B, CFW.manifest 504 B); runtime de prueba 2820 B en HDD.
+
+## Estructura
+
+```text
+include/cicfw/runtime.h        contrato C bootstrap -> runtime (público)
+src/cic/cic_plugin_abi.h       declaraciones privadas BMW/CIC (solo bootstrap/adaptador)
+src/bootstrap/loader.{h,c}     máquina de estados de carga, portable, testeable en host
+src/bootstrap/bootstrap.cpp    plugin nativo: factory, Abrir, trampolines, destroy
+src/bootstrap/reserved.h       IDs reservados de CFW.xml (+ tabla id -> modelType)
+src/runtime/probe.c            runtime de prueba: registra attach/open/dispatch/shutdown
+packaging/flash/CFW.*          XML y manifest instalados en flash
+tests/host/                    tests C89 del loader (gcc nativo)
+tools/build.py                 cross-build SH4, strip, checks y recibo
+tools/check_elf.py             checks ELF sin toolchain
+tools/run_host_tests.py        compila y ejecuta tests host
+docs/                          diseño, ABI, contratos, despliegue, validación, plan
+```
+
+## Uso
+
+Tests host (cualquier gcc; C89 estricto con `-Werror`):
+
+```powershell
+python tools/run_host_tests.py
+```
+
+Cross-build (QNX 6.3 SH toolchain `ntosh-*-3.3.5`; `QNX_HOST`/`QNX_TARGET`,
+por defecto `C:/QNX630/...`, igual que cic-aa-plugin):
+
+```powershell
+python tools/build.py
+```
+
+Salida en `out/` (ignorado por git): `out/pkg/flash/CFW/`, `out/pkg/hdd/cicfw/` y
+`out/receipt.txt` con tamaños, SHA256 y resultado de checks. El build falla si:
+el ELF no es SH4/ELF32/LE/ET_DYN; `pluginAppInfo` no mide 20 B o +12/+16 no
+apuntan a create/destroy; hay dependencias fuera de libc y las bibliotecas BMW
+enlazadas por stubs; `addDataUpdateHandler` se importa directo; hay constructores
+estáticos; los IDs de `CFW.xml` no coinciden con `reserved.h`; o flash > 16384 B.
+Los stubs de enlace nunca se empaquetan. **build.py no despliega nada al coche.**
 
 ## Lectura
 
@@ -16,16 +74,26 @@ No requiere teléfono, PC ni servidor externo durante su funcionamiento.
 - [Contratos del framework](docs/sdk/contracts.md)
 - [Despliegue y recuperación](docs/deployment.md)
 - [Validación y límites](docs/validation.md)
-- [Referencias NBT y diferencias](docs/references.md)
+- [Referencias y límites de reutilización](docs/references.md)
 - [Orden de implementación](docs/superpowers/plans/2026-12-02-cic-framework.md)
+- [Reglas para agentes](AGENTS.md)
 
-El SDK público será una API C versionada; las implementaciones podrán escribirse en
-C++ compatible con el compilador SH4 existente. Los objetos internos de BMW quedan
-encapsulados en el adaptador CIC. EDIABAS será un servicio opcional independiente.
+## Decisiones principales
 
-El objetivo inicial de flash es **16 KiB como máximo para todo el paquete instalado**,
-incluyendo manifiesto, XML y ELF stripped. Es un presupuesto de diseño, no una medida
-conseguida. Debe medirse también la ocupación real del sistema de archivos.
+- Nombre `CFW` (3 letras, como `AAP`/`CMD`, únicos nombres probados en coche).
+- El XML (`DescFile`) se lee al arrancar HmiMain, antes de garantizar HDD: vive en
+  flash como XML **genérico reservado**, nunca uno por app.
+- El bootstrap registra en la factory todos los handlers (trampolines); el runtime
+  nunca llama a `addHandler`.
+- Módulos en dos niveles: **SDK** (solo API C, portable) y **nativo** de confianza
+  (`CICFW_CAP_NATIVE` + perfil HmiMain exacto). Ninguno está aislado: corren dentro
+  de HmiMain. V1 implementa solo el nivel SDK.
+- Gráficos propios: proceso aparte con LVGL sobre el layermanager (ruta ya probada en
+  coche por el splash del instalador AA).
+- Android Auto (`cic-aa-plugin`) no se modifica en este trabajo; un port futuro sería
+  un módulo nativo tras las puertas de Tareas 1 y 2.
 
-Esta entrega solo contiene documentación. La distribución, las licencias del código
-propio y las atribuciones se fijarán antes de incorporar código de otros proyectos.
+El SDK público es una API C versionada; las implementaciones pueden escribirse en
+C++ compatible con el compilador SH4 (sin STL, excepciones ni RTTI en la frontera).
+EDIABAS será un servicio opcional independiente. La distribución, licencias y
+atribuciones se fijarán antes de incorporar código de otros proyectos (p. ej. LVGL).

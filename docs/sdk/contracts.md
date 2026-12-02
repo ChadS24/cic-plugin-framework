@@ -1,32 +1,55 @@
 # Contratos propuestos V1
 
-Estado: diseño, todavía no son cabeceras públicas ni una ABI congelada.
+Estado: bootstrap -> runtime implementado (Tarea 1, solo build y tests host); el resto
+es diseño. Nada está congelado hasta superar las puertas de coche.
 
 ## Bootstrap -> runtime
 
-Símbolo C `cicfw_runtime_query`, sin constructores con efectos externos. Devuelve un
-descriptor con `abi_major`, `struct_size`, `capabilities`, `attach`, `open` y `shutdown`.
-El loader comprueba los campos anteriores y callbacks obligatorios antes de usarlos.
+Implementado en `include/cicfw/runtime.h` (Tarea 1; no congelado hasta superar las
+puertas de coche). Símbolo C `cicfw_runtime_query` (`CICFW_RUNTIME_QUERY_SYMBOL`),
+sin constructores con efectos externos; devuelve `const CicFwRuntimeV1 *` propiedad
+del runtime, válido hasta fin de proceso:
+
+| Campo | Tipo | Regla de validación (`cicfw_validate_runtime`) |
+|---|---|---|
+| `abi_major` | uint32 | == `CICFW_RUNTIME_ABI_MAJOR` (1), si no INCOMPATIBLE |
+| `struct_size` | uint32 | >= sizeof(CicFwRuntimeV1), si no INVALID; mayor = ampliación aceptada |
+| `capabilities` | uint32 | bits no ofrecidos por el bootstrap -> INCOMPATIBLE |
+| `attach(context, native_app)` | CicFwStatus | obligatorio |
+| `open(context)` | CicFwStatus | obligatorio |
+| `shutdown(context)` | void | obligatorio |
+| `dispatch(context, kind, id, parcel)` | int32 (1 = atendido) | obligatorio |
+
+Estados: `CICFW_OK` 0, `UNAVAILABLE` -1, `INCOMPATIBLE` -2, `INVALID` -3, `BUSY` -4,
+`INTERNAL` -5. Tipos de evento: `CICFW_EV_ACTION` 1, `CICFW_EV_DATA_UPDATE` 2.
 
 `attach(context, native_app)` recibe dos handles prestados, conservados hasta shutdown.
 Solo el adaptador runtime interpreta native_app como objeto BMW. context identifica
 la instancia del bootstrap, no un puntero a estructuras públicas de BMW.
-attach devuelve código de estado; no lanza excepciones ni inicia trabajo bloqueante.
-Toda preparación susceptible de fallo ocurre antes del primer registro de handler.
-Ese primer registro es el compromiso: desde ahí attach devuelve éxito, mantiene su
-contexto y comunica problemas mediante un estado degradado. Antes del compromiso,
-un fallo no conserva registros ni referencias y devuelve control a la pantalla básica.
-No se asume una API nativa de unregister. query no registra callbacks ni tareas;
+attach no lanza excepciones ni inicia trabajo bloqueante. Devolver `CICFW_OK` es el
+compromiso: desde ahí el runtime mantiene su contexto y comunica problemas mediante
+un estado degradado. Un attach fallido no debe dejar referencias ni trabajo pendiente;
+el loader no vuelve a llamarlo hasta reiniciar. query no registra callbacks ni tareas;
 el loader mantiene cargado hasta fin de proceso incluso un ELF cuyo descriptor rechaza.
 shutdown se ejecuta en el hilo HMI y cancela el uso de la app antes de destruirla.
-Los tamaños exactos y firmas C se fijan en la primera puerta de implementación.
 
-Eventos: el bootstrap registra trampolines para todos los IDs reservados en la factory
-y los reenvía con un callback del descriptor, previsto `dispatch(context, kind, id,
-parcel)` (kind = acción, evento de componente o data update; parcel prestado y opaco
-para apps SDK). Se añade como campo nuevo de `CicFwRuntimeV1` antes de congelar V1.
-El runtime no llama a addHandler.
+Máquina de estados del loader (`src/bootstrap/loader.c`, tests en `tests/host/`):
 
+| Estado | Abrir | dispatch | shutdown |
+|---|---|---|---|
+| EMPTY | carga; si falta archivo -> UNAVAILABLE y sigue EMPTY (reintento) | ignorado (0) | -> SHUTDOWN |
+| REJECTED | devuelve el error guardado; sin recarga (reiniciar) | ignorado | -> SHUTDOWN, sin callback |
+| ATTACHED | `open(context)` | `dispatch(...)` | `shutdown(context)` una vez |
+| SHUTDOWN | UNAVAILABLE | ignorado | sin efecto |
+
+Símbolo ausente, descriptor nulo/inválido/incompatible o attach fallido -> REJECTED.
+No existe dlclose: ningún ELF se descarga.
+
+Eventos: el bootstrap registra en la factory un trampolín por cada ID reservado de
+`CFW.xml` (`src/bootstrap/reserved.h`): acciones 110-117 y, si el perfil exporta
+`addDataUpdateHandler` (resuelto por dlsym), data updates 230-243. El trampolín
+reenvía `(kind, id, Parcel prestado)` solo en ATTACHED. El runtime no llama a
+addHandler; el Parcel es opaco fuera del adaptador CIC y válido solo en la llamada.
 No hay un SDK de menús dentro del bootstrap. El descriptor propio de runtime no es
 pluginAppInfo y no utiliza sus palabras opacas para versionado.
 
