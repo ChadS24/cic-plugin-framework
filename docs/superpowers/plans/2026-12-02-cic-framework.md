@@ -144,6 +144,27 @@ Consume: catálogo y SDK de tarea 3; no requiere EDIABAS.
 
 ## Proyectos posteriores
 
+### gfx LVGL (overlay por layermanager)
+
+Diseño: sección "Proyecto posterior: gfx LVGL". Empieza tras la puerta de Tarea 1
+(terminalUI/trampolines en coche); cada paso con recibo de coche antes del siguiente.
+
+- [x] Paso 0: overlay lmgr en coche (aapsplash del instalador AA, cid 300, VFB doble
+  buffer, restaurar {256}). Hecho en cic-aa-plugin PR #34, sin parpadeo.
+- [ ] Paso 1: `src/gfx/lmgr.c` propio (connect/register/getvfb/update/show/restore),
+  reimplementado a partir de lo aprendido en aapsplash, sin depender de cic-aa-plugin.
+  Prueba coche: rectángulo con HMI en uso normal 60 s; registrar si 256 vuelve
+  delante y con qué frecuencia; restauración tras SIGTERM/SIGKILL del proceso.
+- [ ] Paso 2: port LVGL (v9 con -std=gnu99 o v8.3): flush a todas las superficies
+  VFB, verificación de orden de píxel, tick con clock_gettime. Medir fps, CPU y RAM
+  en coche con una pantalla demo; objetivo animación fluida sin afectar al HMI.
+- [ ] Paso 3: entrada: teclas de terminalUI reservado -> runtime -> memoria
+  compartida -> indev encoder LVGL. Tests host del protocolo de teclas.
+- [ ] Paso 4: integración CFW: app nativa "Gráficos" lanza/vigila `cicfw-gfx`;
+  BACK/MENU/foco/muerte del proceso restauran {256}. Prueba coche de ciclo completo.
+- [ ] Paso 5: API de pantallas para módulos (relojes, gauges) sobre el proceso gfx;
+  diseño propio, no amplía la V1.
+
 Servicio EDIABAS C++ reducido, API IPC de diagnóstico, dibujo de relojes y carga de
 descripciones UI arbitrarias requieren sus propios diseños. No amplían la V1 por
 el hecho de aparecer en el objetivo de producto a largo plazo.

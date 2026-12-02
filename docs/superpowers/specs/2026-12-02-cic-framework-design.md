@@ -107,6 +107,36 @@ y reutilizar el remoting A4A son investigación posterior, no requisitos de V1.
 Un SDK de dibujo para relojes personalizados es una extensión posterior en HDD;
 no se incluye un renderizador ni se promete funcionalidad de gauges en la V1.
 
+### Proyecto posterior: gfx LVGL (overlay por layermanager)
+
+Gráficos propios a pantalla completa con LVGL (MIT, C) en un **proceso aparte** en
+HDD, `cicfw-gfx`, dibujando por encima del HMI mediante el cliente del layermanager.
+Un fallo del proceso no derriba HmiMain. No forma parte de V1.
+
+Base ya probada en coche (cic-aa-plugin, aapsplash del instalador, PR #34, 2b79e8e):
+`lmgrComponentConnect` -> `lmgrRegisterDisplayable(cid 300, w, h)` -> `lmgrGetVfb`
+(VFB doble buffer: pintar todas las superficies, si no hay franjas/parpadeo) ->
+`lmgrUpdateVfb` -> `lmgrShowDisplayables({300})`; al terminar restaurar `{256}`.
+Sin parpadeo confirmado. Descartado: `gf_layer_attach` exclusivo en capas 3-7
+(GF_ERR_IODISPLAY, las posee layermanager). Referencia externa coherente: IDEmu
+issue #5 (mismas llamadas lmgr*, LVGL en QNX 6.3 SH-4A, solo emulador; licencia
+PolyForm Noncommercial: no copiar código).
+
+```text
+CFW (flash) -- trampolines / terminalUI reservado -- teclas iDrive
+  runtime (HDD) -- app nativa "Gráficos": spawn + memoria compartida
+    cicfw-gfx (proceso HDD) -- LVGL -- lmgr* -- pantalla
+```
+
+- Entrada: la app abre el terminalUI reservado (captura teclas, como AA) y el runtime
+  reenvía teclas por memoria compartida; LVGL las consume como indev **encoder**
+  (giro, pulsación) + teclas dirección/BACK.
+- Salida: BACK/MENU, pérdida de foco o fin del proceso -> `ShowDisplayables({256})`
+  y `UnregisterDisplayable`; el runtime vigila el proceso y restaura si muere.
+- Riesgos abiertos: HMI reafirmando cid 256 con uso normal (AA reafirma cada
+  500 ms); fps/CPU de LVGL a 1280x480 en SH4; LVGL v9 exige C99 (gcc 3.3.5 con
+  gnu99, si no v8.3); orden de píxel del VFB (IDEmu indica A,B,G,R: verificar).
+
 ## Límites de ABI
 
 Dos contratos diferentes: ABI privada BMW/CIC (bootstrap/adaptador) y ABI C propia
