@@ -63,10 +63,13 @@ Consume: descriptor/constructor/destructor documentados en `docs/abi/cic-sh4.md`
   `tools/run_host_tests.py`. Solo host; sin cross-build ni coche.
 - [x] Implementar bootstrap con app nativa siempre construida si es posible,
   XML con botón Abrir y fallback fijo; sin acceso a HDD ni updateModel en factory.
-- [ ] Trampolines: registrar en factory un handler por ID reservado de CFW.xml
+- [x] Trampolines: registrar en factory un handler por ID reservado de CFW.xml
   (acciones; eventos comp/ev y data update si el perfil los exporta), reenvío a
   `dispatch` del runtime solo en ATTACHED. Añadir `dispatch` a `CicFwRuntimeV1`,
   tests host de reenvío/ignorado y check ELF de imports opcionales vía dlsym.
+  Hecho 2026-12-02: `src/bootstrap/reserved.h` (101 Abrir, 110-117 acciones, 230
+  data update opcional), botón Prueba (110) en CFW.xml; probe registra `disp k id`.
+  build.py verifica XML == reserved.h. Flash 6399 B. Pendiente coche.
 - [ ] Cargar runtime desde handler de apertura, validar/attach y llamar open explícito;
   medir que no dependa de un evento de foco ya pasado. Probar reintento cuando falta
   archivo y bloqueo de reintento cuando ya se cargó un ELF incompatible.

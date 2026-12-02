@@ -47,9 +47,25 @@ static void probe_shutdown(void *context)
     plog("shutdown");
 }
 
+static int32_t probe_dispatch(void *context, uint32_t kind, uint32_t id, const void *parcel)
+{
+    char b[32];
+    unsigned int n = 0, d = 1000;
+    (void)context;
+    (void)parcel;
+    b[n++] = 'd'; b[n++] = 'i'; b[n++] = 's'; b[n++] = 'p'; b[n++] = ' ';
+    b[n++] = (char)('0' + kind % 10);
+    b[n++] = ' ';
+    for (; d; d /= 10)
+        b[n++] = (char)('0' + (id / d) % 10);
+    b[n] = 0;
+    plog(b);
+    return 1;
+}
+
 static const CicFwRuntimeV1 g_probe = {
     CICFW_RUNTIME_ABI_MAJOR, sizeof(CicFwRuntimeV1), CICFW_CAP_NONE,
-    probe_attach, probe_open, probe_shutdown
+    probe_attach, probe_open, probe_shutdown, probe_dispatch
 };
 
 const CicFwRuntimeV1 *cicfw_runtime_query(void) { return &g_probe; }

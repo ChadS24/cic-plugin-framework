@@ -47,6 +47,9 @@ void cicfw_loader_init(CicFwLoader *l, const CicFwLoaderOps *ops,
 /* Handler de apertura (hilo HMI). Primera vez: carga/valida/attach y open. */
 CicFwStatus cicfw_loader_open(CicFwLoader *l, const char *path);
 
+/* Trampolines (hilo HMI): reenvía a runtime->dispatch solo en ATTACHED; si no, 0. */
+int32_t cicfw_loader_dispatch(CicFwLoader *l, uint32_t kind, uint32_t id, const void *parcel);
+
 /* Hilo HMI. Solo llama runtime->shutdown si hubo attach; idempotente. */
 void cicfw_loader_shutdown(CicFwLoader *l);
 

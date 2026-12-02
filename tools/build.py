@@ -78,6 +78,29 @@ def link(t, out_so, soname, objs, libs):
     return out_so
 
 
+def reserved_ids():
+    import re
+    text = (ROOT / 'src/bootstrap/reserved.h').read_text()
+    v = {k: int(n) for k, n in re.findall(r'#define (CF_\w+)\s+(\d+)u', text)}
+    actions = {v['CF_ACTION_OPEN']} | set(range(v['CF_ACTION_FIRST'], v['CF_ACTION_FIRST'] + v['CF_ACTION_COUNT']))
+    return actions, {v['CF_MODEL_STATUS']}
+
+
+def check_xml(path):
+    """raAction/raDataModel del XML == IDs reservados del bootstrap."""
+    import xml.etree.ElementTree as ET
+    root = ET.parse(path).getroot()
+    xa = {int(e.get('id')) for e in root.iter('raAction')}
+    xm = {int(e.get('id')) for e in root.iter('raDataModel')}
+    actions, models = reserved_ids()
+    errs = []
+    if xa != actions:
+        errs.append(f'CFW.xml raAction {sorted(xa ^ actions)} out of sync with reserved.h')
+    if xm != models:
+        errs.append(f'CFW.xml raDataModel {sorted(xm ^ models)} out of sync with reserved.h')
+    return errs
+
+
 def main():
     t = Tool()
     out = ROOT / 'out'
@@ -109,6 +132,7 @@ def main():
     shutil.copyfile(rt_so, hdd / 'runtime.so')
 
     errors = check_elf.check_bootstrap(flash / 'CFW.so', set(PROVIDERS))
+    errors += check_xml(flash / 'CFW.xml')
     errors += check_elf.check_runtime(hdd / 'runtime.so')
     total, lines = 0, []
     for p in sorted(pkg.rglob('*')):

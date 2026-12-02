@@ -1,10 +1,12 @@
 /*
  * Bootstrap CIC en flash (Tarea 1).
  *
- * factory: construye la app nativa y registra solo el handler "Abrir". Sin HDD,
- *   sin updateModel (el adaptador aún no está iniciado).
+ * factory: construye la app nativa y registra handlers para TODOS los IDs reservados
+ *   (Abrir + trampolines). El runtime nunca llama a addHandler. Sin HDD ni
+ *   updateModel (el adaptador aún no está iniciado).
  * Abrir:   loader carga/valida/attach el runtime de HDD y llama open explícito.
  *   Si falla, muestra un texto fijo de fallback en la propia pantalla.
+ * trampolín: reenvía (tipo, id, Parcel prestado) al runtime solo si está ATTACHED.
  * destroy: shutdown del runtime (si hubo attach) y destructor nativo.
  *
  * Sin constructores estáticos: el cargador de HmiMain no los ejecuta
@@ -12,6 +14,7 @@
  */
 #include "cic/cic_plugin_abi.h"
 #include "bootstrap/loader.h"
+#include "bootstrap/reserved.h"
 
 extern "C" {
 void *dlopen(const char *, int);
@@ -20,14 +23,18 @@ void *dlsym(void *, const char *);
 
 #define CF_RUNTIME_PATH "/mnt/hbdebug/cicfw/runtime.so"
 
-/* IDs reservados de packaging/flash/CFW.xml */
-enum { CF_ACTION_OPEN = 101, CF_MODEL_STATUS = 102 };
-
 static void *op_load(void *, const char *path) { return dlopen(path, 2 /* RTLD_NOW */); }
 static void *op_sym(void *, void *lib, const char *name) { return dlsym(lib, name); }
 
 static const CicFwLoaderOps g_ops = { &op_load, &op_sym, 0 };
 static CicFwLoader g_loader;
+
+/* Objeto del Delegate de cada trampolín: no nulo (Delegate::empty) y sin estado. */
+struct Tramp {
+    uint32_t kind;
+    uint32_t id;
+};
+static Tramp g_tramps[CF_ACTION_COUNT + 1];
 
 static const char *fallback_text(CicFwStatus rc)
 {
@@ -48,6 +55,41 @@ static bool on_open(void *obj, const bmw::Parcel &)
     return true;
 }
 
+static bool on_tramp(void *obj, const bmw::Parcel &p)
+{
+    const Tramp *t = static_cast<const Tramp *>(obj);
+    return cicfw_loader_dispatch(&g_loader, t->kind, t->id, &p) != 0;
+}
+
+/* addDataUpdateHandler no existe en todos los perfiles: opcional vía dlsym. */
+typedef void (*AddDataUpdateHandler)(bmw::PluginApp *, unsigned, const CicHandler &);
+static const char kAddDataUpdate[] =
+    "_ZN3bmw9PluginApp20addDataUpdateHandlerEjRKNS_8DelegateIbRKNS_6ParcelEvvvEE";
+
+static void register_trampolines(bmw::PluginApp *app)
+{
+    CicHandler h;
+    unsigned i;
+    h.stub = &on_tramp;
+    for (i = 0; i < CF_ACTION_COUNT; ++i) {
+        g_tramps[i].kind = CICFW_EV_ACTION;
+        g_tramps[i].id = CF_ACTION_FIRST + i;
+        h.object = &g_tramps[i];
+        app->addHandler(CF_ACTION_FIRST + i, h);
+    }
+    void *self = dlopen(0, 2);
+    void *sym = self ? dlsym(self, kAddDataUpdate) : 0;
+    if (sym) {
+        Tramp *t = &g_tramps[CF_ACTION_COUNT];
+        t->kind = CICFW_EV_DATA_UPDATE;
+        t->id = CF_DATA_LOCATION;
+        h.object = t;
+        AddDataUpdateHandler add;
+        __builtin_memcpy(&add, &sym, sizeof add); /* gcc 3.3 prohíbe el cast directo */
+        add(app, CF_DATA_LOCATION, h);
+    }
+}
+
 extern "C" void *cf_create(bmw::IDispatcher &dispatcher, const char *name,
                            const bmw::Bundle &dependencies, const bmw::Bundle &parameters)
 {
@@ -62,6 +104,7 @@ extern "C" void *cf_create(bmw::IDispatcher &dispatcher, const char *name,
     h.object = app;
     h.stub = &on_open;
     app->addHandler(CF_ACTION_OPEN, h);
+    register_trampolines(app);
     return app;
 }
 

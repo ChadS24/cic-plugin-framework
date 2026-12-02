@@ -28,6 +28,10 @@ typedef int32_t CicFwStatus;
 /* Capacidades que el runtime exige al bootstrap. Bits desconocidos -> incompatible. */
 #define CICFW_CAP_NONE 0u
 
+/* Tipos de evento reenviados por los trampolines del bootstrap. */
+#define CICFW_EV_ACTION      1u /* raAction (addHandler(id)) */
+#define CICFW_EV_DATA_UPDATE 2u /* raDataRequestModel (addDataUpdateHandler) */
+
 /*
  * Descriptor devuelto por cicfw_runtime_query. Lo posee el runtime y vive hasta
  * fin de proceso (el ELF nunca se descarga).
@@ -37,6 +41,8 @@ typedef int32_t CicFwStatus;
  *   handler (compromiso); antes de él, un fallo no deja registros ni referencias.
  * open:   apertura explícita, hilo HMI, repetible.
  * shutdown: hilo HMI; cancela uso de la app antes de destruirla.
+ * dispatch: hilo HMI; evento de un ID reservado. parcel es un bmw::Parcel prestado
+ *   solo durante la llamada (opaco fuera del adaptador). Devuelve 1 si lo atiende.
  */
 typedef struct CicFwRuntimeV1 {
     uint32_t abi_major;
@@ -45,6 +51,7 @@ typedef struct CicFwRuntimeV1 {
     CicFwStatus (*attach)(void *context, void *native_app);
     CicFwStatus (*open)(void *context);
     void (*shutdown)(void *context);
+    int32_t (*dispatch)(void *context, uint32_t kind, uint32_t id, const void *parcel);
 } CicFwRuntimeV1;
 
 typedef const CicFwRuntimeV1 *(*CicFwRuntimeQueryFn)(void);

@@ -14,6 +14,11 @@ static void *seen_ctx, *seen_app;
 static CicFwStatus rt_attach(void *c, void *a) { n_attach++; seen_ctx = c; seen_app = a; return attach_rc; }
 static CicFwStatus rt_open(void *c) { (void)c; n_open++; return CICFW_OK; }
 static void rt_shutdown(void *c) { (void)c; n_shutdown++; }
+static int n_dispatch;
+static uint32_t seen_kind, seen_id;
+static const void *seen_parcel;
+static int32_t rt_dispatch(void *c, uint32_t k, uint32_t id, const void *p)
+{ (void)c; n_dispatch++; seen_kind = k; seen_id = id; seen_parcel = p; return 1; }
 
 static CicFwRuntimeV1 g_rt;
 static const CicFwRuntimeV1 *query_ok(void) { return &g_rt; }
@@ -42,7 +47,7 @@ static int ctx_token, app_token;
 
 static void reset(void)
 {
-    n_attach = n_open = n_shutdown = n_load = 0;
+    n_attach = n_open = n_shutdown = n_load = n_dispatch = 0;
     attach_rc = CICFW_OK;
     seen_ctx = seen_app = 0;
     lib_present = 1;
@@ -53,6 +58,7 @@ static void reset(void)
     g_rt.attach = rt_attach;
     g_rt.open = rt_open;
     g_rt.shutdown = rt_shutdown;
+    g_rt.dispatch = rt_dispatch;
 }
 
 static void fresh(CicFwLoader *l) { cicfw_loader_init(l, &g_ops, &ctx_token, &app_token, CICFW_CAP_NONE); }
@@ -77,6 +83,7 @@ static void test_validate(void)
     reset(); g_rt.attach = 0;   CHECK(cicfw_validate_runtime(&g_rt, 0) == CICFW_INVALID);
     reset(); g_rt.open = 0;     CHECK(cicfw_validate_runtime(&g_rt, 0) == CICFW_INVALID);
     reset(); g_rt.shutdown = 0; CHECK(cicfw_validate_runtime(&g_rt, 0) == CICFW_INVALID);
+    reset(); g_rt.dispatch = 0; CHECK(cicfw_validate_runtime(&g_rt, 0) == CICFW_INVALID);
 
     reset(); g_rt.capabilities = 0x4;
     CHECK(cicfw_validate_runtime(&g_rt, 0) == CICFW_INCOMPATIBLE);
@@ -158,8 +165,29 @@ static void test_attach_failure(void)
     CHECK(n_attach == 1); /* attach fallido: ni open ni shutdown */
 }
 
+static void test_dispatch(void)
+{
+    CicFwLoader l;
+    int parcel;
+    reset(); fresh(&l);
+    /* antes de cargar: ignorado, sin tocar HDD */
+    CHECK(cicfw_loader_dispatch(&l, CICFW_EV_ACTION, 110, &parcel) == 0);
+    CHECK(n_dispatch == 0 && n_load == 0);
+    CHECK(cicfw_loader_open(&l, "/hdd/x.so") == CICFW_OK);
+    CHECK(cicfw_loader_dispatch(&l, CICFW_EV_DATA_UPDATE, 230, &parcel) == 1);
+    CHECK(n_dispatch == 1 && seen_kind == CICFW_EV_DATA_UPDATE && seen_id == 230 && seen_parcel == &parcel);
+    cicfw_loader_shutdown(&l);
+    CHECK(cicfw_loader_dispatch(&l, CICFW_EV_ACTION, 110, &parcel) == 0 && n_dispatch == 1);
+
+    /* rechazado: nunca reenvía */
+    reset(); attach_rc = CICFW_INTERNAL; fresh(&l);
+    cicfw_loader_open(&l, "/hdd/x.so");
+    CHECK(cicfw_loader_dispatch(&l, CICFW_EV_ACTION, 110, &parcel) == 0 && n_dispatch == 0);
+}
+
 int main(void)
 {
+    test_dispatch();
     test_validate();
     test_happy_path();
     test_missing_file_retries();

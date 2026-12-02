@@ -11,7 +11,7 @@ CicFwStatus cicfw_validate_runtime(const CicFwRuntimeV1 *rt, uint32_t host_caps)
         return CICFW_INCOMPATIBLE;
     if (rt->struct_size < sizeof(CicFwRuntimeV1))
         return CICFW_INVALID;
-    if (!rt->attach || !rt->open || !rt->shutdown)
+    if (!rt->attach || !rt->open || !rt->shutdown || !rt->dispatch)
         return CICFW_INVALID;
     if (rt->capabilities & ~host_caps)
         return CICFW_INCOMPATIBLE;
@@ -88,6 +88,13 @@ CicFwStatus cicfw_loader_open(CicFwLoader *l, const char *path)
         return CICFW_UNAVAILABLE;
     }
     return l->runtime->open(l->context);
+}
+
+int32_t cicfw_loader_dispatch(CicFwLoader *l, uint32_t kind, uint32_t id, const void *parcel)
+{
+    if (l->state != CICFW_LOADER_ATTACHED)
+        return 0;
+    return l->runtime->dispatch(l->context, kind, id, parcel);
 }
 
 void cicfw_loader_shutdown(CicFwLoader *l)

@@ -103,6 +103,9 @@ def check_bootstrap(path, providers):
                 errs.append(f'pluginAppInfo+{off}: relocation not to {fn}')
             elif r[0] not in (R_SH_DIR32, R_SH_RELATIVE):
                 errs.append(f'pluginAppInfo+{off}: unexpected reloc type {r[0]}')
+    for name, (_, _, shndx, _) in syms.items():
+        if shndx == 0 and 'addDataUpdateHandler' in name:
+            errs.append('addDataUpdateHandler imported directly (must be optional via dlsym)')
     allowed = SYSTEM_LIBS | set(providers)
     for n in e.needed():
         if n not in allowed:

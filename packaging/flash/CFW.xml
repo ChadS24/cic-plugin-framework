@@ -3,6 +3,14 @@
   <pluginApp applicationType="Multimedia" applicationWeight="0" text="Apps">
     <actions>
       <raAction id="101" />
+      <raAction id="110" />
+      <raAction id="111" />
+      <raAction id="112" />
+      <raAction id="113" />
+      <raAction id="114" />
+      <raAction id="115" />
+      <raAction id="116" />
+      <raAction id="117" />
     </actions>
     <models>
       <raDataModel id="102" />
@@ -12,6 +20,7 @@
         <components>
           <button id="11" action="101" text="Abrir" />
           <label id="12" text="" model="102" />
+          <button id="13" action="110" text="Prueba" />
         </components>
       </hmiState>
     </hmiStates>
