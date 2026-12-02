@@ -1,0 +1,132 @@
+# CIC Framework Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox syntax for tracking. No implementation is authorized merely by the existence of this document.
+
+**Goal:** Cargador CIC mínimo y aplicaciones autónomas cargadas desde HDD.
+
+**Architecture:** Bootstrap en flash con pantalla básica. Runtime y SDK de módulos
+en HDD; adaptador privado CIC y servicios fuera del hilo UI.
+
+**Tech Stack:** QNX 6.3.x, SH4 little-endian, GCC 3.3.5, C/C++98, Python para herramientas host.
+
+**Spec:** [Diseño](../specs/2026-12-02-cic-framework-design.md).
+
+Este plan describe puertas en orden. Los contratos binarios exactos de las tareas
+posteriores se congelan tras las pruebas de factibilidad de las dos primeras;
+no implementar la segunda fase asumiendo resultados de coche inexistentes.
+
+## Global Constraints
+
+- Objetivo total flash: <= 16 KiB de archivos stripped, más medida de bloques reales.
+- Cada nueva aplicación aporta cero archivos a EFS_RO.
+- Punteros y unsigned int de 32 bits; SH4 little-endian.
+- No se exponen detalles de layout de BMW a las apps.
+- V1 no ofrece unload en caliente.
+- No modificar ni reemplazar Android Auto en este trabajo.
+
+## Review Focus
+
+- HDD ausente o tardío: app base y HMI original continúan disponibles.
+- Runtime con ABI incorrecta: no invocar callbacks ni dejar registros parciales.
+- Cierre con tareas pendientes: no acceder a app ni instancias destruidas.
+- Metadatos de app incorrectos: rechazar sin cargar ELF ni escapar de su directorio.
+- Módulo ya cargado sustituido en HDD: sesión conserva código anterior hasta reiniciar.
+
+## Mapa de archivos previstos (todavía no existen)
+
+| Área | Archivos | Responsabilidad |
+|---|---|---|
+| ABI privado | `src/cic/cic_plugin_abi.h` | declaraciones mínimas CIC, fuera SDK público |
+| Bootstrap | `src/bootstrap/bootstrap.cpp`, `packaging/flash/CF.*` | factory, fallback y puente runtime |
+| Build | `tools/build.py`, `tools/check_elf.py`, `tools/report_size.py` | reproducibilidad, ABI y presupuesto |
+| SDK | `include/cicfw/runtime.h`, `include/cicfw/module.h` | contratos C versionados |
+| Adaptador | `src/runtime/cic_ui.cpp`, `src/runtime/runtime.cpp` | host HMI y ciclo de vida |
+| Catálogo | `src/runtime/catalog.cpp` | metadatos/selección HDD |
+| Ejemplo | `examples/status/module.cpp`, `examples/status/module.ini` | consumidor mínimo SDK |
+| Empaquetado | `tools/package.py`, `packaging/hdd/` | releases verificables sin despliegue automático |
+| Tests | `tests/host/`, `tests/fixtures/`, `tests/elf/` | ABI propia, validadores, secuencias y ELF |
+
+## Fase 1: probar los fundamentos
+
+### Tarea 1: bootstrap CIC y runtime de prueba
+
+Produce: paquete flash medido y runtime de prueba, sin catálogo ni diagnóstico.
+Consume: descriptor/constructor/destructor documentados en `docs/abi/cic-sh4.md`.
+
+- [x] Fijar `runtime.h`: descriptor C con major/size/capabilities/attach/shutdown;
+  firmas sin tipos BMW, rechazo de major desconocida y descriptor truncado.
+- [x] Escribir y ejecutar tests host del validador para esos rechazos, punteros
+  obligatorios nulos y attach fallido; comprobar fallo antes de implementarlo.
+  Hecho 2026-12-02: `include/cicfw/runtime.h`, `src/bootstrap/loader.{h,c}`
+  (máquina de estados portable con dlopen inyectado: reintento si falta archivo,
+  bloqueo tras ELF rechazado, sin dlclose), `tests/host/test_loader.c`,
+  `tools/run_host_tests.py`. Solo host; sin cross-build ni coche.
+- [ ] Implementar bootstrap con app nativa siempre construida si es posible,
+  XML con botón Abrir y fallback fijo; sin acceso a HDD ni updateModel en factory.
+- [ ] Cargar runtime desde handler de apertura, validar/attach y llamar open explícito;
+  medir que no dependa de un evento de foco ya pasado. Probar reintento cuando falta
+  archivo y bloqueo de reintento cuando ya se cargó un ELF incompatible.
+- [ ] Probar attach fallido antes del compromiso y errores degradados después del
+  primer handler; no depender de unregister. Mantener todos los ELF cargados.
+- [ ] Implementar un runtime de prueba que solo registra el evento de página.
+- [ ] Añadir checks ELF: SH4/32/LE, pluginAppInfo 20 bytes, create+12/destroy+16,
+  dependencias sin stubs empaquetados y contador de bytes de flash <= 16384.
+- [ ] Ejecutar tests y cross-build; emitir recibo de tamaño sin afirmar prueba real.
+- [ ] En coche autorizado: arrancar en frío con runtime presente, ausente e
+  incompatible. Comprobar navegación original y fallback; anotar firmware/hashes.
+- [ ] Medir latencia síncrona de active/dlopen en primera apertura con HDD frío; si
+  perjudica navegación, revisar carga asíncrona antes de aprobar esta puerta.
+- [ ] Si falla presupuesto o lifecycle, corregir esta tarea antes de continuar.
+
+### Tarea 2: puerta de listas nativas y eventos CIC
+
+Produce: demostración de lista con contenido variable y selección en hilo HMI.
+Consume: bootstrap y runtime de prueba de tarea 1.
+
+- [ ] Contrastar símbolos DataTable/updateModel/Parcel y scheduling en firmware CIC;
+  documentar layouts realmente observados, separando inferencias.
+- [ ] Crear fixtures para traducción de claves de app a IDs reservados y tests
+  de selección vacía, selección fuera de rango y actualización del contenido.
+- [ ] Implementar `cic_ui.cpp` para las plantillas fijas, sin importar vtable ARM.
+- [ ] Validar en coche listas con 0, 1 y varios elementos, selección, BACK/MENU,
+  vuelta a la app y actualización repetida. No ejecutar diagnóstico.
+- [ ] Documentar resultado y límite de controles. Si falla la capacidad de listas,
+  revisar diseño en vez de añadir botones por app en flash.
+- [ ] Congelar contratos C V1 y límites exactos para la fase 2 después de superar
+  ambas puertas. Actualizar contratos y este plan con firmas verificadas.
+
+## Fase 2: runtime multiapp (se detalla tras las puertas)
+
+### Tarea 3: catálogo y ciclo de vida
+
+Produce: descubrimiento de módulos HDD y despachador con una instancia por app.
+Consume: host UI y contratos congelados después de tarea 2.
+
+- [ ] Añadir pruebas host: traversal, ruta absoluta, archivo sobredimensionado,
+  duplicado, ABI/capacidad incompatible y módulo inexistente; ninguna carga ELF
+  en catálogo. Precisar límites en contracts.md antes del parser.
+- [ ] Implementar parser limitado y selección de versión; refresco de apps nuevas.
+- [ ] Añadir pruebas de orden create/open/event/close/destroy, attach revertido,
+  token de tarea invalidado y ninguna callback sobre app nativa destruida.
+- [ ] Implementar carga al abrir, librerías fijadas, cierre de suscripciones y
+  guardia de apagado con vida hasta fin de proceso; prohibir dlclose en V1.
+- [ ] Ejecutar tests host y checks ELF; revisar imports contra capacidades CIC.
+
+### Tarea 4: app ejemplo, paquete y recuperación
+
+Produce: app de estado instalada solo en HDD, actualizable con rollback.
+Consume: catálogo y SDK de tarea 3; no requiere EDIABAS.
+
+- [ ] Crear ejemplo que publique lista y detalle mediante SDK, sin clases BMW.
+- [ ] Añadir tests de paquete: solo CF fijo en flash, módulos en HDD, ausencia de
+  stubs/PRG/claves, hashes de readback y selección active válida/inválida.
+- [ ] Implementar empaquetado y recibo de releases. No desplegar automáticamente.
+- [ ] Validar en coche: nueva app por HDD/refresco, reinicio para versión ya cargada,
+  runtime ausente y rollback de active sin reescribir flash.
+- [ ] Registrar tamaño real final, versión de firmware, logs y pruebas pendientes.
+
+## Proyectos posteriores
+
+Servicio EDIABAS C++ reducido, API IPC de diagnóstico, dibujo de relojes y carga de
+descripciones UI arbitrarias requieren sus propios diseños. No amplían la V1 por
+el hecho de aparecer en el objetivo de producto a largo plazo.

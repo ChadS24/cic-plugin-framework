@@ -1,0 +1,34 @@
+#!/usr/bin/env python3
+"""Compila y ejecuta los tests host (gcc nativo, C89 estricto). No toca el vehículo."""
+import pathlib
+import subprocess
+import sys
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+OUT = ROOT / "out" / "host"
+
+TESTS = {
+    "test_loader": ["tests/host/test_loader.c", "src/bootstrap/loader.c"],
+}
+
+FLAGS = ["-std=c89", "-pedantic", "-Wall", "-Wextra", "-Werror", "-O1",
+         "-I", str(ROOT / "include"), "-I", str(ROOT / "src")]
+
+
+def main() -> int:
+    OUT.mkdir(parents=True, exist_ok=True)
+    rc = 0
+    for name, srcs in TESTS.items():
+        exe = OUT / (name + ".exe")
+        cmd = ["gcc", *FLAGS, *[str(ROOT / s) for s in srcs], "-o", str(exe)]
+        if subprocess.call(cmd) != 0:
+            print(f"BUILD FAIL {name}")
+            rc = 1
+            continue
+        if subprocess.call([str(exe)]) != 0:
+            rc = 1
+    return rc
+
+
+if __name__ == "__main__":
+    sys.exit(main())

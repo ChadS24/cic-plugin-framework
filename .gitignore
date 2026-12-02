@@ -1,0 +1,11 @@
+out/
+local/
+*.log
+*.so
+*.o
+*.prg
+*.PRG
+*.grp
+*.GRP
+*.key
+*.crt
