@@ -6,24 +6,24 @@ Una instalación pequeña y estable en flash (`CFW`) conecta el HMI original con
 runtime actualizable desde el HDD. Las aplicaciones y servicios residen en HDD.
 No requiere teléfono, PC ni servidor externo durante su funcionamiento.
 
-## Estado (2026-12-02)
+## Estado (2026-12-03)
 
 | Parte | Estado |
 |---|---|
 | Diseño, contratos, plan | escritos; ver "Lectura" |
 | Contrato bootstrap -> runtime (`include/cicfw/runtime.h`) | implementado, no congelado |
-| Loader portable (`src/bootstrap/loader.c`) | implementado; tests host pasan |
-| Bootstrap `CFW.so` + `CFW.xml` + `CFW.manifest` | compila SH4; checks ELF/XML OK |
+| Loader portable (`src/bootstrap/loader.c`) | tests host y reintento/carga nativa en QNX emulado OK; coche pendiente |
+| Bootstrap `CFW.so` + `CFW.xml` + `CFW.manifest` | checks ELF/XML OK; Apps visible y botones nativos probados en emulador |
 | Trampolines de IDs reservados (acciones 110-117, datos 230-243) | compila; sin prueba de coche |
-| Runtime de prueba `runtime.so` (log en HDD) | compila |
+| Runtime de prueba `runtime.so` (log en HDD) | attach/open, acción 110 y reapertura probados en emulador con rutas respaldadas en RAM; HDD real pendiente |
 | Instalador USB, prueba en coche Tarea 1 | **pendiente** |
 | Listas nativas, catálogo, SDK de módulos (Tareas 2-4) | diseño |
-| gfx LVGL por layermanager | demo autónoma SH4 + render real en host; coche pendiente |
+| gfx LVGL por layermanager | render, alternancia de buffers y salida probados en QNX emulado; tests host y build SH4 OK; coche pendiente |
 
 **Nada se ha probado en vehículo.** Un build o un test host no demuestran
 compatibilidad (ver [validación](docs/validation.md)).
 
-Último recibo de build: flash **7339 / 16384 B** (CFW.so stripped 5128 B,
+Último recibo de build: flash **7379 / 16384 B** (CFW.so stripped 5168 B,
 CFW.xml 1707 B, CFW.manifest 504 B); runtime de prueba 2820 B en HDD.
 
 ## Estructura

@@ -6,18 +6,20 @@ static int collect(CfLmgr *l)
     int v[3], i, rc;
     CfGfxSurface s;
     if (l->ops->get_vfb(l->user, CF_GFX_CID, v) != 0) return -1;
-    /* Tuple is {uid, color sid, alpha sid}. Only the color SID is ours to paint. */
-    if (v[1] < 0) return -1;
-    for (i = 0; i < l->count; ++i) if (l->sid[i] == v[1]) return 0;
+    /* CIC lmgrGetVfb @0x1f2c validates word 0 as the primary surface SID.
+     * The remaining words are not additional color buffers. Discover flips by
+     * querying again after UpdateVfb; never interpret metadata as a surface. */
+    if (v[0] < 0) return -1;
+    for (i = 0; i < l->count; ++i) if (l->sid[i] == v[0]) return 0;
     memset(&s, 0, sizeof s);
-    rc = l->ops->map(l->user, v[1], &s);
+    rc = l->ops->map(l->user, v[0], &s);
     if (rc != 0) return -1; /* A cached old SID cannot substitute for the current one. */
     if (!cf_gfx_surface_valid(&s) || s.width != l->width || s.height != l->height ||
         l->count == CF_GFX_MAX_BUFFERS) {
-        l->ops->unmap(l->user, v[1]);
+        l->ops->unmap(l->user, v[0]);
         return -1;
     }
-    l->sid[l->count] = v[1];
+    l->sid[l->count] = v[0];
     l->surface[l->count++] = s;
     return 0;
 }

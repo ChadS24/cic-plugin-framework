@@ -20,7 +20,9 @@ GF_LIB = 'libgf.so.1'
 LMGR_LIB = 'libproject_qnxapp_collect_srvlayermanager_client.so'
 PROVIDERS = {
     GF_LIB: {'gf_dev_attach', 'gf_dev_detach', 'gf_display_attach', 'gf_display_detach',
-             'gf_surface_attach_by_sid', 'gf_surface_get_info', 'gf_surface_free'},
+             'gf_surface_attach_by_sid', 'gf_surface_get_info', 'gf_surface_free',
+             'gf_surface_attach', 'gf_context_create', 'gf_context_free', 'gf_context_set_surface',
+             'gf_draw_begin', 'gf_draw_end', 'gf_draw_flush', 'gf_draw_blit2'},
     LMGR_LIB: {'lmgrComponentConnect', 'lmgrComponentDisconnect', 'lmgrRegisterDisplayable',
                'lmgrUnregisterDisplayable', 'lmgrGetVfb', 'lmgrUpdateVfb', 'lmgrShowDisplayables'},
 }

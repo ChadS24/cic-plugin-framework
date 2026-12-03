@@ -4,6 +4,7 @@
 #include "qnx_backend.h"
 #include <stddef.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -37,9 +38,11 @@ typedef struct {
     long reserved[6];
 } CfGfSurfaceInfo;
 #pragma pack()
+#ifndef CICFW_GFX_HOST_TEST
 typedef char cf_gf_sh4_pointer[(sizeof(void *) == 4) ? 1 : -1];
 typedef char cf_gf_vaddr_offset[(offsetof(CfGfSurfaceInfo, vaddr) == 20) ? 1 : -1];
 typedef char cf_gf_flags_offset[(offsetof(CfGfSurfaceInfo, flags) == 40) ? 1 : -1];
+#endif
 
 extern int gf_dev_attach(void **, const char *, CfGfDeviceInfo *);
 extern void gf_dev_detach(void *);
@@ -48,6 +51,15 @@ extern void gf_display_detach(void *);
 extern int gf_surface_attach_by_sid(void **, void *, unsigned);
 extern CfGfSurfaceInfo *gf_surface_get_info(void *, CfGfSurfaceInfo *);
 extern void gf_surface_free(void *);
+extern int gf_surface_attach(void **, void *, int, int, int, unsigned,
+                             const void *, unsigned char *, unsigned);
+extern int gf_context_create(void **);
+extern void gf_context_free(void *);
+extern int gf_context_set_surface(void *, void *);
+extern int gf_draw_begin(void *);
+extern void gf_draw_end(void *);
+extern int gf_draw_flush(void *);
+extern int gf_draw_blit2(void *, void *, void *, int, int, int, int, int, int);
 extern int lmgrComponentConnect(void);
 extern int lmgrComponentDisconnect(void);
 extern int lmgrRegisterDisplayable(int, int, int, int);
@@ -95,7 +107,20 @@ static void unregister_(void *u, int c)
 }
 static int get_(void *u, int c, int v[3])
 { (void)u; return lmgrGetVfb(c, v); }
-static int update_(void *u, int c) { (void)u; return lmgrUpdateVfb(c); }
+static int update_(void *u, int c)
+{
+    CfQnxGfx *q = u;
+    int i, rc;
+    for (i = 0; i <= CF_GFX_MAX_BUFFERS; ++i) if (q->handles[i]) {
+        if (gf_draw_begin(q->contexts[i]) != 0) return -1;
+        rc = gf_draw_blit2(q->contexts[i], q->sources[i], 0, 0, 0,
+                           q->widths[i] - 1, q->heights[i] - 1, 0, 0);
+        if (rc == 0) rc = gf_draw_flush(q->contexts[i]);
+        gf_draw_end(q->contexts[i]);
+        if (rc != 0) { fprintf(stderr, "GF blit/flush failed: %d\n", rc); return -1; }
+    }
+    return lmgrUpdateVfb(c);
+}
 static int show_(void *u, int c)
 {
     CfQnxGfx *q = u;
@@ -108,29 +133,41 @@ static int map_(void *user, int sid, CfGfxSurface *s)
 {
     CfQnxGfx *q = user;
     CfGfSurfaceInfo info;
-    void *handle = 0;
+    void *handle = 0, *source = 0, *context = 0;
+    unsigned char *pixels = 0;
+    size_t bytes;
     int i;
     if (gf_surface_attach_by_sid(&handle, q->dev, (unsigned)sid) != 0) return 1;
     memset(&info, 0, sizeof info);
     if (!gf_surface_get_info(handle, &info)) { gf_surface_free(handle); return -1; }
     fprintf(stderr, "VFB sid=%d %dx%d format=%x stride=%u flags=%x vaddr=%p\n",
             sid, info.width, info.height, info.format, info.stride, info.flags, info.vaddr);
-    /* _gf_get_format maps driver ARGB8888 0x20000005 -> GF BGRA8888 0x1420,
-     * driver RGB565 0x10000003 -> GF little-endian RGB565 0x1310 on this image.
-     * Unknown/alpha-only surfaces must never be treated as color buffers. */
-    if (info.format == 0x1420u) s->format = CF_GFX_BGRA8888;
-    else if (info.format == 0x1310u) s->format = CF_GFX_RGB565_LE;
+    /* GF owns the destination's mapping/format/coherency. Only wrap our own
+     * BGRA8888 staging memory and transfer through a GF drawing context, as the
+     * AA splash does. Destination vaddr and guessed CPU flags are never used. */
+    if (info.format == 0x1420u || info.format == 0x1310u) s->format = CF_GFX_BGRA8888;
     else { gf_surface_free(handle); return 1; }
-    if (!(info.flags & 4u) || !info.vaddr || info.sid != (unsigned)sid ||
+    if (info.sid != (unsigned)sid ||
         info.width < 1 || info.width > CF_GFX_MAX_WIDTH ||
         info.height < 1 || info.height > CF_GFX_MAX_HEIGHT || info.stride > 1048576u) {
         gf_surface_free(handle); return -1;
     }
     for (i = 0; i <= CF_GFX_MAX_BUFFERS; ++i) if (!q->handles[i]) break;
     if (i > CF_GFX_MAX_BUFFERS) { gf_surface_free(handle); return -1; }
+    bytes = (size_t)info.width * (unsigned)info.height * 4u;
+    pixels = calloc(1, bytes);
+    if (!pixels || gf_surface_attach(&source, q->dev, info.width, info.height,
+            info.width * 4, 0x1420u, 0, pixels, 0) != 0 ||
+        gf_context_create(&context) != 0 || gf_context_set_surface(context, handle) != 0) {
+        if (context) gf_context_free(context);
+        if (source) gf_surface_free(source);
+        free(pixels); gf_surface_free(handle); return -1;
+    }
     q->handles[i] = handle; q->sid[i] = sid;
-    s->pixels = info.vaddr; s->width = info.width; s->height = info.height;
-    s->stride = info.stride; s->capacity = (size_t)info.stride * (unsigned)info.height;
+    q->sources[i] = source; q->contexts[i] = context; q->pixels[i] = pixels;
+    q->widths[i] = info.width; q->heights[i] = info.height;
+    s->pixels = pixels; s->width = info.width; s->height = info.height;
+    s->stride = (unsigned)info.width * 4u; s->capacity = bytes;
     return 0;
 }
 static void unmap_(void *user, int sid)
@@ -138,7 +175,10 @@ static void unmap_(void *user, int sid)
     CfQnxGfx *q = user;
     int i;
     for (i = 0; i <= CF_GFX_MAX_BUFFERS; ++i) if (q->handles[i] && q->sid[i] == sid) {
-        gf_surface_free(q->handles[i]); q->handles[i] = 0; return;
+        gf_context_free(q->contexts[i]); q->contexts[i] = 0;
+        gf_surface_free(q->sources[i]); q->sources[i] = 0;
+        gf_surface_free(q->handles[i]); q->handles[i] = 0;
+        free(q->pixels[i]); q->pixels[i] = 0; return;
     }
 }
 const CfLmgrOps cf_qnx_lmgr_ops = {
@@ -164,7 +204,7 @@ void cf_qnx_gfx_finish(CfQnxGfx *q)
 {
     int i;
     for (i = 0; i <= CF_GFX_MAX_BUFFERS; ++i) if (q->handles[i]) {
-        gf_surface_free(q->handles[i]); q->handles[i] = 0;
+        unmap_(q, q->sid[i]);
     }
     if (q->display) { gf_display_detach(q->display); q->display = 0; }
     if (q->dev) { gf_dev_detach(q->dev); q->dev = 0; }

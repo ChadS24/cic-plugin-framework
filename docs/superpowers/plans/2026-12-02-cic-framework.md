@@ -91,6 +91,22 @@ Consume: descriptor/constructor/destructor documentados en `docs/abi/cic-sh4.md`
   perjudica navegación, revisar carga asíncrona antes de aprobar esta puerta.
 - [ ] Si falla presupuesto o lifecycle, corregir esta tarea antes de continuar.
 
+#### Evidencia de emulador, 2026-12-03 (no sustituye la puerta de coche)
+
+- [x] Activar REMOTE_HMI en EEPROM virtual antes de arrancar HmiMain;
+  Apps aparece con el XML completo y sus botones Abrir/Prueba.
+- [x] Probar fallback por runtime ausente y aportar después el runtime mediante
+  dos aliases del path manager respaldados en RAM, sin reiniciar HmiMain.
+- [x] Verificar en el log nativo `attach`, `open`, `disp 1 0110`, `open`:
+  callback del botón real y reapertura sin repetir attach.
+- [x] Corregir el bootstrap para sustituir el fallback antiguo por
+  `Runtime cargado` cuando una apertura posterior devuelve CICFW_OK.
+- [ ] Confirmar el texto corregido con ese bootstrap en HmiMain emulado.
+
+Los aliases son solo infraestructura del ensayo: no prueban HDD, durabilidad,
+firma/codificación de coche ni shutdown del runtime durante destrucción nativa.
+CFW.so corregido 5168 B; paquete de flash 7379 B. Contrato C sin cambios.
+
 ### Tarea 2: puerta de listas nativas y eventos CIC
 
 Produce: demostración de lista con contenido variable y selección en hilo HMI.

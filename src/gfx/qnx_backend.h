@@ -4,6 +4,10 @@
 typedef struct {
     void *dev, *display;
     void *handles[CF_GFX_MAX_BUFFERS + 1];
+    void *sources[CF_GFX_MAX_BUFFERS + 1];
+    void *contexts[CF_GFX_MAX_BUFFERS + 1];
+    unsigned char *pixels[CF_GFX_MAX_BUFFERS + 1];
+    int widths[CF_GFX_MAX_BUFFERS + 1], heights[CF_GFX_MAX_BUFFERS + 1];
     int sid[CF_GFX_MAX_BUFFERS + 1];
     const char *owner_path;
     int restore_failed;

@@ -50,7 +50,9 @@ static bool on_open(void *obj, const bmw::Parcel &)
 {
     bmw::PluginApp *app = static_cast<bmw::PluginApp *>(obj);
     CicFwStatus rc = cicfw_loader_open(&g_loader, CF_RUNTIME_PATH);
-    if (rc != CICFW_OK && g_loader.state != CICFW_LOADER_ATTACHED)
+    if (rc == CICFW_OK)
+        app->updateModel(CF_MODEL_STATUS, "Runtime cargado");
+    else if (g_loader.state != CICFW_LOADER_ATTACHED)
         app->updateModel(CF_MODEL_STATUS, fallback_text(rc));
     return true;
 }

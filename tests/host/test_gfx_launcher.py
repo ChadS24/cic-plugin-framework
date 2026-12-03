@@ -12,11 +12,12 @@ BASH = shutil.which('sh') if os.name != 'nt' else 'C:/Program Files/Git/bin/bash
 
 @unittest.skipUnless(BASH and Path(BASH).exists(), 'POSIX shell not available')
 class LauncherTests(unittest.TestCase):
-    def run_demo(self, mode, locked=False):
+    def run_demo(self, mode, locked=False, minimal=False):
         with tempfile.TemporaryDirectory(dir=ROOT / 'out/host') as temporary:
             path = Path(temporary)
             launcher = (ROOT / 'packaging/gfx/run.sh').read_text()
             launcher = launcher.replace('lock=/tmp/cicfw-gfx.lock', 'lock="$dir/state.lock"')
+            launcher = launcher.replace('owner=/tmp/cicfw-gfx.owner', 'owner="$dir/state.owner"')
             launcher = launcher.replace('log=/tmp/cicfw-gfx.log', 'log="$dir/test.log"')
             if mode == 'signal':
                 # Inject the signal precisely between spawn and recording $!.
@@ -24,7 +25,7 @@ class LauncherTests(unittest.TestCase):
             (path / 'run.sh').write_text(launcher, newline='\n')
             (path / 'cicfw-gfx').write_text(
                 '#!/bin/sh\n'
-                'dir=$(dirname "$0")\n'
+                'dir=${0%/*}\n'
                 'if [ "$1" = --restore ]; then\n'
                 ' echo restored >"$dir/restored"; test -f "$2" || exit 1\n'
                 ' read child <"$2"; if kill -0 "$child" 2>/dev/null; then exit 1; fi\n'
@@ -40,14 +41,22 @@ class LauncherTests(unittest.TestCase):
                 'rm "$owner"\n'
                 'exit 0\n', newline='\n')
             if locked:
-                (path / 'state.lock').mkdir()
+                (path / 'state.lock').touch()
             env = dict(os.environ, TEST_MODE=mode)
-            result = subprocess.run([BASH, str(path / 'run.sh'), '1'], env=env,
+            command = [BASH, (path / 'run.sh').as_posix(), '1']
+            if minimal:
+                command = [BASH, '-c', 'dirname() { return 127; }; '
+                           'mkdir() { return 127; }; rmdir() { return 127; }; . "$0" "$@"',
+                           (path / 'run.sh').as_posix(), '1']
+            result = subprocess.run(command, env=env,
                                     capture_output=True, text=True, timeout=15)
             return result.returncode, (path / 'restored').exists(), (path / 'state.lock').exists()
 
     def test_normal_exit_trusts_renderer_cleanup_and_unlocks(self):
         self.assertEqual(self.run_demo('normal'), (0, False, False))
+
+    def test_qnx_without_dirname_or_directories_in_tmp(self):
+        self.assertEqual(self.run_demo('normal', minimal=True), (0, False, False))
 
     def test_killed_child_still_restores_and_unlocks(self):
         code, restored, locked = self.run_demo('crash')

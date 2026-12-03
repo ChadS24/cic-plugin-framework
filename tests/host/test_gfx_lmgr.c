@@ -10,7 +10,7 @@ static int register_(void *u, int c, int w, int h)
 { (void)u; assert(c == 301 && w == 2 && h == 2); ++registrations; return fail_at == 2 ? -1 : 0; }
 static void unregister_(void *u, int c) { (void)u; assert(c == 301); --registrations; }
 static int get_(void *u, int c, int v[3])
-{ (void)u; (void)c; v[0] = 4; v[1] = phase ? 2 : 1; v[2] = 5; return fail_at == 3 ? -1 : 0; }
+{ (void)u; (void)c; v[0] = phase ? 2 : 1; v[1] = -1; v[2] = 5; return fail_at == 3 ? -1 : 0; }
 static int map_(void *u, int id, CfGfxSurface *s)
 { (void)u; ++maps; if (fail_at == 8 && id == 2) return 1;
   s->pixels = buffers[id]; s->width = 2; s->height = 2;
@@ -37,7 +37,7 @@ int main(void)
     assert(cf_lmgr_present(&l, frame, sizeof frame) == 0);
     assert(maps == 2 && updates == 2);
     assert(memcmp(buffers[1], frame, 16) == 0 && memcmp(buffers[2], frame, 16) == 0);
-    assert(buffers[4][0] == 0 && buffers[5][0] == 0); /* UID/alpha are decoys, never color SIDs. */
+    assert(buffers[4][0] == 0 && buffers[5][0] == 0); /* Metadata must not be used as a surface SID. */
     assert(cf_lmgr_present(&l, frame, 15) != 0);
     assert(cf_lmgr_close(&l) == 0);
     assert(unmaps == 2 && restores == 1 && disconnects == 1 && registrations == 0);

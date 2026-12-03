@@ -11,6 +11,7 @@ TESTS = {
     "test_loader": ["tests/host/test_loader.c", "src/bootstrap/loader.c"],
     "test_gfx_pixels": ["tests/host/test_gfx_pixels.c", "src/gfx/pixels.c"],
     "test_gfx_lmgr": ["tests/host/test_gfx_lmgr.c", "src/gfx/lmgr.c", "src/gfx/pixels.c"],
+    "test_gfx_qnx": ["tests/host/test_gfx_qnx.c"],
 }
 
 FLAGS = ["-std=c89", "-pedantic", "-Wall", "-Wextra", "-Werror", "-O1",
@@ -22,7 +23,8 @@ def main() -> int:
     rc = 0
     for name, srcs in TESTS.items():
         exe = OUT / (name + ".exe")
-        cmd = ["gcc", *FLAGS, *[str(ROOT / s) for s in srcs], "-o", str(exe)]
+        extra = ["-std=gnu99"] if name == "test_gfx_qnx" else []
+        cmd = ["gcc", *FLAGS, *extra, *[str(ROOT / s) for s in srcs], "-o", str(exe)]
         if subprocess.call(cmd) != 0:
             print(f"BUILD FAIL {name}")
             rc = 1
