@@ -87,9 +87,9 @@ static void read_status(void)
     for (n = 0; b[n] && b[n] != '\n'; ++n)
         ;
     b[n] = 0;
-    /* "ok <resto>" -> "Hecho: <resto>"; "error <resto>" -> "Error: <resto>" */
+    /* "ok ..." -> sin mensaje; "error <resto>" -> "Error: <resto>" */
     if (b[0] == 'o' && b[1] == 'k' && b[2] == ' ')
-        msg("Hecho: ", b + 3);
+        g_msg[0] = 0; /* OK: sin mensaje; solo se muestran errores */
     else if (strncmp(b, "error ", 6) == 0)
         msg("Error: ", b + 6);
     else
@@ -168,7 +168,7 @@ static void open_app(const CfEntry *e)
             g_run[i].pid = pid;
             break;
         }
-    msg("abierto: ", e->p.name);
+    g_msg[0] = 0;
 }
 
 static void pkg(const char *op, const char *a, const char *b, const char *c)
@@ -190,7 +190,7 @@ static void run_cmd(CfCmd c)
     } else if (c.kind == CF_CMD_INSTALL) {
         const CfEntry *u = &g_usb[c.index];
         pkg("install", u->dir, u->p.id, u->p.version);
-        msg("instalando ", u->p.name);
+        g_msg[0] = 0;
     } else if (c.kind == CF_CMD_REMOVE) {
         const CfEntry *e = &g_inst[c.index];
         int s = running_slot(e->p.id);
@@ -199,7 +199,7 @@ static void run_cmd(CfCmd c)
             g_run[s].pid = 0;
         }
         pkg("remove", e->p.id, 0, 0);
-        msg("desinstalando ", e->p.name);
+        g_msg[0] = 0;
     }
 }
 

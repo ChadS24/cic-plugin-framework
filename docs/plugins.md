@@ -99,7 +99,7 @@ montajes reales en coche).
 ## Menú (una sola lista, páginas del runtime)
 
 Diseño del usuario (2026-12-03). La pantalla Apps de la flash solo tiene la lista
-y una etiqueta de mensajes (vacía salvo progreso o error); sin botones.
+y una etiqueta de mensajes (vacía salvo error; el progreso va en la fila `Operación en curso...`); sin botones.
 
 | Página | Filas | Al pulsar |
 |---|---|---|
