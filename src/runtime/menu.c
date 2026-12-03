@@ -73,7 +73,7 @@ void cf_menu_fix(CfMenu *m)
 int cf_menu_rows(const CfMenu *m, char rows[][CF_ROW_MAX], int max)
 {
     int n = 0, i;
-    if (max < 2)
+    if (max < 3)
         return 0;
     if (m->page == CF_PAGE_OPTIONS && m->app >= 0 && m->app < m->ninstalled) {
         int u = cf_menu_update_for(m, m->app);
@@ -95,8 +95,15 @@ int cf_menu_rows(const CfMenu *m, char rows[][CF_ROW_MAX], int max)
         set(rows[n++], CF_BACK_TEXT, 0);
         return n;
     }
-    for (i = 0; i < m->ninstalled && n < max - 1; ++i)
+    if (m->page == CF_PAGE_RESTART) {
+        set(rows[n++], "Reiniciar ahora", 0);
+        set(rows[n++], CF_BACK_TEXT, 0);
+        return n;
+    }
+    for (i = 0; i < m->ninstalled && n < max - 2; ++i)
         set(rows[n++], m->installed[i].p.name, 0);
+    if (m->restart)
+        set(rows[n++], CF_RESTART_TEXT, 0);
     set(rows[n++], "Gestionar apps", 0);
     return n;
 }
@@ -114,9 +121,17 @@ CfCmd cf_menu_select(CfMenu *m, int row)
         if (row < m->ninstalled) {
             c.kind = CF_CMD_OPEN;
             c.index = row;
-        } else if (row == m->ninstalled) {
+        } else if (m->restart && row == m->ninstalled) {
+            m->page = CF_PAGE_RESTART;
+        } else if (row == m->ninstalled + (m->restart ? 1 : 0)) {
             m->page = CF_PAGE_MANAGE;
         }
+        return c;
+    }
+    if (m->page == CF_PAGE_RESTART) {
+        if (row == 0)
+            c.kind = CF_CMD_RESTART;
+        m->page = CF_PAGE_APPS; /* también "« Volver" */
         return c;
     }
     if (m->page == CF_PAGE_MANAGE) {

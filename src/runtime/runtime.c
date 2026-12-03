@@ -10,6 +10,7 @@
 #include "runtime/modules.h"
 
 #include <dlfcn.h>
+#include <sys/sysmgr.h>
 
 #include <fcntl.h>
 #include <pthread.h>
@@ -35,6 +36,11 @@ static CfEntry g_inst[CF_MAX_ENTRIES];
 static CfEntry g_usb[CF_MAX_ENTRIES];
 static char g_usb_root[CF_PATH_MAX];
 static CfMenu g_menu;
+
+/* Natives instalados al arrancar HmiMain (attach): id + versión. Uno nuevo o con otra
+ * versión no puede sustituir al ya mapeado -> ofrecer reinicio. */
+static struct { char id[CF_ID_MAX]; char ver[CF_VERSION_MAX]; } g_boot[CF_MAX_ENTRIES];
+static int g_nboot;
 static char g_rows[CF_ROWS_MAX][CF_ROW_MAX];
 static char g_msg[96];
 
@@ -129,6 +135,43 @@ static void read_status(void)
         msg(b, 0);
 }
 
+static int native_changed(void)
+{
+    int i, j;
+    for (i = 0; i < g_menu.ninstalled; ++i) {
+        const CfPlugin *p = &g_inst[i].p;
+        if (p->type != CF_TYPE_NATIVE)
+            continue;
+        for (j = 0; j < g_nboot; ++j)
+            if (strcmp(g_boot[j].id, p->id) == 0)
+                break;
+        if (j == g_nboot || strcmp(g_boot[j].ver, p->version) != 0)
+            return 1;
+    }
+    return 0;
+}
+
+static void boot_snapshot(void)
+{
+    int i, n = cf_scan_installed(CF_APPS, g_inst, CF_MAX_ENTRIES);
+    g_nboot = 0;
+    for (i = 0; i < n; ++i)
+        if (g_inst[i].p.type == CF_TYPE_NATIVE) {
+            strcpy(g_boot[g_nboot].id, g_inst[i].p.id);
+            strcpy(g_boot[g_nboot].ver, g_inst[i].p.version);
+            ++g_nboot;
+        }
+}
+
+/* Como el instalador de AA (dspload sysreboot): sync + reinicio limpio del CIC. */
+static void restart_cic(void)
+{
+    rlog("restart", "sysmgr_reboot");
+    sync();
+    sync();
+    sysmgr_reboot();
+}
+
 static void scan(void)
 {
     unsigned i;
@@ -144,6 +187,7 @@ static void scan(void)
         }
     }
     g_menu.busy = exists(CF_LOCK);
+    g_menu.restart = native_changed();
     cf_menu_fix(&g_menu);
 }
 
@@ -241,6 +285,8 @@ static void run_cmd(CfCmd c)
         const CfEntry *u = &g_usb[c.index];
         pkg("install", u->dir, u->p.id, u->p.version);
         g_msg[0] = 0;
+    } else if (c.kind == CF_CMD_RESTART) {
+        restart_cic();
     } else if (c.kind == CF_CMD_REMOVE) {
         const CfEntry *e = &g_inst[c.index];
         int s = running_slot(e->p.id);
@@ -377,6 +423,7 @@ static CicFwStatus rt_attach(void *context, void *native_app)
         env.native_app = native_app;
         cf_mod_set_env(&env);
     }
+    boot_snapshot();
     rlog("attach", CF_VERSION_TEXT);
     return CICFW_OK;
 }

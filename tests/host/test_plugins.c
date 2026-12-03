@@ -204,6 +204,22 @@ static void test_catalog_and_menu(void)
     CHECK(m.page == CF_PAGE_MANAGE);
     c = cf_menu_select(&m, -1);
     CHECK(c.kind == CF_CMD_NONE);
+    /* Reinicio pendiente (native nuevo/actualizado): fila antes de Gestionar + confirmar */
+    m.page = CF_PAGE_APPS; m.restart = 1;
+    n = cf_menu_rows(&m, rows, CF_ROWS_MAX);
+    CHECK(n == 2 && strcmp(rows[0], CF_RESTART_TEXT) == 0 && strcmp(rows[1], "Gestionar apps") == 0);
+    c = cf_menu_select(&m, 0);
+    CHECK(c.kind == CF_CMD_NONE && m.page == CF_PAGE_RESTART);
+    n = cf_menu_rows(&m, rows, CF_ROWS_MAX);
+    CHECK(n == 2 && strcmp(rows[0], "Reiniciar ahora") == 0 && strcmp(rows[1], CF_BACK_TEXT) == 0);
+    c = cf_menu_select(&m, 1);
+    CHECK(c.kind == CF_CMD_NONE && m.page == CF_PAGE_APPS);
+    cf_menu_select(&m, 0);
+    c = cf_menu_select(&m, 0);
+    CHECK(c.kind == CF_CMD_RESTART && m.page == CF_PAGE_APPS);
+    c = cf_menu_select(&m, 1);
+    CHECK(c.kind == CF_CMD_NONE && m.page == CF_PAGE_MANAGE);
+    m.restart = 0;
 }
 
 static void test_utf8(void)

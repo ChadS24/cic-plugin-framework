@@ -121,7 +121,8 @@ y una etiqueta de mensajes (vacía salvo error; el progreso va en la fila `Opera
 
 | Página | Filas | Al pulsar |
 |---|---|---|
-| Apps | una por app instalada; al final `Gestionar apps` | app: abrir; `Gestionar apps`: ir a Gestionar |
+| Apps | una por app instalada; `Reiniciar CIC (aplicar cambios)` solo si hay un native nuevo o actualizado desde el arranque; al final `Gestionar apps` | app: abrir; Reiniciar: confirmación; `Gestionar apps`: ir a Gestionar |
+| Reiniciar | `Reiniciar ahora`, `« Volver` | `sync` + `sysmgr_reboot()` (igual que `dspload sysreboot` de AA); Volver: Apps |
 | Gestionar | primero `+ Nombre` (solo en el USB, instalable); luego las instaladas, con `• ` delante si el USB trae otra versión; al final `« Volver` | `+`: instalar; instalada: Opciones; Volver: Apps |
 | Opciones | `Actualizar a <versión>` (solo si el USB trae otra versión), `Borrar <nombre>` y `« Volver` | ejecuta (o no) y vuelve a Gestionar |
 

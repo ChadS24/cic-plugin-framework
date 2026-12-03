@@ -4,6 +4,8 @@
  *   Gestionar: "+ nombre" (solo en USB: instalar), luego instaladas ("• " si el USB
  *              trae otra versión).
  *   Opciones:  "Actualizar a <versión>" (si hay otra en USB) + "Borrar".
+ * Apps muestra "Reiniciar CIC" antes de "Gestionar apps" si restart (native nuevo o
+ * actualizado: un .so no se descarga de HmiMain); pide confirmación.
  * Gestionar y Opciones acaban en "« Volver" (BACK del iDrive sale de Apps).
  * Lógica pura: no toca HMI ni archivos.
  */
@@ -19,12 +21,15 @@
 #define CF_PAGE_MANAGE  1
 #define CF_PAGE_OPTIONS 2
 #define CF_PAGE_MODULE  3 /* página de un módulo native (la pinta el runtime) */
+#define CF_PAGE_RESTART 4 /* confirmar reinicio del CIC */
 
 #define CF_CMD_NONE    0 /* solo volver a pintar */
 #define CF_CMD_OPEN    1 /* index = instalado */
 #define CF_CMD_INSTALL 2 /* index = entrada USB (instalar o actualizar) */
 #define CF_CMD_REMOVE  3 /* index = instalado */
+#define CF_CMD_RESTART 4 /* reiniciar el CIC */
 
+#define CF_RESTART_TEXT "Reiniciar CIC (aplicar cambios)"
 #define CF_MARK_NEW    "+ "
 #define CF_BACK_TEXT   "« Volver" /* « Volver */
 #define CF_MARK_UPDATE "\xe2\x80\xa2 " /* • */
@@ -38,6 +43,7 @@ typedef struct CfMenu {
     int nusb;                  /* -1: sin USB con /plugins */
     unsigned framework_abi;
     int busy;                  /* operación pkg en curso */
+    int restart;               /* native nuevo/actualizado desde el arranque */
 } CfMenu;
 
 typedef struct CfCmd {
