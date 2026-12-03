@@ -32,6 +32,8 @@ public:
     PluginApp(IDispatcher &, BasicString<char>, const Bundle &dependencies,
               const Bundle &parameters);
     void addHandler(unsigned, const Delegate<bool, const Parcel &, void, void, void> &);
+    /* (componente/hmiState, tipo de evento): tipo 1 = foco del estado (ref. NBT). */
+    void addHandler(unsigned, unsigned, const Delegate<bool, const Parcel &, void, void, void> &);
     void updateModel(unsigned, const char *);
 private:
     /* Sobredimensionado a propósito: NO es el tamaño real de la clase nativa. */

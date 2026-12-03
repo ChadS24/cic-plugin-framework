@@ -25,6 +25,7 @@ PROVIDERS = {
     'libAppFramework.A.so': {
         '_ZN3bmw9PluginAppC1ERNS_11IDispatcherENS_11BasicStringIcEERKNS_6BundleES7_',
         '_ZN3bmw9PluginApp10addHandlerEjRKNS_8DelegateIbRKNS_6ParcelEvvvEE',
+        '_ZN3bmw9PluginApp10addHandlerEjjRKNS_8DelegateIbRKNS_6ParcelEvvvEE',
         '_ZN3bmw9PluginApp11updateModelEjPKc',
     },
     'libecpp-ne.so.4': {'_Znwj'},

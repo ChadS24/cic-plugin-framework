@@ -112,8 +112,11 @@ CFW.so corregido 5168 B; paquete de flash 7379 B. Contrato C sin cambios.
 Produce: demostración de lista con contenido variable y selección en hilo HMI.
 Consume: bootstrap y runtime de prueba de tarea 1.
 
-- [ ] Contrastar símbolos DataTable/updateModel/Parcel y scheduling en firmware CIC;
+- [x] Contrastar símbolos DataTable/updateModel/Parcel y scheduling en firmware CIC;
   documentar layouts realmente observados, separando inferencias.
+  Hecho 2026-12-03 (abi/cic-sh4.md): lista de 3 filas y selección en QNX emulado;
+  foco del hmiState (addHandler tipo 1) carga el runtime al entrar. Scheduling
+  asíncrono sin validar: las llamadas se hacen en el handler HMI.
 - [ ] Crear fixtures para traducción de claves de app a IDs reservados y tests
   de selección vacía, selección fuera de rango y actualización del contenido.
 - [ ] Definir `CFW.xml` genérico: listas/detalle, N raAction/raDataModel, un

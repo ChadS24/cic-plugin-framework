@@ -14,6 +14,7 @@
     </actions>
     <models>
       <raDataModel id="102" />
+      <raListModel id="103" />
       <raDataRequestModel id="230" modelType="vehicle.location" />
       <raDataRequestModel id="231" modelType="vehicle.speed" />
       <raDataRequestModel id="232" modelType="vehicle.parkingbrake" />
@@ -35,6 +36,7 @@
           <button id="11" action="101" text="Abrir" />
           <label id="12" text="" model="102" />
           <button id="13" action="110" text="Prueba" />
+          <list id="14" model="103" action="111" />
         </components>
       </hmiState>
     </hmiStates>

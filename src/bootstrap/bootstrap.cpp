@@ -4,6 +4,7 @@
  * factory: construye la app nativa y registra handlers para TODOS los IDs reservados
  *   (Abrir + trampolines). El runtime nunca llama a addHandler. Sin HDD ni
  *   updateModel (el adaptador aún no está iniciado).
+ * foco:    entrar en el hmiState Apps (evento de foco) hace lo mismo que Abrir.
  * Abrir:   loader carga/valida/attach el runtime de HDD y llama open explícito.
  *   Si falla, muestra un texto fijo de fallback en la propia pantalla.
  * trampolín: reenvía (tipo, id, Parcel prestado) al runtime solo si está ATTACHED.
@@ -108,6 +109,7 @@ extern "C" void *cf_create(bmw::IDispatcher &dispatcher, const char *name,
     h.object = app;
     h.stub = &on_open;
     app->addHandler(CF_ACTION_OPEN, h);
+    app->addHandler(CF_STATE_APPS, CF_EVENT_FOCUS, h);
     register_trampolines(app);
     return app;
 }

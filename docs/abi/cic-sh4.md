@@ -99,3 +99,35 @@ no las traslada al hilo HMI. Las llamadas nativas de vídeo usan otro ejecutor P
 con comprobaciones. La política UI-only del framework es una decisión nueva: no
 atribuir al plugin existente un único dispatcher universal ni copiar post/Runnable
 ARM. Validar un dispatcher CIC antes de aplicar resultados asíncronos de listas.
+
+## Foco de estado y listas nativas (QNX emulado, 2026-12-03)
+
+Verificado en IDEmu (HmiMain E9x, `REMOTE_HMI=aktiv`). Sin prueba de coche.
+
+**Foco.** `PluginApp::addHandler(unsigned comp, unsigned type, const Delegate&)`
+(libAppFramework 0xb568, mapa `Map<Pair<uint,uint>,Delegate>` en +144) con
+`comp` = id del `hmiState` y `type` = 1 se invoca al entrar en el estado. El
+bootstrap lo registra para el estado Apps (10) con el mismo handler que Abrir, así
+que el runtime se carga al entrar sin pulsar nada. Patrón tomado de la referencia
+NBT (`SecurityMenu`, solo como pista de semántica). No se usó el contenido del
+Parcel de foco; el handler es idempotente (segunda apertura = `open` sin `attach`).
+
+**Rellenar una `raListModel`.** Todo resuelto con `dlsym` desde el runtime; si falta
+un símbolo no se toca el HMI.
+
+| Pieza | Símbolo / layout |
+|---|---|
+| Mapa de celdas | `Map<unsigned,Variant>`: ctor `_ZN3bmw3MapIjNS_7VariantEEC1Ei(map, 10)`, 24 B; `operator[](const unsigned&)` devuelve `Variant&` |
+| Celda | `Variant` = un puntero a `IObjectContainer`; se asigna el puntero en la celda vacía |
+| Texto | `ObjectContainer<BasicString<ushort>>`: 8 B (`new`), vptr = `_ZTVN3bmw7Variant15ObjectContainerINS_11BasicStringItEEEE` + 8 (exportada por HmiMain), `BasicString<ushort>` en +4 (`_ZN3bmw11BasicStringItEC1EPKt`); `type()` = 37; `clone()` hace `new(8)` y copia +4 |
+| Tabla | `DataTableBase(Map*, columnas)` (libCoreFramework 0x1106c, 14 B); clave de celda = fila * columnas + columna |
+| Envío | `PluginApp::updateModel(unsigned, const DataTableBase&)` (libAppFramework 0xae92) |
+
+Probado con 1 columna y 3 filas de texto ASCII ampliado a UTF-16; el HMI muestra
+la lista. El mapa se conserva (no se destruye tras `updateModel`): no se ha
+verificado si HmiMain copia la tabla, ni el refresco repetido, ni listas vacías.
+
+**Selección.** `<list model="103" action="111">` invoca la acción 111 con un Parcel
+de 6 B, big-endian: `u16` id de acción (`006f`) + `u32` fila desde 0. Observado
+con las tres filas: `00000000`, `00000001`, `00000002`. Lectura segura del Parcel en
+pruebas: `Parcel::size() const` y `Parcel::operator[](unsigned)`.

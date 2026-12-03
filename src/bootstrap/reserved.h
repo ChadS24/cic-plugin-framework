@@ -8,6 +8,10 @@
 
 #define CF_ACTION_OPEN       101u /* botÃ³n Abrir: lo atiende el bootstrap */
 #define CF_MODEL_STATUS      102u /* texto de estado/fallback */
+#define CF_MODEL_APPLIST     103u /* raListModel: filas que rellena el runtime */
+#define CF_STATE_APPS         10u /* hmiState Apps: su foco abre el runtime */
+#define CF_EVENT_FOCUS         1u /* tipo de evento de componente: foco */
+#define CF_ACTION_LIST       111u /* acción de la lista (1ª reservada tras Prueba) */
 #define CF_ACTION_FIRST      110u /* raAction reservadas para el runtime */
 #define CF_ACTION_COUNT      8u
 #define CF_DATA_FIRST        230u /* raDataRequestModel: addDataUpdateHandler opcional */

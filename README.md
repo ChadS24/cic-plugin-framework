@@ -13,11 +13,12 @@ No requiere teléfono, PC ni servidor externo durante su funcionamiento.
 | Diseño, contratos, plan | escritos; ver "Lectura" |
 | Contrato bootstrap -> runtime (`include/cicfw/runtime.h`) | implementado, no congelado |
 | Loader portable (`src/bootstrap/loader.c`) | tests host y reintento/carga nativa en QNX emulado OK; coche pendiente |
-| Bootstrap `CFW.so` + `CFW.xml` + `CFW.manifest` | checks ELF/XML OK; Apps visible y botones nativos probados en emulador |
+| Bootstrap `CFW.so` + `CFW.xml` + `CFW.manifest` | checks ELF/XML OK; Apps visible, botones nativos y carga del runtime al entrar en Apps (foco) probados en emulador |
 | Trampolines de IDs reservados (acciones 110-117, datos 230-243) | compila; sin prueba de coche |
 | Runtime de prueba `runtime.so` (log en HDD) | attach/open, acción 110 y reapertura probados en emulador con rutas respaldadas en RAM; HDD real pendiente |
 | Instalador USB, prueba en coche Tarea 1 | **pendiente** |
-| Listas nativas, catálogo, SDK de módulos (Tareas 2-4) | diseño |
+| Lista nativa (`raListModel` 103, acción 111) | rellenado desde runtime y selección de fila probados en emulador; coche pendiente |
+| Catálogo, SDK de módulos (Tareas 2-4) | diseño |
 | gfx LVGL por layermanager | render, alternancia de buffers y salida probados en QNX emulado; tests host y build SH4 OK; coche pendiente |
 
 **Nada se ha probado en vehículo.** Un build o un test host no demuestran

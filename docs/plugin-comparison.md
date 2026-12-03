@@ -14,7 +14,7 @@ Ya están corregidas en especificación, contratos y plan. No se modificó Andro
 |---|---|---|
 | Descriptor | AAPlugin.cpp: CicPluginAppInfo, assert 20 bytes, create+12/destroy+16 | conservar exactamente el patrón CIC |
 | Creación | aap_create construye PluginApp nativa y registra handlers | bootstrap hace lo mismo; no subclass/vtable NBT |
-| Carga HDD | onConnect hace dlopen(AAP_LIB, 2), luego dlsym de funciones C | corregido: cargar al pulsar Abrir, no en factory |
+| Carga HDD | onConnect hace dlopen(AAP_LIB, 2), luego dlsym de funciones C | corregido: cargar al entrar en Apps (foco del estado) o al pulsar Abrir, no en factory |
 | UI inicial | create evita updateModel antes del inicio del adaptador | preservar texto XML y actualizar al abrir |
 | Apertura runtime | AA onConnect actúa inmediatamente tras cargar biblioteca | añadido open explícito después de attach; no esperar otro foco |
 | Errores de biblioteca | onConnect informa de archivo ausente/carga fallida/incompatibilidad | bootstrap necesita updateModel y handler propio; no es solo constructor/dlopen |
@@ -26,7 +26,7 @@ Ya están corregidas en especificación, contratos y plan. No se modificó Andro
 | Tamaño ELF | build_plugin no invoca strip sobre AAPlugin.so | 81 KiB no es mínimo ni tamaño stripped demostrado |
 | Instalación | .so/XML/manifest en EFS; biblioteca/ejecutables HDD | mantener reparto, cero crecimiento flash por app |
 | Variante ro | instalador replica XML/manifest bajo hbuser cuando existe | comprobar ro efectivo; no asumir EFS único punto de descubrimiento |
-| Menús | XML fijo con botones/label/terminalUI | listas dinámicas y DataTable siguen siendo puerta nueva |
+| Menús | XML fijo con botones/label/terminalUI | lista dinámica con DataTable probada en emulador (abi/cic-sh4.md); coche pendiente |
 
 ## Capacidades respaldadas y trabajo nuevo
 

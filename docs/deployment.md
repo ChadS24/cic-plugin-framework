@@ -46,6 +46,11 @@ cargó sin reiniciar HmiMain después de instalar las rutas, registró `attach` 
 `open`, el botón Prueba generó `disp 1 0110`, y una segunda apertura registró
 otro `open` sin repetir `attach`. Las rutas se respaldaron en RAM mediante
 enlaces del path manager; esto no valida un HDD ni su persistencia.
+Desde 2026-12-03 el bootstrap también abre el runtime al recibir el foco del
+estado Apps, sin pulsar Abrir (que queda como reintento manual). El runtime de
+prueba rellena la lista `raListModel` 103 con tres filas y registra la fila elegida
+(`disp 1 111 len=6 006f0000000N`). Probado en IDEmu tras reinicio con el enganche
+temporal de coding de `out/prepare_list_test_boot.py` (ifs restaurado después).
 El USB de prueba llevará dos XML: completo (14 data request models) y seguro (sin los
 4 tipos solo vistos en el binario: acceleration, mileage_in_km, tankrange, vin), por si
 HmiMain rechaza el completo y `Apps` no aparece en el menú. Instalador: pendiente.

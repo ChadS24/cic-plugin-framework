@@ -6,11 +6,11 @@ pruebas expresamente identificadas como QNX emulado (IDEmu).
 | Puerta | Evidencia requerida | Qué no demuestra | Estado |
 |---|---|---|---|
 | ABI/build | ELF SH4 LE 32 bits, exports, offsets 12/16, descriptor 20 B, dependencias | arranque en otras variantes | build OK 2026-12-03 (receipt, check_elf); carga nativa en emulador |
-| Presupuesto | bytes stripped y ocupación real de flash; df actual | caber en otros CIC | 7379 B en build; df real pendiente |
-| Factory | app nativa válida y sin updateModel prematuro | todas las transiciones HMI en vehículo | Apps y pantalla con Abrir/Prueba en QNX emulado; coche pendiente |
+| Presupuesto | bytes stripped y ocupación real de flash; df actual | caber en otros CIC | 7658 B en build (con lista y foco); df real pendiente |
+| Factory | app nativa válida y sin updateModel prematuro | todas las transiciones HMI en vehículo | Apps y pantalla con Abrir/Prueba en QNX emulado; runtime cargado por foco del estado Apps sin pulsar Abrir (emulado); coche pendiente |
 | HDD ausente | arranque frío, pantalla básica, resto HMI operativo | persistencia/latencia de un HDD | QNX emulado: fallback y reintento sin reiniciar tras aportar runtime mediante RAM; coche pendiente |
 | Runtime incorrecto | rechazo ABI y fallback; sin callbacks parciales | aislamiento de código malicioso | tests host; coche pendiente |
-| Lista nativa | DataTable/Parcel CIC, selección y refresco en coche | creación arbitraria de estados | no iniciado |
+| Lista nativa | DataTable/Parcel CIC, selección y refresco en coche | creación arbitraria de estados | QNX emulado 2026-12-03: 3 filas de texto desde el runtime y selección (Parcel `u16 acción + u32 fila`) verificadas; refresco, lista vacía y coche pendientes; ver abi/cic-sh4.md |
 | Módulos | ejemplo añadido solo en HDD; duplicados/incompatibles rechazados | diagnóstico real | no iniciado |
 | Ciclo de vida | abrir/cerrar/MENU/volver, servicio caído, reinicio | hot unload | host; QNX emulado: attach único y open repetido; cierre nativo/vehículo pendiente |
 | Rollback | activar versión anterior y reiniciar sin cambiar flash | durabilidad a corte eléctrico | no iniciado |
