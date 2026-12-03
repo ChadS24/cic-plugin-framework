@@ -7,6 +7,9 @@
 #include "cicfw/runtime.h"
 #include "bootstrap/reserved.h"
 #include "runtime/cic_hmi.h"
+#include "runtime/modules.h"
+
+#include <dlfcn.h>
 
 #include <fcntl.h>
 #include <pthread.h>
@@ -23,8 +26,8 @@ int spawnl(int mode, const char *path, const char *arg0, ...);
 #define CF_STATUS CF_ROOT "/pkg.status"
 #define CF_LOCK   CF_ROOT "/pkg.lock"
 #define CF_LOG    CF_ROOT "/runtime.log"
-#define CF_FRAMEWORK_ABI 1u
-#define CF_VERSION_TEXT "CFW 0.2"
+#define CF_FRAMEWORK_ABI 2u /* 2: módulos native (cicfw/module.h) */
+#define CF_VERSION_TEXT "CFW 0.3"
 
 static const char *const kUsbRoots[] = { "/fs/usb0/plugins", "/fs/usb1/plugins" };
 
@@ -40,7 +43,37 @@ static struct { char id[CF_ID_MAX]; int pid; } g_run[CF_MAX_RUNNING];
 
 /* Acciones (hilo HMI) y sondeo (post: puede ser otro hilo) comparten el estado. */
 static pthread_mutex_t g_mx = PTHREAD_MUTEX_INITIALIZER;
+static pthread_t g_owner;     /* hilo que tiene g_mx (válido si g_locked) */
+static int g_locked;
 static unsigned g_poll_left;
+
+/* Módulo native en pantalla (página o terminalUI) y dueño de la pantalla completa. */
+static int g_cur = -1;
+static int g_full = -1;
+static unsigned g_pending_event; /* triggerEvent diferido hasta soltar g_mx */
+
+static void rt_lock(void)
+{
+    pthread_mutex_lock(&g_mx);
+    g_owner = pthread_self();
+    g_locked = 1;
+}
+
+static void rt_unlock(void)
+{
+    unsigned ev = g_pending_event;
+    g_pending_event = 0;
+    g_locked = 0;
+    pthread_mutex_unlock(&g_mx);
+    /* triggerEvent puede reentrar (foco de Apps -> rt_open) en este mismo hilo. */
+    if (ev)
+        cf_hmi_trigger(ev);
+}
+
+static int held_by_me(void)
+{
+    return g_locked && pthread_equal(g_owner, pthread_self());
+}
 #define CF_POLL_MS    1000u
 #define CF_POLL_LIMIT 600u /* 10 min */
 
@@ -117,7 +150,8 @@ static void scan(void)
 static void render(void)
 {
     char label[128];
-    int n = cf_menu_rows(&g_menu, g_rows, CF_ROWS_MAX);
+    int n = g_menu.page == CF_PAGE_MODULE ? cf_mod_rows(g_cur, g_rows, CF_ROWS_MAX)
+                                          : cf_menu_rows(&g_menu, g_rows, CF_ROWS_MAX);
     cf_hmi_set_rows(CF_MODEL_APPLIST, g_rows, n);
     /* Etiqueta vacía salvo mensaje de la última acción. */
     label[0] = 0;
@@ -137,13 +171,29 @@ static int running_slot(const char *id)
     return -1;
 }
 
+static void open_native(const CfEntry *e)
+{
+    int s = cf_mod_open(e->p.id, e->dir, e->p.entry);
+    if (s == CF_MOD_ERR_RESTART) {
+        msg("reinicio pendiente: ", e->p.name);
+    } else if (s < 0) {
+        msg("no se pudo cargar: ", e->p.name);
+        rlog("native error", e->p.id);
+    } else {
+        g_cur = s;
+        g_menu.page = CF_PAGE_MODULE;
+        g_msg[0] = 0;
+        rlog("native", e->p.id);
+    }
+}
+
 /* sh -c "cd '<dir>' && exec ./<entry>": dir e id solo contienen [A-Za-z0-9._/-]. */
 static void open_app(const CfEntry *e)
 {
     char cmd[CF_PATH_MAX + CF_CMD_MAX + 32];
     int pid, i;
-    if (e->p.type != CF_TYPE_EXEC) {
-        msg("tipo native a\xc3\xban no soportado: ", e->p.name);
+    if (e->p.type == CF_TYPE_NATIVE) {
+        open_native(e);
         return;
     }
     if (running_slot(e->p.id) >= 0) {
@@ -198,6 +248,14 @@ static void run_cmd(CfCmd c)
             kill(g_run[s].pid, SIGTERM);
             g_run[s].pid = 0;
         }
+        int m = cf_mod_find(e->p.id);
+        if (m >= 0) {
+            if (g_full == m)
+                g_full = -1;
+            if (g_cur == m)
+                g_cur = -1;
+            cf_mod_shutdown(e->p.id);
+        }
         pkg("remove", e->p.id, 0, 0);
         g_msg[0] = 0;
     }
@@ -209,7 +267,7 @@ static void scan(void);
 /* Sondeo de pkg.lock mientras pkg.sh trabaja; al acabar repinta la lista. */
 static void poll_pkg(void)
 {
-    pthread_mutex_lock(&g_mx);
+    rt_lock();
     if (exists(CF_LOCK) && g_poll_left > 0) {
         --g_poll_left;
         cf_hmi_post(poll_pkg, CF_POLL_MS);
@@ -219,7 +277,7 @@ static void poll_pkg(void)
         scan();
         render();
     }
-    pthread_mutex_unlock(&g_mx);
+    rt_unlock();
 }
 
 static void start_poll(void)
@@ -227,6 +285,72 @@ static void start_poll(void)
     g_poll_left = CF_POLL_LIMIT;
     if (cf_hmi_post(poll_pkg, CF_POLL_MS) != 0)
         rlog("poll", "post unavailable");
+}
+
+/* --- Servicios para módulos native (modules.h) --- */
+
+static const CicFwModuleV1 *mod_load(const char *path)
+{
+    void *h = dlopen(path, RTLD_NOW);
+    CicFwModuleQueryFn q;
+    if (!h) {
+        rlog("dlopen", dlerror());
+        return 0;
+    }
+    q = (CicFwModuleQueryFn)dlsym(h, CICFW_MODULE_QUERY_SYMBOL);
+    if (!q) {
+        rlog("dlsym", path);
+        return 0; /* sin dlclose: nunca se descarga nada dentro de HmiMain */
+    }
+    return q();
+}
+
+/* Cualquier hilo. Dentro de un callback (g_mx ya es nuestro) el llamante repinta. */
+static void mod_refresh(int slot)
+{
+    if (held_by_me())
+        return;
+    rt_lock();
+    if (g_menu.page == CF_PAGE_MODULE && g_cur == slot)
+        render();
+    rt_unlock();
+}
+
+/* Solo hilo HMI (callbacks del módulo). */
+static void mod_enter(int slot)
+{
+    g_full = slot;
+    g_cur = slot;
+    g_menu.page = CF_PAGE_MODULE;
+    if (held_by_me())
+        g_pending_event = CF_EVENT_TO_TERMINAL;
+    else
+        cf_hmi_trigger(CF_EVENT_TO_TERMINAL);
+}
+
+static void mod_leave(int slot)
+{
+    if (g_full != slot)
+        return;
+    /* g_full sigue puesto: el foco de Apps (rt_open) vuelve a la página del módulo. */
+    if (held_by_me())
+        g_pending_event = CF_EVENT_TO_APPS;
+    else
+        cf_hmi_trigger(CF_EVENT_TO_APPS);
+}
+
+static void mod_message(int slot, const char *utf8)
+{
+    (void)slot;
+    if (utf8)
+        msg(utf8, 0);
+    else
+        g_msg[0] = 0;
+}
+
+static void mod_log(const char *a, const char *b)
+{
+    rlog(a, b);
 }
 
 static CicFwStatus rt_attach(void *context, void *native_app)
@@ -240,6 +364,19 @@ static CicFwStatus rt_attach(void *context, void *native_app)
         rlog("attach", "HMI symbols missing");
         return CICFW_INCOMPATIBLE;
     }
+    {
+        CfModEnv env;
+        memset(&env, 0, sizeof env);
+        env.load = mod_load;
+        env.refresh = mod_refresh;
+        env.enter_fullscreen = mod_enter;
+        env.leave_fullscreen = mod_leave;
+        env.set_message = mod_message;
+        env.log = mod_log;
+        env.parcel_bytes = cf_hmi_parcel_bytes;
+        env.native_app = native_app;
+        cf_mod_set_env(&env);
+    }
     rlog("attach", CF_VERSION_TEXT);
     return CICFW_OK;
 }
@@ -247,28 +384,57 @@ static CicFwStatus rt_attach(void *context, void *native_app)
 static CicFwStatus rt_open(void *context)
 {
     (void)context;
-    pthread_mutex_lock(&g_mx);
-    g_menu.page = CF_PAGE_APPS;
+    rt_lock();
     g_msg[0] = 0;
+    if (g_full >= 0) {
+        /* Vuelta desde la pantalla completa: seguir en la página del módulo. */
+        int s = g_full;
+        g_full = -1;
+        g_cur = s;
+        g_menu.page = CF_PAGE_MODULE;
+        cf_mod_event(s, CICFW_MOD_EV_FOCUS, 1, 0);
+    } else {
+        g_menu.page = CF_PAGE_APPS;
+        g_cur = -1;
+    }
     read_status();
     scan();
     render();
-    pthread_mutex_unlock(&g_mx);
+    rt_unlock();
     return CICFW_OK;
 }
 
 static void rt_shutdown(void *context)
 {
     (void)context;
+    cf_mod_shutdown_all();
     rlog("shutdown", 0);
 }
 
 static int32_t rt_dispatch(void *context, uint32_t kind, uint32_t id, const void *parcel)
 {
     (void)context;
-    if (kind != CICFW_EV_ACTION || id != CF_ACTION_LIST)
-        return 0;
-    pthread_mutex_lock(&g_mx);
+    if (kind != CICFW_EV_ACTION || id != CF_ACTION_LIST) {
+        /* Teclas del terminalUI (112) y demás IDs reservados: al módulo en pantalla. */
+        int32_t r;
+        rt_lock();
+        r = cf_mod_event(g_full >= 0 ? g_full : g_cur, kind, id, parcel);
+        if (g_menu.page == CF_PAGE_MODULE)
+            render();
+        rt_unlock();
+        return r;
+    }
+    rt_lock();
+    if (g_menu.page == CF_PAGE_MODULE) {
+        if (cf_mod_select(g_cur, cf_hmi_parcel_row(parcel)) == CICFW_SEL_BACK) {
+            g_menu.page = CF_PAGE_APPS;
+            g_cur = -1;
+            scan();
+        }
+        render();
+        rt_unlock();
+        return 1;
+    }
     {
         /* Seleccionar contra el estado que se pintó; después volver a leer. */
         int was_busy = g_menu.busy;
@@ -283,7 +449,7 @@ static int32_t rt_dispatch(void *context, uint32_t kind, uint32_t id, const void
             read_status();
         render();
     }
-    pthread_mutex_unlock(&g_mx);
+    rt_unlock();
     return 1;
 }
 

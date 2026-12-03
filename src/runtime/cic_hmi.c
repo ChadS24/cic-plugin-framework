@@ -193,3 +193,14 @@ int cf_hmi_parcel_row(const void *parcel)
     return (int)(((unsigned)*b[2] << 24) | ((unsigned)*b[3] << 16) |
                  ((unsigned)*b[4] << 8) | (unsigned)*b[5]);
 }
+
+int cf_hmi_parcel_bytes(const void *parcel, unsigned char *buf, unsigned cap)
+{
+    unsigned n, i;
+    if (!H.ready || !parcel)
+        return -1;
+    n = H.psize(parcel);
+    for (i = 0; i < n && i < cap; ++i)
+        buf[i] = *H.pat((void *)parcel, i);
+    return (int)n;
+}

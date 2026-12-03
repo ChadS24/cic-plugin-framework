@@ -44,12 +44,30 @@ se añadirán como claves nuevas cuando exista un caso real.
 | `exec` | proceso propio lanzado por el runtime | demos LVGL, herramientas, servicios | aislado: si cae, HmiMain sigue |
 | `native` | `.so` cargado en HmiMain por el runtime | apps que necesitan menú, terminalUI, eventos o datos del coche (AA) | un fallo puede reiniciar el CIC; solo plugins de confianza |
 
-`native` usa el contrato `include/cicfw/module.h` (borrador): el módulo publica las
-filas de su página, recibe la fila elegida, las teclas del terminalUI y los datos
-del coche, y puede pedir entrar/salir de la pantalla completa. Así AA conserva su
-menú (Connect, Disconnect, Zoom Mode, Switch Audio, Logging, "Screen: …") como filas
-de la lista dinámica, y su vídeo en el terminalUI reservado. Migrar AA es un trabajo
-aparte; `cic-aa-plugin` no se modifica desde aquí.
+`native` usa el contrato `include/cicfw/module.h` (V1, ABI de framework 2; solo
+tests de host). El `.so` exporta `cicfw_module_query` y devuelve `CicFwModuleV1`:
+
+| Función | Cuándo |
+|---|---|
+| `init(host, &self)` | primera apertura (o tras borrarlo y reinstalar la misma versión) |
+| `rows(self, rows, max)` | cada repintado de su página; el runtime añade `« Volver` |
+| `select(self, fila)` | fila pulsada; `CICFW_SEL_BACK` vuelve a Apps |
+| `event(self, kind, id, parcel)` | teclas del terminalUI (acción 112), datos 230..243, `FOCUS` al volver de pantalla completa |
+| `shutdown(self)` | al borrar el plugin o cerrar el runtime |
+
+Servicios del runtime (`CicFwHostV1`): `refresh` (cualquier hilo), `enter_fullscreen`
+/ `leave_fullscreen` (dispara eventos 23 / 24; solo desde callbacks), `set_message`
+(etiqueta, solo errores), `log`, `parcel_bytes`, `dir` y `native_app`
+(`bmw::PluginApp*`, para módulos como AA que hablan con el framework BMW).
+
+Reglas: todas las llamadas al módulo llegan en el hilo HMI, nunca a la vez. El `.so`
+nunca se descarga (sin `dlclose` en HmiMain): actualizar un native ya cargado da
+`reinicio pendiente` hasta reiniciar HmiMain. Ejemplo: `examples/native-demo`
+(contador, pantalla completa, teclas); el build lo deja en
+`out/pkg/usb/plugins/native-demo`. Así AA conservará su menú (Connect, Disconnect,
+Zoom Mode, Switch Audio, Logging, "Screen: …") como filas del módulo y su vídeo en el
+terminalUI reservado. Migrar AA es un trabajo aparte; `cic-aa-plugin` no se modifica
+desde aquí.
 
 ## Reserva en la flash para `native`
 
@@ -87,8 +105,8 @@ copia ni borra. Una operación a la vez (lock `pkg.lock`).
   Un corte antes de 3 deja activa la versión anterior; restos `.tmp` se borran en la
   siguiente operación sobre ese id.
 - **Desinstalar** `<id>`: si es `exec` y está en marcha, se termina antes; borrar
-  `apps/<id>`. Un `native` cargado no se descarga hasta reiniciar HmiMain: se borra
-  del disco y la fila muestra `reinicio pendiente`.
+  `apps/<id>`. Un `native` cargado recibe `shutdown` y no se descarga hasta reiniciar
+  HmiMain; reinstalar otra versión muestra `reinicio pendiente` al abrirla.
 
 `pkg.status`: una línea `ok|error <op> <id> <detalle>`; el runtime la muestra en la
 siguiente actualización de la lista.

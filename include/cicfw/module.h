@@ -1,0 +1,104 @@
+/*
+ * CIC framework: contrato runtime -> módulo native, V1 (docs/plugins.md, "native").
+ *
+ * Un plugin `type=native` es un .so que el runtime carga dentro de HmiMain con
+ * dlopen y exporta cicfw_module_query. El módulo:
+ *   - publica las filas de su página en la lista Apps (el runtime añade "« Volver");
+ *   - recibe la fila elegida;
+ *   - puede entrar/salir de la pantalla completa reservada (terminalUI 20) y recibe
+ *     las teclas del iDrive (raAction 112) y demás eventos reservados mientras tanto;
+ *   - puede repintar su página desde cualquier hilo (host->refresh).
+ *
+ * Un módulo native se carga una vez y no se descarga hasta reiniciar HmiMain: un
+ * fallo en él puede reiniciar el CIC. Solo plugins de confianza.
+ * C89 compatible (ntosh-gcc 3.3.5). Sin tipos BMW, STL ni excepciones.
+ * Estado: borrador V1, solo tests de host.
+ */
+#ifndef CICFW_MODULE_H
+#define CICFW_MODULE_H
+
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#define CICFW_MODULE_ABI_MAJOR    1u
+#define CICFW_MODULE_QUERY_SYMBOL "cicfw_module_query"
+
+/* Una fila: UTF-8 con terminador. Igual a CF_ROW_MAX del runtime. */
+#define CICFW_ROW_MAX  64
+/* Filas que el runtime pide como máximo (sin contar "« Volver"). */
+#define CICFW_ROWS_MAX 32
+
+/* Resultado de select. */
+#define CICFW_SEL_STAY 0 /* seguir en la página del módulo (se repinta) */
+#define CICFW_SEL_BACK 1 /* volver a la página Apps del runtime */
+
+/* Tipos de evento (iguales a CICFW_EV_* de runtime.h). */
+#define CICFW_MOD_EV_ACTION      1u /* raAction reservada; 112 = teclas del terminalUI */
+#define CICFW_MOD_EV_DATA_UPDATE 2u /* raDataRequestModel reservado (230..243) */
+#define CICFW_MOD_EV_FOCUS       3u /* id 1: la página del módulo vuelve a mostrarse */
+
+/*
+ * Servicios del runtime. Prestados desde init hasta shutdown. `ctx` es opaco y se
+ * pasa como primer argumento a cada función.
+ *
+ * refresh:          vuelve a pedir rows y repinta si la página del módulo está a la
+ *                   vista. Seguro desde cualquier hilo y desde dentro de callbacks.
+ * enter_fullscreen: muestra el terminalUI reservado; el módulo recibe sus teclas.
+ * leave_fullscreen: vuelve a la lista Apps (página del módulo).
+ * set_message:      texto de la etiqueta (solo errores; NULL o "" la vacía).
+ * log:              línea en runtime.log (si existe).
+ * dir:              carpeta del plugin instalado (sin barra final).
+ * parcel_bytes:     copia hasta cap bytes de un bmw::Parcel prestado; devuelve su
+ *                   tamaño total o -1. Acción de lista/tecla: u16 acción + u32 valor
+ *                   (big-endian), ver docs/abi/cic-sh4.md.
+ * native_app:       bmw::PluginApp* del bootstrap, para módulos que hablan con el
+ *                   framework BMW directamente (p.ej. AA). Solo hilo HMI.
+ */
+typedef struct CicFwHostV1 {
+    uint32_t abi_major;
+    uint32_t struct_size;
+    void *ctx;
+    void (*refresh)(void *ctx);
+    void (*enter_fullscreen)(void *ctx);
+    void (*leave_fullscreen)(void *ctx);
+    void (*set_message)(void *ctx, const char *utf8);
+    void (*log)(void *ctx, const char *text);
+    int (*parcel_bytes)(void *ctx, const void *parcel, unsigned char *buf, unsigned cap);
+    const char *dir;
+    void *native_app;
+} CicFwHostV1;
+
+/*
+ * Descriptor del módulo, propiedad del módulo; vive hasta fin de proceso.
+ * Todas las llamadas llegan en el hilo HMI y nunca a la vez.
+ *
+ * init:     una vez, al abrirlo por primera vez. Devuelve 0 si arranca; *self es su
+ *           estado. Si falla, el runtime no vuelve a llamar nada salvo un nuevo init
+ *           en el siguiente intento de abrir.
+ * shutdown: al borrar el plugin o al cerrar el runtime. No hay más llamadas después.
+ * rows:     escribe hasta max filas; devuelve cuántas (0..max).
+ * select:   fila elegida (0..n-1 del último rows). CICFW_SEL_STAY o CICFW_SEL_BACK.
+ * event:    eventos reservados (ver CICFW_MOD_EV_*). parcel es un bmw::Parcel
+ *           prestado durante la llamada (NULL en FOCUS). Devuelve 1 si lo atiende.
+ *           Puede ser NULL.
+ */
+typedef struct CicFwModuleV1 {
+    uint32_t abi_major;
+    uint32_t struct_size;
+    int (*init)(const CicFwHostV1 *host, void **self);
+    void (*shutdown)(void *self);
+    int (*rows)(void *self, char rows[][CICFW_ROW_MAX], int max);
+    int (*select)(void *self, int row);
+    int32_t (*event)(void *self, uint32_t kind, uint32_t id, const void *parcel);
+} CicFwModuleV1;
+
+typedef const CicFwModuleV1 *(*CicFwModuleQueryFn)(void);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif

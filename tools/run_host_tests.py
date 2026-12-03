@@ -14,6 +14,8 @@ TESTS = {
     "test_gfx_qnx": ["tests/host/test_gfx_qnx.c"],
     "test_plugins": ["tests/host/test_plugins.c", "src/runtime/plugin_ini.c",
                      "src/runtime/catalog.c", "src/runtime/menu.c", "src/runtime/cic_hmi.c"],
+    "test_modules": ["tests/host/test_modules.c", "src/runtime/modules.c",
+                     "examples/native-demo/native_demo.c"],
 }
 
 FLAGS = ["-std=c89", "-pedantic", "-Wall", "-Wextra", "-Werror", "-O1",

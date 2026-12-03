@@ -1,0 +1,193 @@
+#include "runtime/modules.h"
+
+#include <string.h>
+
+typedef struct CfMod {
+    int used;                    /* hueco ocupado (id cargado al menos una vez) */
+    int live;                    /* init OK y sin shutdown */
+    char id[CF_ID_MAX];
+    char dir[CF_PATH_MAX];
+    char path[CF_PATH_MAX + CF_CMD_MAX + 2]; /* .so mapeado */
+    const CicFwModuleV1 *m;
+    void *self;
+    CicFwHostV1 host;
+    int nrows;                   /* filas del módulo en el último cf_mod_rows */
+} CfMod;
+
+static CfMod g_mod[CF_MOD_MAX];
+static CfModEnv g_env;
+
+void cf_mod_set_env(const CfModEnv *env)
+{
+    g_env = *env;
+}
+
+static int slot_of(void *ctx)
+{
+    return (int)((CfMod *)ctx - g_mod);
+}
+
+static void h_refresh(void *ctx)
+{
+    if (g_env.refresh)
+        g_env.refresh(slot_of(ctx));
+}
+
+static void h_enter(void *ctx)
+{
+    if (g_env.enter_fullscreen)
+        g_env.enter_fullscreen(slot_of(ctx));
+}
+
+static void h_leave(void *ctx)
+{
+    if (g_env.leave_fullscreen)
+        g_env.leave_fullscreen(slot_of(ctx));
+}
+
+static void h_msg(void *ctx, const char *s)
+{
+    if (g_env.set_message)
+        g_env.set_message(slot_of(ctx), s);
+}
+
+static void h_log(void *ctx, const char *s)
+{
+    if (g_env.log)
+        g_env.log(((CfMod *)ctx)->id, s);
+}
+
+static int h_parcel(void *ctx, const void *parcel, unsigned char *buf, unsigned cap)
+{
+    (void)ctx;
+    return g_env.parcel_bytes ? g_env.parcel_bytes(parcel, buf, cap) : -1;
+}
+
+int cf_mod_find(const char *id)
+{
+    int i;
+    for (i = 0; i < CF_MOD_MAX; ++i)
+        if (g_mod[i].used && strcmp(g_mod[i].id, id) == 0)
+            return i;
+    return -1;
+}
+
+static int valid_live(int s)
+{
+    return s >= 0 && s < CF_MOD_MAX && g_mod[s].live;
+}
+
+int cf_mod_open(const char *id, const char *dir, const char *lib)
+{
+    char path[CF_PATH_MAX + CF_CMD_MAX + 2];
+    CfMod *d;
+    int s = cf_mod_find(id), i;
+    if (s >= 0 && g_mod[s].live)
+        return s;
+    if (s < 0) {
+        for (i = 0; i < CF_MOD_MAX && s < 0; ++i)
+            if (!g_mod[i].used)
+                s = i;
+        if (s < 0)
+            return CF_MOD_ERR_FULL;
+    }
+    d = &g_mod[s];
+    if (strlen(dir) + strlen(lib) + 2 > sizeof path)
+        return CF_MOD_ERR_LOAD;
+    strcpy(path, dir);
+    strcat(path, "/");
+    strcat(path, lib);
+    if (d->m && strcmp(d->path, path) != 0)
+        return CF_MOD_ERR_RESTART; /* sin dlclose en HmiMain: la vieja sigue mapeada */
+    if (!d->m) {
+        if (!g_env.load)
+            return CF_MOD_ERR_LOAD;
+        d->m = g_env.load(path);
+        if (!d->m)
+            return CF_MOD_ERR_LOAD;
+        strcpy(d->path, path);
+    }
+    d->used = 1;
+    strncpy(d->id, id, sizeof d->id - 1);
+    d->id[sizeof d->id - 1] = 0;
+    strncpy(d->dir, dir, sizeof d->dir - 1);
+    d->dir[sizeof d->dir - 1] = 0;
+    if (d->m->abi_major != CICFW_MODULE_ABI_MAJOR ||
+        d->m->struct_size < sizeof(CicFwModuleV1) ||
+        !d->m->init || !d->m->rows || !d->m->select)
+        return CF_MOD_ERR_ABI;
+    memset(&d->host, 0, sizeof d->host);
+    d->host.abi_major = CICFW_MODULE_ABI_MAJOR;
+    d->host.struct_size = sizeof d->host;
+    d->host.ctx = d;
+    d->host.refresh = h_refresh;
+    d->host.enter_fullscreen = h_enter;
+    d->host.leave_fullscreen = h_leave;
+    d->host.set_message = h_msg;
+    d->host.log = h_log;
+    d->host.parcel_bytes = h_parcel;
+    d->host.dir = d->dir;
+    d->host.native_app = g_env.native_app;
+    d->self = 0;
+    d->nrows = 0;
+    if (d->m->init(&d->host, &d->self) != 0)
+        return CF_MOD_ERR_INIT;
+    d->live = 1;
+    return s;
+}
+
+int cf_mod_rows(int s, char rows[][CF_ROW_MAX], int max)
+{
+    int n = 0, i;
+    if (max < 1)
+        return 0;
+    if (valid_live(s)) {
+        n = g_mod[s].m->rows(g_mod[s].self, rows, max - 1 < CICFW_ROWS_MAX ? max - 1 : CICFW_ROWS_MAX);
+        if (n < 0)
+            n = 0;
+        if (n > max - 1)
+            n = max - 1;
+        for (i = 0; i < n; ++i)
+            rows[i][CF_ROW_MAX - 1] = 0; /* el módulo puede no terminar la cadena */
+        g_mod[s].nrows = n;
+    }
+    strcpy(rows[n++], CF_BACK_TEXT);
+    return n;
+}
+
+int cf_mod_select(int s, int row)
+{
+    if (!valid_live(s) || row < 0 || row >= g_mod[s].nrows)
+        return CICFW_SEL_BACK;
+    return g_mod[s].m->select(g_mod[s].self, row) == CICFW_SEL_BACK ? CICFW_SEL_BACK
+                                                                    : CICFW_SEL_STAY;
+}
+
+int32_t cf_mod_event(int s, uint32_t kind, uint32_t id, const void *parcel)
+{
+    if (!valid_live(s) || !g_mod[s].m->event)
+        return 0;
+    return g_mod[s].m->event(g_mod[s].self, kind, id, parcel);
+}
+
+static void down(CfMod *d)
+{
+    if (d->live && d->m->shutdown)
+        d->m->shutdown(d->self);
+    d->live = 0;
+    d->self = 0;
+}
+
+void cf_mod_shutdown(const char *id)
+{
+    int s = cf_mod_find(id);
+    if (s >= 0)
+        down(&g_mod[s]);
+}
+
+void cf_mod_shutdown_all(void)
+{
+    int i;
+    for (i = 0; i < CF_MOD_MAX; ++i)
+        down(&g_mod[i]);
+}

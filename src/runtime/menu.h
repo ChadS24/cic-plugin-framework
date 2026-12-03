@@ -18,6 +18,7 @@
 #define CF_PAGE_APPS    0
 #define CF_PAGE_MANAGE  1
 #define CF_PAGE_OPTIONS 2
+#define CF_PAGE_MODULE  3 /* página de un módulo native (la pinta el runtime) */
 
 #define CF_CMD_NONE    0 /* solo volver a pintar */
 #define CF_CMD_OPEN    1 /* index = instalado */

@@ -31,7 +31,7 @@ PROVIDERS = {
     'libecpp-ne.so.4': {'_Znwj'},
 }
 RUNTIME_SOURCES = ['src/runtime/runtime.c', 'src/runtime/cic_hmi.c', 'src/runtime/menu.c',
-                   'src/runtime/catalog.c', 'src/runtime/plugin_ini.c']
+                   'src/runtime/catalog.c', 'src/runtime/plugin_ini.c', 'src/runtime/modules.c']
 CFLAGS = ['-m4', '-ml', '-fPIC', '-Os', '-I' + str(ROOT / 'include'), '-I' + str(ROOT / 'src')]
 CXXFLAGS = CFLAGS + ['-fno-exceptions', '-fno-rtti', '-fcheck-new']
 
@@ -132,6 +132,9 @@ def main():
         t.run('ntosh-gcc-3.3.5', CFLAGS + ['-c', ROOT / n, '-o', o])
         rt_objs.append(o)
     rt_so = link(t, b / 'runtime.so', 'runtime.so', rt_objs, [])
+    demo_o = b / 'native_demo.o'
+    t.run('ntosh-gcc-3.3.5', CFLAGS + ['-c', ROOT / 'examples/native-demo/native_demo.c', '-o', demo_o])
+    demo_so = link(t, b / 'native_demo.so', 'native_demo.so', [demo_o], [])
 
     pkg = out / 'pkg'
     if pkg.exists():
@@ -151,9 +154,15 @@ def main():
         shutil.copytree(gfx, demo)
         shutil.copyfile(ROOT / 'packaging/plugins/lvgl-demo/plugin.ini', demo / 'plugin.ini')
 
+    nd = pkg / 'usb/plugins/native-demo'
+    nd.mkdir(parents=True)
+    shutil.copyfile(demo_so, nd / 'native_demo.so')
+    shutil.copyfile(ROOT / 'examples/native-demo/plugin.ini', nd / 'plugin.ini')
+
     errors = check_elf.check_bootstrap(flash / 'CFW.so', set(PROVIDERS))
     errors += check_xml(flash / 'CFW.xml')
     errors += check_elf.check_runtime(hdd / 'runtime.so')
+    errors += check_elf.check_module(nd / 'native_demo.so')
     total, lines = 0, []
     for p in sorted(pkg.rglob('*')):
         if p.is_file():

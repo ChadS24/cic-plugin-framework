@@ -23,6 +23,9 @@ void cf_hmi_trigger(unsigned event_id);
 /* Fila elegida en una <list>: Parcel = u16 acción + u32 fila (big-endian). -1 si no. */
 int cf_hmi_parcel_row(const void *parcel);
 
+/* Copia hasta cap bytes del Parcel; devuelve su tamaño o -1. */
+int cf_hmi_parcel_bytes(const void *parcel, unsigned char *buf, unsigned cap);
+
 /*
  * Ejecuta fn una vez tras ms milisegundos mediante PluginApp::post(Runnable*, ms).
  * Un solo temporizador pendiente: devuelve -1 si ya hay uno o falta el símbolo.

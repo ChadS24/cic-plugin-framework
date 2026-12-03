@@ -127,6 +127,19 @@ def check_runtime(path):
     return errs
 
 
+def check_module(path):
+    """Módulo native: exporta cicfw_module_query y solo depende de libs del sistema."""
+    e = Elf(path)
+    errs = [f'{path.name}: {m}' for m in common(e)]
+    q = e.symbols().get('cicfw_module_query')
+    if not q or q[2] == 0:
+        errs.append(f'{path.name}: cicfw_module_query not exported')
+    for n in e.needed():
+        if n not in SYSTEM_LIBS:
+            errs.append(f'{path.name}: unexpected NEEDED {n}')
+    return errs
+
+
 if __name__ == '__main__':
     p = Path(sys.argv[1])
     errs = check_runtime(p) if 'runtime' in p.name else check_bootstrap(p, set())
