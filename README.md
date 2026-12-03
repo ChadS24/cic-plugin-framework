@@ -15,11 +15,11 @@ No requiere teléfono, PC ni servidor externo durante su funcionamiento.
 | Loader portable (`src/bootstrap/loader.c`) | tests host y reintento/carga nativa en QNX emulado OK; coche pendiente |
 | Bootstrap `CFW.so` + `CFW.xml` + `CFW.manifest` | checks ELF/XML OK; pantalla Apps solo con lista + etiqueta; runtime cargado al entrar en Apps (foco) en emulador |
 | Trampolines de IDs reservados (acciones 110-117, datos 230-243) | compila; sin prueba de coche |
-| Runtime `runtime.so` (CFW 0.4, ABI de framework 2) | menú Apps / Gestionar / Opciones en la lista nativa 103; probado en emulador; coche pendiente |
+| Runtime `runtime.so` (CFW 0.5, ABI de framework 2) | menú Apps / Gestionar / Opciones en la lista nativa 103; probado en emulador; coche pendiente |
 | Plugins desde USB (`plugin.ini`, `pkg.sh`) | instalar, repintado al acabar y abrir demo LVGL en emulador; borrado robusto y `« Volver` solo host; ver [plugins](docs/plugins.md) |
 | Módulos native (`include/cicfw/module.h`) | contrato V1, `examples/native-demo`, fila "Reiniciar CIC", autoarranque al encender (`autostart=1`, carga en segundo plano del bootstrap); solo tests host y build |
 | gfx LVGL por layermanager | render, alternancia de buffers y salida probados en QNX emulado; empaquetado como plugin `lvgl-demo`; coche pendiente |
-| Instalador USB (`copie_scr.sh`, como el de AA) | generado por `build.py` (`out/CFW-<v>-usb.zip`); tests host con rutas falsas; coche **pendiente** |
+| Instalador USB (`copie_scr.sh`, como el de AA) | generado por `build.py` (`out/CFW-<v>-usb.zip`), con pantalla de progreso LVGL (`cfwsplash`); tests host; coche **pendiente** |
 | Prueba en coche | **pendiente** |
 | Android Auto como módulo native | pendiente (no se toca `cic-aa-plugin`) |
 

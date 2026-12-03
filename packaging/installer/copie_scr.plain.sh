@@ -14,6 +14,8 @@
 #     /mnt/hbdebug/cicfw/apps se conservan salvo que exista CFW/uninstall_apps).
 #  4. Reinicia el CIC solo si algo cambió (nunca entra en bucle).
 # Informe solo en el USB: CFWINSTALL.TXT. No toca AAP ni ningún otro plugin.
+# Progreso en pantalla con CFW/cfwsplash (cicfw-gfx --progress, LVGL sobre el
+# layermanager, como aapsplash): lee /tmp/cfw_progress y se cierra solo.
 # Los plugins (USB /plugins/<id>) se instalan después desde el menú Apps.
 PATH=/bin:/usr/bin:/sbin:/usr/sbin:/opt/bin:/mnt/EFS_RO/opt/bin:/mnt/EFS_RO/bin:/proc/boot
 export PATH
@@ -27,13 +29,37 @@ PLUG=$EFS/Hmi/data/ro/Plugins
 TARGET="$PLUG/CFW"
 HBUSER=/mnt/hbuser
 V=/tmp/cfwtool
+PROG=/tmp/cfw_progress
+SPL=/tmp/cfwsplash
+SPLOWN=/tmp/cfwsplash.owner
+SPLPID=
 MIN_FREE_KB=64
 [ -d "$PAY" ] || exit 0
 echo "CFW installer @VERSION@" > "$LOG" || exit 80
 exec >> "$LOG" 2>&1
 flush() { /bin/sync 2>/dev/null; sync 2>/dev/null; }
-trap 'flush' EXIT
+prog() { echo "$*" > "$PROG"; }
+# Espera a que el splash se cierre (sale solo 4 s después de 100 o ERR) y, si no
+# devolvió la pantalla al HMI, la restaura con su archivo de dueño.
+splash_end() {
+ [ -n "$SPLPID" ] || return 0
+ N=0
+ while kill -0 "$SPLPID" 2>/dev/null && [ "$N" -lt 10 ]; do sleep 1; N=$((N + 1)); done
+ kill "$SPLPID" 2>/dev/null
+ [ -f "$SPLOWN" ] && "$SPL" --restore "$SPLOWN" && echo "SPLASH_RESTORED"
+ rm -f "$PROG"
+ SPLPID=
+}
+# Cualquier salida con error se muestra en pantalla.
+trap 'RC=$?; if [ "$RC" != 0 ]; then prog "ERR ERROR $RC - VER CFWINSTALL.TXT"; fi; splash_end; flush' EXIT
 date 2>/dev/null
+prog "2 INICIANDO"
+rm -f "$SPLOWN"
+if [ -f "$PAY/cfwsplash" ]; then
+ cp "$PAY/cfwsplash" "$SPL" && chmod 755 "$SPL" && {
+  LD_LIBRARY_PATH=/usr/lib:/lib:/lib/dll:/proc/boot:$LD_LIBRARY_PATH "$SPL" --progress "$PROG" --owner "$SPLOWN" </dev/null >/dev/null 2>&1 &
+  SPLPID=$!; echo "SPLASH_STARTED"; }
+fi
 
 # ---- ayudante (comparar bytes, reinicio limpio) desde el USB ----
 cp "$PAY/cfwtool" "$V" && chmod 755 "$V" || { echo NO_HELPER; flush; exit 81; }
@@ -76,6 +102,7 @@ backup() {
 }
 
 # ---- 1. logs CIC -> USB ----
+prog "5 GUARDANDO LOGS"
 if [ -d "$DIR" ]; then
  mkdir -p "$USB/CFWLOGS"
  for B in runtime.log pkg.status autostart.fail; do
@@ -86,6 +113,7 @@ fi
 # ---- 3. desinstalar ----
 if [ -f "$PAY/uninstall" ]; then
  echo "UNINSTALL"
+ prog "30 DESINSTALANDO"
  if [ -d "$TARGET" ]; then
   backup || { echo BACKUP_FAILED_NO_CHANGE; flush; exit 84; }
   rw || { echo REMOUNT_RW_FAIL_NO_CHANGE; flush; exit 85; }
@@ -109,19 +137,21 @@ if [ -f "$PAY/uninstall" ]; then
  fi
  flush
  if [ "$CHANGED" = 1 ]; then
-  echo "UNINSTALLED_REBOOTING"; sleep 2; flush; "$V" sysreboot
+  echo "UNINSTALLED_REBOOTING"; prog "100 DESINSTALADO - REINICIANDO CIC"; splash_end; flush; "$V" sysreboot
  else
-  echo "NOTHING_TO_UNINSTALL"
+  echo "NOTHING_TO_UNINSTALL"; prog "100 NADA QUE DESINSTALAR"
  fi
  exit 0
 fi
 
 # ---- 2a. HDD ----
+prog "20 INSTALANDO RUNTIME"
 mkdir -p "$DIR" || { echo NO_HDD_DIR; flush; exit 82; }
 inst "$PAY/runtime.so" "$DIR/runtime.so" 644 || { flush; exit 82; }
 inst "$PAY/pkg.sh" "$DIR/pkg.sh" 755 || { flush; exit 82; }
 
 # ---- 2b. flash ----
+prog "50 INSTALANDO PLUGIN CFW"
 PCHG=0
 for S in so xml manifest; do "$V" verify "$TARGET/CFW.$S" "$PAY/CFW.$S" || PCHG=1; done
 if [ "$PCHG" = 1 ]; then
@@ -154,6 +184,7 @@ else
  echo PLUGIN_SAME
 fi
 
+prog "85 COMPROBANDO"
 # ---- 2c. HmiMain alternativo en /mnt/hbuser (lee manifiestos de su propio ro) ----
 for ALT in "$HBUSER"/*/ro/Plugins; do
  [ -d "$ALT" ] || continue
@@ -165,11 +196,13 @@ ls -l "$TARGET" "$DIR"
 flush
 if [ "$CHANGED" = 1 ]; then
  echo "INSTALLED_REBOOTING"
- sleep 4
+ prog "100 HECHO - REINICIANDO CIC"
+ splash_end
  flush
  "$V" sysreboot
 else
  echo "UP_TO_DATE_NO_REBOOT"
+ prog "100 YA ESTABA ACTUALIZADO"
 fi
 flush
 exit 0

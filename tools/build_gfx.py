@@ -26,7 +26,7 @@ PROVIDERS = {
     LMGR_LIB: {'lmgrComponentConnect', 'lmgrComponentDisconnect', 'lmgrRegisterDisplayable',
                'lmgrUnregisterDisplayable', 'lmgrGetVfb', 'lmgrUpdateVfb', 'lmgrShowDisplayables'},
 }
-OWN = ['src/gfx/pixels.c', 'src/gfx/lmgr.c', 'src/gfx/demo.c']
+OWN = ['src/gfx/pixels.c', 'src/gfx/lmgr.c', 'src/gfx/demo.c', 'src/gfx/splash.c']
 
 
 def check_executable(path):

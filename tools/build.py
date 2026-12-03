@@ -130,6 +130,12 @@ def stage_usb(pkg, cfwtool):
     for n in ('runtime.so', 'pkg.sh'):
         shutil.copyfile(pkg / 'hdd/cicfw' / n, pay / n)
     shutil.copyfile(cfwtool, pay / 'cfwtool')
+    # Splash del instalador = binario LVGL (build_gfx.py) en modo --progress.
+    gfx_bin = ROOT / 'out/gfx-package/CICFW_GFX/cicfw-gfx'
+    if gfx_bin.is_file():
+        shutil.copyfile(gfx_bin, pay / 'cfwsplash')
+    else:
+        print('AVISO: sin out/gfx-package (python tools/build_gfx.py): instalador sin splash')
     ver = version()
     script = (ROOT / 'packaging/installer/copie_scr.plain.sh').read_text(encoding='utf-8')
     script = script.replace('@VERSION@', ver).replace('\r\n', '\n').encode('utf-8')

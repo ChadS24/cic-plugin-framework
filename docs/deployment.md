@@ -66,7 +66,7 @@ Fuente: `packaging/installer/copie_scr.plain.sh`; `build.py` genera `out/pkg/usb
 ```text
 copie_scr.sh        instalador codificado
 LEEME.TXT
-CFW/                CFW.so CFW.xml CFW.manifest runtime.so pkg.sh cfwtool
+CFW/                CFW.so CFW.xml CFW.manifest runtime.so pkg.sh cfwtool cfwsplash
 plugins/            lvgl-demo, native-demo (se instalan luego desde Apps)
 ```
 
@@ -81,8 +81,16 @@ si algo cambió. Informe: `CFWINSTALL.TXT` en el USB. No toca AAP ni otros plugi
 
 Desinstalar: archivo vacío `CFW/uninstall` en el USB (copia de seguridad, borra
 flash, alt y runtime; conserva `apps/` salvo que exista también `CFW/uninstall_apps`).
-Requiere REMOTE_HMI activo, igual que AAPlugin. Sin pantalla de progreso (AA usa
-`aapsplash`; aquí no se reutiliza). Probado solo en host con rutas falsas.
+Requiere REMOTE_HMI activo, igual que AAPlugin.
+
+Pantalla de progreso: `CFW/cfwsplash` es el binario LVGL (`cicfw-gfx`) en modo
+`--progress /tmp/cfw_progress --owner /tmp/cfwsplash.owner`, sobre el layermanager
+como `aapsplash`. El instalador escribe `"<pct> <TEXTO>"` o `"ERR <texto>"`; el splash
+sale solo 4 s después de 100 o ERR (o 30 s sin archivo, 20 min como máximo). Antes de
+reiniciar o al salir, el instalador espera al splash y, si dejó su archivo de dueño,
+devuelve la pantalla al HMI con `cfwsplash --restore`. Sin `build_gfx.py` previo el
+paquete sale sin splash (aviso en build). Probado solo en host (render LVGL real del
+splash y script con un splash falso).
 
 ## HDD
 

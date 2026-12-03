@@ -145,3 +145,11 @@ Referencias: [LVGL 8.3](https://docs.lvgl.io/8.3/intro/index.html),
 [QNX surface attach](https://www.qnx.com/developers/docs/6.4.0/gf/dev_guide/api/gf_surface_attach.html),
 [QNX blit2](https://qnx.com/developers/docs/6.4.1/gf/dev_guide/api/gf_draw_blit2.html).
 La referencia QNX documenta precauciones de acceso CPU, no prueba el layout CIC.
+
+## Modo splash del instalador (`--progress`)
+
+`cicfw-gfx --progress <archivo> [--owner <ruta>]` pinta la pantalla de progreso del
+instalador USB (título, barra y texto; barra roja con `ERR`). Relee la primera línea
+del archivo cada 100 ms (`"<0..100> <TEXTO>"` o `"ERR <texto>"`, solo ASCII), sale 4 s
+después de 100/ERR, tras 30 s sin archivo o a los 20 min, y devuelve la pantalla al
+HMI al salir. El instalador lo copia como `CFW/cfwsplash`. Código: `src/gfx/splash.c`.

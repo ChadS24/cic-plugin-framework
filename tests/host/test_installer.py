@@ -54,6 +54,9 @@ class InstallerTests(unittest.TestCase):
         script = script.replace('EFS=/mnt/EFS_RO', 'EFS="%s"' % self.efs.as_posix())
         script = script.replace('HBUSER=/mnt/hbuser', 'HBUSER="%s/hbuser"' % t.as_posix())
         script = script.replace('V=/tmp/cfwtool', 'V="%s/cfwtool"' % t.as_posix())
+        script = script.replace('PROG=/tmp/cfw_progress', 'PROG="%s/progress"' % t.as_posix())
+        script = script.replace('SPL=/tmp/cfwsplash', 'SPL="%s/cfwsplash"' % t.as_posix())
+        script = script.replace('SPLOWN=/tmp/cfwsplash.owner', 'SPLOWN="%s/splash.owner"' % t.as_posix())
         script = script.replace('PATH=/bin:', 'PATH="%s":/bin:' % msys(bin_), 1)
         script = script.replace('/bin/sync', 'sync')
         script = script.replace('sleep 4', ':').replace('sleep 2', ':')
@@ -134,6 +137,39 @@ class InstallerTests(unittest.TestCase):
         rc, log = self.run_installer()
         self.assertEqual(rc, 0, log)
         self.assertFalse(self.hdd.exists())
+
+    def add_fake_splash(self, leave_owner=False):
+        # Falso cicfw-gfx: anota argumentos y cada línea de progreso; sale con 100/ERR.
+        log = (self.t / 'splash.log').as_posix()
+        own = 'echo x > "$4";' if leave_owner else ''
+        (self.usb / 'CFW/cfwsplash').write_text(
+            '#!/bin/sh\n'
+            'if [ "$1" = --restore ]; then echo "restore $2" >> "%s"; rm -f "$2"; exit 0; fi\n'
+            'echo "args $*" >> "%s"; %s\n'
+            'last=; i=0\n'
+            'while [ $i -lt 200 ]; do i=$((i+1))\n'
+            ' l=$(cat "$2" 2>/dev/null); [ "$l" != "$last" ] && [ -n "$l" ] && { echo "p $l" >> "%s"; last=$l; }\n'
+            ' case "$l" in 100*|ERR*) exit 0;; esac; sleep 0.05; done\n' % (log, log, own, log),
+            newline='\n')
+
+    def test_splash_shows_progress_and_finishes(self):
+        self.add_fake_splash()
+        rc, log = self.run_installer()
+        self.assertEqual(rc, 0, log)
+        self.assertIn('SPLASH_STARTED', log)
+        slog = (self.t / 'splash.log').read_text()
+        self.assertIn('args --progress', slog)
+        self.assertIn('p 100 HECHO - REINICIANDO CIC', slog)
+        self.assertNotIn('restore', slog)
+
+    def test_splash_error_and_restore(self):
+        self.add_fake_splash(leave_owner=True)
+        rc, log = self.run_installer(DF_FREE='10')
+        self.assertEqual(rc, 87, log)
+        slog = (self.t / 'splash.log').read_text()
+        self.assertIn('p ERR ERROR 87', slog)
+        self.assertIn('restore', slog)
+        self.assertIn('SPLASH_RESTORED', (self.usb / 'CFWINSTALL.TXT').read_text())
 
     def test_no_payload_does_nothing(self):
         shutil.rmtree(self.usb / 'CFW')

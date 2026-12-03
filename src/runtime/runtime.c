@@ -31,7 +31,7 @@ int spawnl(int mode, const char *path, const char *arg0, ...);
 #define CF_AUTO_MAX       2u      /* tantos seguidos -> autostart desactivado */
 #define CF_AUTO_STABLE_MS 120000u /* 2 min sin reinicio = arranque estable */
 #define CF_FRAMEWORK_ABI 2u /* 2: módulos native (cicfw/module.h) */
-#define CF_VERSION_TEXT "CFW 0.4"
+#define CF_VERSION_TEXT "CFW 0.5"
 
 static const char *const kUsbRoots[] = { "/fs/usb0/plugins", "/fs/usb1/plugins" };
 /* Archivo vacío en la raíz del USB: no arrancar módulos native al encender. */
@@ -231,7 +231,8 @@ static void autostart(void)
     write_count(CF_AUTO_FAIL, tries + 1);
     for (i = 0; i < (unsigned)g_menu.ninstalled; ++i) {
         const CfEntry *e = &g_inst[i];
-        if (e->p.type == CF_TYPE_NATIVE && e->p.autostart) {
+        if (e->p.type == CF_TYPE_NATIVE && e->p.autostart &&
+            e->p.min_framework <= CF_FRAMEWORK_ABI) {
             int s = cf_mod_open(e->p.id, e->dir, e->p.entry);
             rlog(s >= 0 ? "autostart ok" : "autostart error", e->p.id);
         }
@@ -297,6 +298,8 @@ static void open_native(const CfEntry *e)
     int s = cf_mod_open(e->p.id, e->dir, e->p.entry);
     if (s == CF_MOD_ERR_RESTART) {
         msg("reinicio pendiente: ", e->p.name);
+    } else if (s == CF_MOD_ERR_ABI) {
+        msg("requiere actualizar la app: ", e->p.name); /* module.h de otra ABI mayor */
     } else if (s < 0) {
         msg("no se pudo cargar: ", e->p.name);
         rlog("native error", e->p.id);
@@ -358,6 +361,8 @@ static void run_cmd(CfCmd c)
 {
     if (c.kind == CF_CMD_OPEN) {
         open_app(&g_inst[c.index]);
+    } else if (c.kind == CF_CMD_NEEDS_FW) {
+        msg("requiere actualizar CFW: ", g_inst[c.index].p.name);
     } else if (c.kind == CF_CMD_INSTALL) {
         const CfEntry *u = &g_usb[c.index];
         pkg("install", u->dir, u->p.id, u->p.version);

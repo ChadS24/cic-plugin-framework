@@ -34,8 +34,17 @@ clave y valor se recortan; claves desconocidas se ignoran (compatibilidad hacia
 delante); una clave obligatoria ausente o inválida hace el plugin **inválido** y no
 instalable. Tamaño máximo del archivo 2 KiB.
 
-Requisitos: solo `min_framework` en v1. Si es mayor que la ABI del runtime, la fila
-muestra `requiere CFW N` y no se instala. Otros requisitos (variante CIC, espacio)
+Requisitos: solo `min_framework` en v1. Es un mínimo: un plugin con
+`min_framework=1` sigue funcionando con runtime 2, 3... Si es mayor que la ABI del
+runtime, en el USB no se ofrece instalarlo, y si ya está instalado (p.ej. tras bajar
+de versión el framework) la fila de Apps muestra `Nombre (requiere CFW N)`, no se
+abre ni se autoarranca y la etiqueta pide actualizar CFW.
+
+Compatibilidad entre versiones: subir el framework (ABI 1 -> 2 -> ...) solo para
+añadir cosas compatibles; actualizar CFW con el instalador no toca `apps/`. Un cambio
+incompatible del contrato native exige subir `CICFW_MODULE_ABI_MAJOR`: los native
+viejos siguen en la lista, pero al abrirlos la etiqueta dice `requiere actualizar la
+app`. Los `exec` no dependen de esa ABI. Otros requisitos (variante CIC, espacio)
 se añadirán como claves nuevas cuando exista un caso real.
 
 ## Tipos

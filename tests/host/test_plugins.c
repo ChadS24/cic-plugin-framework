@@ -225,6 +225,26 @@ static void test_catalog_and_menu(void)
     c = cf_menu_select(&m, 1);
     CHECK(c.kind == CF_CMD_NONE && m.page == CF_PAGE_MANAGE);
     m.restart = 0;
+    /* Instalada que pide un CFW más nuevo (bajada de framework): se marca y no se abre */
+    {
+        CfEntry one[1];
+        CfMenu k;
+        memset(one, 0, sizeof one);
+        strcpy(one[0].p.id, "fut");
+        strcpy(one[0].p.name, "Futura");
+        one[0].p.min_framework = 3;
+        memset(&k, 0, sizeof k);
+        k.installed = one; k.ninstalled = 1; k.nusb = -1; k.framework_abi = 2;
+        n = cf_menu_rows(&k, rows, CF_ROWS_MAX);
+        CHECK(n == 2 && strcmp(rows[0], "Futura (requiere CFW 3)") == 0);
+        c = cf_menu_select(&k, 0);
+        CHECK(c.kind == CF_CMD_NEEDS_FW && c.index == 0 && k.page == CF_PAGE_APPS);
+        k.framework_abi = 3;
+        n = cf_menu_rows(&k, rows, CF_ROWS_MAX);
+        CHECK(strcmp(rows[0], "Futura") == 0);
+        c = cf_menu_select(&k, 0);
+        CHECK(c.kind == CF_CMD_OPEN);
+    }
 }
 
 static void test_utf8(void)

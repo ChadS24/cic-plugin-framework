@@ -12,6 +12,28 @@ static void set(char *dst, const char *a, const char *b)
     dst[n] = 0;
 }
 
+/* " (requiere CFW N)" */
+static void needs_text(char *dst, unsigned v)
+{
+    char d[11];
+    int n = 0;
+    strcpy(dst, " (requiere CFW ");
+    do {
+        d[n++] = (char)('0' + v % 10);
+        v /= 10;
+    } while (v);
+    dst += strlen(dst);
+    while (n)
+        *dst++ = d[--n];
+    *dst++ = ')';
+    *dst = 0;
+}
+
+int cf_menu_needs_fw(const CfMenu *m, int i)
+{
+    return i >= 0 && i < m->ninstalled && m->installed[i].p.min_framework > m->framework_abi;
+}
+
 static int usb_state(const CfMenu *m, int u)
 {
     return cf_usb_state(&m->usb[u], m->installed, m->ninstalled, m->framework_abi);
@@ -100,8 +122,13 @@ int cf_menu_rows(const CfMenu *m, char rows[][CF_ROW_MAX], int max)
         set(rows[n++], CF_BACK_TEXT, 0);
         return n;
     }
-    for (i = 0; i < m->ninstalled && n < max - 2; ++i)
-        set(rows[n++], m->installed[i].p.name, 0);
+    for (i = 0; i < m->ninstalled && n < max - 2; ++i) {
+        char need[32];
+        need[0] = 0;
+        if (cf_menu_needs_fw(m, i))
+            needs_text(need, m->installed[i].p.min_framework);
+        set(rows[n++], m->installed[i].p.name, need);
+    }
     if (m->restart)
         set(rows[n++], CF_RESTART_TEXT, 0);
     set(rows[n++], "Gestionar apps", 0);
@@ -119,7 +146,7 @@ CfCmd cf_menu_select(CfMenu *m, int row)
         return c;
     if (m->page == CF_PAGE_APPS) {
         if (row < m->ninstalled) {
-            c.kind = CF_CMD_OPEN;
+            c.kind = cf_menu_needs_fw(m, row) ? CF_CMD_NEEDS_FW : CF_CMD_OPEN;
             c.index = row;
         } else if (m->restart && row == m->ninstalled) {
             m->page = CF_PAGE_RESTART;

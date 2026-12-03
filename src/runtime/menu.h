@@ -28,6 +28,7 @@
 #define CF_CMD_INSTALL 2 /* index = entrada USB (instalar o actualizar) */
 #define CF_CMD_REMOVE  3 /* index = instalado */
 #define CF_CMD_RESTART 4 /* reiniciar el CIC */
+#define CF_CMD_NEEDS_FW 5 /* index = instalado que pide un CFW más nuevo (no se abre) */
 
 #define CF_RESTART_TEXT "Reiniciar CIC (aplicar cambios)"
 #define CF_MARK_NEW    "+ "
@@ -59,6 +60,9 @@ CfCmd cf_menu_select(CfMenu *m, int row);
 
 /* Corrige la página si el catálogo cambió (p.ej. app borrada). */
 void cf_menu_fix(CfMenu *m);
+
+/* 1 si el instalado i pide un CFW más nuevo (min_framework > framework_abi). */
+int cf_menu_needs_fw(const CfMenu *m, int installed_index);
 
 /* Entrada USB instalable para el instalado i (versión distinta), o -1. */
 int cf_menu_update_for(const CfMenu *m, int installed_index);
