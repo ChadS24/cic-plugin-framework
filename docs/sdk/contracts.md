@@ -55,17 +55,18 @@ pluginAppInfo y no utiliza sus palabras opacas para versionado.
 
 ## Runtime -> módulo
 
-Símbolo C `cicfw_module_query`. Descriptor versionado y con tamaño, ID estable,
-capacidades requeridas y callbacks create/open/event/close/destroy.
-El runtime proporciona `CicFwHostV1`: log, solicitar cambio de vista, establecer
-contenido de lista/detalle, suscribir servicio y cancelar suscripciones.
-Todos los callbacks UI y las llamadas a host UI se ejecutan en el hilo HMI.
+Implementado como `include/cicfw/module.h` (V1, ABI de framework 2; solo tests host).
+Símbolo C `cicfw_module_query` -> `CicFwModuleV1 {abi_major, struct_size, init,
+shutdown, rows, select, event}`. El runtime da `CicFwHostV1 {refresh,
+enter_fullscreen, leave_fullscreen, set_message, log, parcel_bytes, dir,
+native_app}`. Detalle y reglas en [plugins](../plugins.md), "Tipos".
 
-Las apps usan claves lógicas de control propias; el host las traduce a los IDs del
-XML reservado. No se entrega un updateModel arbitrario contra cualquier ID BMW.
-Cada app crea como máximo una instancia en V1; open/close pueden repetirse.
-Orden: query -> validación -> create -> (open -> event* -> close)* -> destroy.
-destroy ocurre durante cierre del runtime, sin descargar el ELF.
+Orden: query -> validación (abi_major, struct_size, funciones obligatorias) -> init
+-> (rows/select/event)* -> shutdown. shutdown al borrar el plugin o al cerrar el
+runtime, sin descargar el ELF. Todas las llamadas al módulo en el hilo HMI, nunca
+a la vez; `refresh` se acepta desde cualquier hilo. Las filas se publican en la
+lista reservada 103 y la pantalla completa es el terminalUI reservado 20: el módulo
+no recibe IDs BMW arbitrarios. Una instancia por app.
 
 ## Niveles de módulo
 
@@ -76,7 +77,9 @@ Ver diseño, "Niveles de módulo y modelo de confianza". En el descriptor de mó
   coincide con el detectado, estado incompatible y ningún callback. El runtime le da
   el handle nativo prestado; el módulo restaura todo parche en close/destroy.
 - Ninguno de los dos está aislado: un módulo cargado tiene el acceso de HmiMain.
-  Solo módulos propios revisados. V1 implementa únicamente el nivel SDK.
+  Solo módulos propios revisados. V1 implementa `type=native` con un único nivel:
+  todo módulo native recibe `native_app`; `CICFW_CAP_NATIVE` y el perfil HmiMain
+  quedan para cuando exista un caso real (AA).
 ## Datos y propiedad
 
 - API C con enteros de ancho fijo y estructuras con tamaño explícito.
@@ -89,8 +92,8 @@ Ver diseño, "Niveles de módulo y modelo de confianza". En el descriptor de mó
 
 ## Catálogo HDD
 
-`apps/<id>/<version>/module.ini` usa formato INI pequeño: ID, nombre UTF-8, versión,
-ABI mayor requerida, capacidades y basename ELF. Solo se acepta un basename local;
+`apps/<id>/<version>/plugin.ini` usa formato INI pequeño (ver [plugins](../plugins.md)):
+id, nombre, versión, tipo, `exec`/`lib` y `min_framework`. Solo se acepta un basename local;
 se rechazan rutas absolutas, `..`, duplicados y metadatos demasiado grandes.
 `apps/<id>/active` selecciona versión. El ELF solo se carga al abrir la app.
 Metadatos y archivos de activación tienen límites antes de leer/asignar memoria.

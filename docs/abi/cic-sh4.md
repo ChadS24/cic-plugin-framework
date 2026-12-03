@@ -107,7 +107,7 @@ Verificado en IDEmu (HmiMain E9x, `REMOTE_HMI=aktiv`). Sin prueba de coche.
 **Foco.** `PluginApp::addHandler(unsigned comp, unsigned type, const Delegate&)`
 (libAppFramework 0xb568, mapa `Map<Pair<uint,uint>,Delegate>` en +144) con
 `comp` = id del `hmiState` y `type` = 1 se invoca al entrar en el estado. El
-bootstrap lo registra para el estado Apps (10) con el mismo handler que Abrir, así
+bootstrap lo registra para el estado Apps (10) con el mismo handler que Abrir (101, ya sin botón), así
 que el runtime se carga al entrar sin pulsar nada. Patrón tomado de la referencia
 NBT (`SecurityMenu`, solo como pista de semántica). No se usó el contenido del
 Parcel de foco; el handler es idempotente (segunda apertura = `open` sin `attach`).

@@ -31,40 +31,40 @@ demuestra escritura válida, firma, persistencia ni recuperación de coding en c
 El manifiesto (`packaging/flash/CFW.manifest`) usa rutas absolutas
 `/usr/Hmi/data/ro/Plugins/CFW/` (HmiMain resuelve contra getRo(), no /mnt/EFS_RO)
 y la dependencia `pluginAppConnector` MOST/0 copiada de AAP; su necesidad para una
-app no-AA está sin verificar. La flash ocupa hoy 7379 B (recibo de build, no df real).
+app no-AA está sin verificar. La flash ocupa hoy 7909 B (recibo de build, no df real).
 No importar Etch ni rutas ID5 del NBT. La variante con override ro requiere
 comprobar la ubicación real del descriptor y manifiesto antes de instalar.
 
 ## Tarea 1 (prueba de coche, provisional)
 
-El bootstrap actual carga una ruta fija `/mnt/hbdebug/cicfw/runtime.so` (runtime de
-prueba) y el probe escribe `/mnt/hbdebug/cicfw/probe.log` (attach, open, `disp k id`,
-shutdown). El selector `active`/`releases` de abajo sustituye esa ruta en Tarea 3.
-Tras una apertura correcta el bootstrap muestra `Runtime cargado`, sustituyendo
-el mensaje anterior si antes faltaba el archivo. Prueba en IDEmu: el runtime se
-cargó sin reiniciar HmiMain después de instalar las rutas, registró `attach` y
-`open`, el botón Prueba generó `disp 1 0110`, y una segunda apertura registró
-otro `open` sin repetir `attach`. Las rutas se respaldaron en RAM mediante
-enlaces del path manager; esto no valida un HDD ni su persistencia.
-Desde 2026-12-03 el bootstrap también abre el runtime al recibir el foco del
-estado Apps, sin pulsar Abrir (que queda como reintento manual). El runtime de
-prueba rellena la lista `raListModel` 103 con tres filas y registra la fila elegida
-(`disp 1 111 len=6 006f0000000N`). Probado en IDEmu tras reinicio con el enganche
-temporal de coding de `out/prepare_list_test_boot.py` (ifs restaurado después).
-El USB de prueba llevará dos XML: completo (14 data request models) y seguro (sin los
-4 tipos solo vistos en el binario: acceleration, mileage_in_km, tankrange, vin), por si
-HmiMain rechaza el completo y `Apps` no aparece en el menú. Instalador: pendiente.
+El bootstrap carga la ruta fija `/mnt/hbdebug/cicfw/runtime.so` al recibir el foco
+del estado Apps (sin botones; Abrir 101 sigue registrado pero sin botón). El
+selector `active`/`releases` de abajo sustituirá esa ruta en Tarea 3.
+Historial en IDEmu: el runtime se cargó sin reiniciar HmiMain tras aportar las rutas,
+`attach` una vez y `open` repetido; el runtime rellena la lista `raListModel` 103 y
+recibe la fila elegida (Parcel `u16 acción + u32 fila`). Rutas respaldadas en RAM o
+en `/mnt/HBpersistence` (esto último rompe la NOR emulada con archivos grandes): no
+valida un HDD ni su persistencia. Recetas en `out/prepare_*_test_boot.py` (enganche
+temporal de coding; restaurar `ifs.bin` después).
+
+Contenido a instalar: `out/pkg/flash/CFW/*` en flash; `out/pkg/hdd/cicfw/runtime.so`
+y `pkg.sh` en `/mnt/hbdebug/cicfw/`; plugins en el USB bajo `/plugins/<id>/`
+(formato y operaciones en [plugins](plugins.md)). El USB de prueba llevará dos XML:
+completo (14 data request models) y seguro (sin los 4 tipos solo vistos en el
+binario: acceleration, mileage_in_km, tankrange, vin), por si HmiMain rechaza el
+completo y `Apps` no aparece en el menú. Instalador: pendiente.
 
 ## HDD
 
 ```text
 /mnt/hbdebug/cicfw/
-  active                         # ID release, leído al abrir antes de cargar runtime
-  releases/0.1.0/libcicfw.so
-  apps/<id>/active
-  apps/<id>/<version>/module.ini
-  apps/<id>/<version>/module.so
-  apps/<id>/<version>/resources/
+  runtime.so                     # hoy ruta fija (Tarea 1)
+  pkg.sh, pkg.status, pkg.lock   # instalador de plugins
+  active                         # futuro: ID release, leído antes de cargar runtime
+  releases/0.1.0/libcicfw.so     # futuro
+  apps/<id>/active               # versión activa del plugin
+  apps/<id>/<version>/plugin.ini # copia de /plugins/<id> del USB
+  apps/<id>/<version>/...        # ejecutable (exec) o .so (native)
   services/
   config/
   logs/

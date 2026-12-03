@@ -138,14 +138,18 @@ Consume: bootstrap y runtime de prueba de tarea 1.
 Produce: descubrimiento de módulos HDD y despachador con una instancia por app.
 Consume: host UI y contratos congelados después de tarea 2.
 
-- [ ] Añadir pruebas host: traversal, ruta absoluta, archivo sobredimensionado,
+- [x] Añadir pruebas host: traversal, ruta absoluta, archivo sobredimensionado,
   duplicado, ABI/capacidad incompatible y módulo inexistente; ninguna carga ELF
   en catálogo. Precisar límites en contracts.md antes del parser.
-- [ ] Implementar parser limitado y selección de versión; refresco de apps nuevas.
+  Hecho 2026-12-03: `plugin.ini`, `catalog.c`, `test_plugins` (docs/plugins.md).
+- [x] Implementar parser limitado y selección de versión; refresco de apps nuevas.
+  Hecho 2026-12-03: menú Apps/Gestionar/Opciones, instalación USB con `pkg.sh`.
 - [ ] Añadir pruebas de orden create/open/event/close/destroy, attach revertido,
   token de tarea invalidado y ninguna callback sobre app nativa destruida.
-- [ ] Implementar carga al abrir, librerías fijadas, cierre de suscripciones y
+- [x] Implementar carga al abrir, librerías fijadas, cierre de suscripciones y
   guardia de apagado con vida hasta fin de proceso; prohibir dlclose en V1.
+  Hecho 2026-12-03 (solo host): `module.h`, `modules.c`, `test_modules`; otra
+  versión de un native ya cargado -> "reinicio pendiente" y fila "Reiniciar CIC".
 - [ ] Ejecutar tests host y checks ELF; revisar imports contra capacidades CIC.
 
 ### Tarea 4: app ejemplo, paquete y recuperación
@@ -153,7 +157,8 @@ Consume: host UI y contratos congelados después de tarea 2.
 Produce: app de estado instalada solo en HDD, actualizable con rollback.
 Consume: catálogo y SDK de tarea 3; no requiere EDIABAS.
 
-- [ ] Crear ejemplo que publique lista y detalle mediante SDK, sin clases BMW.
+- [x] Crear ejemplo que publique lista y detalle mediante SDK, sin clases BMW.
+  Hecho 2026-12-03: `examples/native-demo` (filas, pantalla completa, teclas).
 - [ ] Añadir tests de paquete: solo CFW fijo en flash, módulos en HDD, ausencia de
   stubs/PRG/claves, hashes de readback y selección active válida/inválida.
 - [ ] Implementar empaquetado y recibo de releases. No desplegar automáticamente.

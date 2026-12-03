@@ -13,31 +13,40 @@ No requiere teléfono, PC ni servidor externo durante su funcionamiento.
 | Diseño, contratos, plan | escritos; ver "Lectura" |
 | Contrato bootstrap -> runtime (`include/cicfw/runtime.h`) | implementado, no congelado |
 | Loader portable (`src/bootstrap/loader.c`) | tests host y reintento/carga nativa en QNX emulado OK; coche pendiente |
-| Bootstrap `CFW.so` + `CFW.xml` + `CFW.manifest` | checks ELF/XML OK; Apps visible, botones nativos y carga del runtime al entrar en Apps (foco) probados en emulador |
+| Bootstrap `CFW.so` + `CFW.xml` + `CFW.manifest` | checks ELF/XML OK; pantalla Apps solo con lista + etiqueta; runtime cargado al entrar en Apps (foco) en emulador |
 | Trampolines de IDs reservados (acciones 110-117, datos 230-243) | compila; sin prueba de coche |
-| Runtime de prueba `runtime.so` (log en HDD) | attach/open, acción 110 y reapertura probados en emulador con rutas respaldadas en RAM; HDD real pendiente |
-| Instalador USB, prueba en coche Tarea 1 | **pendiente** |
-| Lista nativa (`raListModel` 103, acción 111) | rellenado desde runtime y selección de fila probados en emulador; coche pendiente |
-| Catálogo, SDK de módulos (Tareas 2-4) | diseño |
-| gfx LVGL por layermanager | render, alternancia de buffers y salida probados en QNX emulado; tests host y build SH4 OK; coche pendiente |
+| Runtime `runtime.so` (CFW 0.3, ABI de framework 2) | menú Apps / Gestionar / Opciones en la lista nativa 103; probado en emulador; coche pendiente |
+| Plugins desde USB (`plugin.ini`, `pkg.sh`) | instalar, repintado al acabar y abrir demo LVGL en emulador; borrado robusto y `« Volver` solo host; ver [plugins](docs/plugins.md) |
+| Módulos native (`include/cicfw/module.h`) | contrato V1, `examples/native-demo`, fila "Reiniciar CIC"; solo tests host y build |
+| gfx LVGL por layermanager | render, alternancia de buffers y salida probados en QNX emulado; empaquetado como plugin `lvgl-demo`; coche pendiente |
+| Instalador USB, prueba en coche | **pendiente** |
+| Android Auto como módulo native | pendiente (no se toca `cic-aa-plugin`) |
 
 **Nada se ha probado en vehículo.** Un build o un test host no demuestran
 compatibilidad (ver [validación](docs/validation.md)).
 
-Último recibo de build: flash **7379 / 16384 B** (CFW.so stripped 5168 B,
-CFW.xml 1707 B, CFW.manifest 504 B); runtime de prueba 2820 B en HDD.
+Último recibo de build: flash **7909 / 16384 B** (CFW.so stripped 5320 B,
+CFW.xml 2085 B, CFW.manifest 504 B); `runtime.so` 21652 B en HDD; `native_demo.so`
+2804 B en el USB de ejemplo.
 
 ## Estructura
 
 ```text
 include/cicfw/runtime.h        contrato C bootstrap -> runtime (público)
+include/cicfw/module.h         contrato C runtime -> módulo native (público)
 src/cic/cic_plugin_abi.h       declaraciones privadas BMW/CIC (solo bootstrap/adaptador)
 src/bootstrap/loader.{h,c}     máquina de estados de carga, portable, testeable en host
-src/bootstrap/bootstrap.cpp    plugin nativo: factory, Abrir, trampolines, destroy
+src/bootstrap/bootstrap.cpp    plugin nativo: factory, foco de Apps, trampolines, destroy
 src/bootstrap/reserved.h       IDs reservados de CFW.xml (+ tabla id -> modelType)
-src/runtime/probe.c            runtime de prueba: registra attach/open/dispatch/shutdown
+src/runtime/runtime.c          runtime: menú, abrir apps, instalar/borrar, reinicio
+src/runtime/{menu,catalog,plugin_ini}.c  lógica pura del menú, catálogo y plugin.ini
+src/runtime/modules.c          carga y llamadas de módulos native
+src/runtime/cic_hmi.c          adaptador HMI (dlsym de clases BMW)
+packaging/hdd/pkg.sh           instalador/desinstalador (proceso aparte)
+packaging/plugins/lvgl-demo/   plugin.ini de la demo LVGL
+examples/native-demo/          módulo native de ejemplo
 packaging/flash/CFW.*          XML y manifest instalados en flash
-tests/host/                    tests C89 del loader (gcc nativo)
+tests/host/                    tests C89 host (loader, plugins, módulos, gfx)
 tools/build.py                 cross-build SH4, strip, checks y recibo
 tools/check_elf.py             checks ELF sin toolchain
 tools/run_host_tests.py        compila y ejecuta tests host
@@ -61,7 +70,8 @@ por defecto `C:/QNX630/...`, igual que cic-aa-plugin):
 python tools/build.py
 ```
 
-Salida en `out/` (ignorado por git): `out/pkg/flash/CFW/`, `out/pkg/hdd/cicfw/` y
+Salida en `out/` (ignorado por git): `out/pkg/flash/CFW/`, `out/pkg/hdd/cicfw/`,
+`out/pkg/usb/plugins/` (lvgl-demo si existe el paquete gfx, native-demo) y
 `out/receipt.txt` con tamaños, SHA256 y resultado de checks. El build falla si:
 el ELF no es SH4/ELF32/LE/ET_DYN; `pluginAppInfo` no mide 20 B o +12/+16 no
 apuntan a create/destroy; hay dependencias fuera de libc y las bibliotecas BMW
@@ -77,7 +87,7 @@ python tools/build_gfx.py
 ```
 
 Genera `out/cicfw-gfx-demo.zip`: ejecutable HDD, launcher manual con recuperación,
-licencia y recibo. No se instala automáticamente ni se integra aún con iDrive/CFW.
+licencia y recibo. `build.py` lo empaqueta además como plugin `lvgl-demo` del USB.
 Ver [uso, ABI gráfica y pendientes reales](docs/gfx-lvgl.md).
 
 ## Lectura
@@ -102,11 +112,14 @@ Ver [uso, ABI gráfica y pendientes reales](docs/gfx-lvgl.md).
   nunca llama a `addHandler`.
 - Módulos en dos niveles: **SDK** (solo API C, portable) y **nativo** de confianza
   (`CICFW_CAP_NATIVE` + perfil HmiMain exacto). Ninguno está aislado: corren dentro
-  de HmiMain. V1 implementa solo el nivel SDK.
+  de HmiMain. Hoy existen dos tipos de plugin: `exec` (proceso aparte) y `native`
+  (`.so` en HmiMain, `module.h`); ver [plugins](docs/plugins.md).
 - Gráficos propios: proceso aparte con LVGL sobre el layermanager (ruta ya probada en
   coche por el splash del instalador AA).
-- Android Auto (`cic-aa-plugin`) no se modifica en este trabajo; un port futuro sería
-  un módulo nativo tras las puertas de Tareas 1 y 2.
+- Android Auto (`cic-aa-plugin`) no se modifica en este trabajo; su port será un
+  módulo native con el mismo menú (filas del módulo + terminalUI 20 reservado).
+- Plugins (decisión del usuario): `plugin.ini` mínimo; instalar, actualizar si la
+  versión es distinta y borrar desde el menú; la etiqueta solo muestra errores.
 
 El SDK público es una API C versionada; las implementaciones pueden escribirse en
 C++ compatible con el compilador SH4 (sin STL, excepciones ni RTTI en la frontera).
