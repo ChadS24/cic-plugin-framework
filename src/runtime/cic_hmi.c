@@ -1,0 +1,195 @@
+#include "runtime/cic_hmi.h"
+
+void *dlopen(const char *, int);
+void *dlsym(void *, const char *);
+
+typedef void *(*FnNew)(unsigned);
+typedef void *(*FnMapCtor)(void *, int);
+typedef void **(*FnMapIdx)(void *, const unsigned *);
+typedef void (*FnMapClear)(void *);
+typedef void *(*FnWStrCtor)(void *, const unsigned short *);
+typedef void (*FnWStrDtor)(void *);
+typedef void *(*FnTableCtor)(void *, void *, unsigned);
+typedef void (*FnUpdTable)(void *, unsigned, const void *);
+typedef void (*FnUpdWStr)(void *, unsigned, const void *);
+typedef void (*FnTrigger)(void *, unsigned);
+typedef void (*FnPost)(void *, void *, unsigned);
+typedef unsigned (*FnParcelSize)(const void *);
+typedef unsigned char *(*FnParcelAt)(void *, unsigned);
+
+static struct {
+    void *app;
+    int ready;
+    FnNew nw;
+    FnMapCtor map_ctor;
+    FnMapIdx map_idx;
+    FnMapClear map_clear;
+    FnWStrCtor wstr;
+    FnWStrDtor wstr_dtor;
+    FnTableCtor table_ctor;
+    FnUpdTable upd_table;
+    FnUpdWStr upd_wstr;
+    FnTrigger trigger;
+    FnPost post;
+    FnParcelSize psize;
+    FnParcelAt pat;
+    char *vt_wstr;
+} H;
+
+/*
+ * Doble búfer: no se sabe si HmiMain copia la tabla en updateModel. Se conserva
+ * intacta la última enviada y se vacía la anterior antes de reutilizarla.
+ */
+static unsigned g_map[2][8];   /* Map<unsigned,Variant>: 24 B */
+static unsigned g_table[2][4]; /* DataTableBase: 8 B */
+static int g_map_ready[2];
+static int g_cur;
+
+unsigned cf_utf8_to_utf16(const char *s, unsigned short *out, unsigned cap)
+{
+    const unsigned char *p = (const unsigned char *)s;
+    unsigned n = 0;
+    while (*p && n + 1 < cap) {
+        unsigned c = *p++;
+        if (c >= 0x80) {
+            if ((c & 0xe0) == 0xc0 && (p[0] & 0xc0) == 0x80) {
+                c = ((c & 0x1f) << 6) | (p[0] & 0x3f);
+                p += 1;
+            } else if ((c & 0xf0) == 0xe0 && (p[0] & 0xc0) == 0x80 && (p[1] & 0xc0) == 0x80) {
+                c = ((c & 0x0f) << 12) | ((p[0] & 0x3fu) << 6) | (p[1] & 0x3f);
+                p += 2;
+            } else {
+                c = '?';
+            }
+        }
+        out[n++] = (unsigned short)c;
+    }
+    out[n] = 0;
+    return n;
+}
+
+int cf_hmi_init(void *native_app)
+{
+    void *self = dlopen(0, 2);
+    H.app = native_app;
+    H.ready = 0;
+    if (!self || !native_app)
+        return -1;
+    H.nw = (FnNew)dlsym(self, "_Znwj");
+    H.map_ctor = (FnMapCtor)dlsym(self, "_ZN3bmw3MapIjNS_7VariantEEC1Ei");
+    H.map_idx = (FnMapIdx)dlsym(self, "_ZN3bmw3MapIjNS_7VariantEEixERKj");
+    H.map_clear = (FnMapClear)dlsym(self, "_ZN3bmw3MapIjNS_7VariantEE9removeAllEv");
+    H.wstr = (FnWStrCtor)dlsym(self, "_ZN3bmw11BasicStringItEC1EPKt");
+    H.wstr_dtor = (FnWStrDtor)dlsym(self, "_ZN3bmw11BasicStringItED1Ev");
+    H.table_ctor = (FnTableCtor)dlsym(self, "_ZN3bmw13DataTableBaseC1EPNS_3MapIjNS_7VariantEEEj");
+    if (!H.table_ctor)
+        H.table_ctor = (FnTableCtor)dlsym(self, "_ZN3bmw13DataTableBaseC2EPNS_3MapIjNS_7VariantEEEj");
+    H.upd_table = (FnUpdTable)dlsym(self, "_ZN3bmw9PluginApp11updateModelEjRKNS_13DataTableBaseE");
+    H.upd_wstr = (FnUpdWStr)dlsym(self, "_ZN3bmw9PluginApp11updateModelEjRKNS_11BasicStringItEE");
+    H.trigger = (FnTrigger)dlsym(self, "_ZN3bmw9PluginApp12triggerEventEj");
+    H.post = (FnPost)dlsym(self, "_ZN3bmw9PluginApp4postEPNS_8RunnableEj"); /* opcional */
+    H.psize = (FnParcelSize)dlsym(self, "_ZNK3bmw6Parcel4sizeEv");
+    H.pat = (FnParcelAt)dlsym(self, "_ZN3bmw6ParcelixEj");
+    H.vt_wstr = (char *)dlsym(self, "_ZTVN3bmw7Variant15ObjectContainerINS_11BasicStringItEEEE");
+    if (!H.nw || !H.map_ctor || !H.map_idx || !H.map_clear || !H.wstr || !H.wstr_dtor ||
+        !H.table_ctor || !H.upd_table || !H.upd_wstr || !H.trigger || !H.psize ||
+        !H.pat || !H.vt_wstr)
+        return -1;
+    H.ready = 1;
+    return 0;
+}
+
+int cf_hmi_set_rows(unsigned model, char rows[][CF_ROW_MAX], int n)
+{
+    int b, r;
+    if (!H.ready || n <= 0)
+        return -1;
+    b = g_cur ^ 1;
+    if (!g_map_ready[b]) {
+        H.map_ctor(g_map[b], 10);
+        g_map_ready[b] = 1;
+    } else {
+        H.map_clear(g_map[b]); /* borra Variants: delete del contenedor y su texto */
+    }
+    for (r = 0; r < n; ++r) {
+        unsigned short w[CF_ROW_MAX];
+        unsigned key = (unsigned)r;
+        void **cont; /* SH4: vptr en +0, BasicString en +4 */
+        void **cell;
+        cf_utf8_to_utf16(rows[r], w, CF_ROW_MAX);
+        cont = (void **)H.nw(8);
+        if (!cont)
+            return -1;
+        cont[0] = H.vt_wstr + 8;
+        H.wstr(&cont[1], w);
+        cell = H.map_idx(g_map[b], &key);
+        *cell = cont; /* Variant = puntero al contenedor; la celda es nueva */
+    }
+    H.table_ctor(g_table[b], g_map[b], 1);
+    H.upd_table(H.app, model, g_table[b]);
+    g_cur = b;
+    return 0;
+}
+
+void cf_hmi_set_text(unsigned model, const char *utf8)
+{
+    unsigned short w[96];
+    unsigned s[4];
+    if (!H.ready)
+        return;
+    cf_utf8_to_utf16(utf8, w, 96);
+    H.wstr(s, w);
+    H.upd_wstr(H.app, model, s);
+    H.wstr_dtor(s);
+}
+
+/*
+ * bmw::Runnable = {vptr}; vtable {offset, typeinfo, D1, D0, run} (libAppFramework
+ * 0x10764, 20 B; ctor 0xd9e8 solo escribe el vptr). Objeto estático con
+ * destructores vacíos: si el framework lo destruye tras run() no libera memoria.
+ */
+static void rn_dtor(void *self) { (void)self; }
+static void (*g_post_fn)(void);
+static int g_post_pending;
+static void rn_run(void *self)
+{
+    void (*fn)(void) = g_post_fn;
+    (void)self;
+    g_post_pending = 0;
+    if (fn)
+        fn();
+}
+static void *g_rn_vtable[5];
+static void *g_rn_object[1];
+
+int cf_hmi_post(void (*fn)(void), unsigned ms)
+{
+    if (!H.ready || !H.post || g_post_pending)
+        return -1;
+    g_rn_vtable[2] = (void *)rn_dtor;
+    g_rn_vtable[3] = (void *)rn_dtor;
+    g_rn_vtable[4] = (void *)rn_run;
+    g_rn_object[0] = &g_rn_vtable[2];
+    g_post_fn = fn;
+    g_post_pending = 1;
+    H.post(H.app, g_rn_object, ms);
+    return 0;
+}
+
+void cf_hmi_trigger(unsigned event_id)
+{
+    if (H.ready)
+        H.trigger(H.app, event_id);
+}
+
+int cf_hmi_parcel_row(const void *parcel)
+{
+    unsigned char *b[6];
+    unsigned i;
+    if (!H.ready || !parcel || H.psize(parcel) != 6)
+        return -1;
+    for (i = 0; i < 6; ++i)
+        b[i] = H.pat((void *)parcel, i);
+    return (int)(((unsigned)*b[2] << 24) | ((unsigned)*b[3] << 16) |
+                 ((unsigned)*b[4] << 8) | (unsigned)*b[5]);
+}

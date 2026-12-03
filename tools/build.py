@@ -30,6 +30,8 @@ PROVIDERS = {
     },
     'libecpp-ne.so.4': {'_Znwj'},
 }
+RUNTIME_SOURCES = ['src/runtime/runtime.c', 'src/runtime/cic_hmi.c', 'src/runtime/menu.c',
+                   'src/runtime/catalog.c', 'src/runtime/plugin_ini.c']
 CFLAGS = ['-m4', '-ml', '-fPIC', '-Os', '-I' + str(ROOT / 'include'), '-I' + str(ROOT / 'src')]
 CXXFLAGS = CFLAGS + ['-fno-exceptions', '-fno-rtti', '-fcheck-new']
 
@@ -124,9 +126,12 @@ def main():
     stub_libs = [stub_lib(t, stubs, so, names) for so, names in PROVIDERS.items()]
     cf_so = link(t, b / 'CFW.so', 'CFW.so', [boot_o, loader_o], stub_libs)
 
-    probe_o = b / 'probe.o'
-    t.run('ntosh-gcc-3.3.5', CFLAGS + ['-c', ROOT / 'src/runtime/probe.c', '-o', probe_o])
-    rt_so = link(t, b / 'runtime.so', 'runtime.so', [probe_o], [])
+    rt_objs = []
+    for n in RUNTIME_SOURCES:
+        o = b / (Path(n).stem + '.o')
+        t.run('ntosh-gcc-3.3.5', CFLAGS + ['-c', ROOT / n, '-o', o])
+        rt_objs.append(o)
+    rt_so = link(t, b / 'runtime.so', 'runtime.so', rt_objs, [])
 
     pkg = out / 'pkg'
     if pkg.exists():
@@ -138,6 +143,13 @@ def main():
     for n in ('CFW.xml', 'CFW.manifest'):
         shutil.copyfile(ROOT / 'packaging/flash' / n, flash / n)
     shutil.copyfile(rt_so, hdd / 'runtime.so')
+    shutil.copyfile(ROOT / 'packaging/hdd/pkg.sh', hdd / 'pkg.sh')
+    # USB de ejemplo: /plugins/lvgl-demo = paquete gfx (build_gfx.py) + plugin.ini.
+    gfx = out / 'gfx-package/CICFW_GFX'
+    if gfx.is_dir():
+        demo = pkg / 'usb/plugins/lvgl-demo'
+        shutil.copytree(gfx, demo)
+        shutil.copyfile(ROOT / 'packaging/plugins/lvgl-demo/plugin.ini', demo / 'plugin.ini')
 
     errors = check_elf.check_bootstrap(flash / 'CFW.so', set(PROVIDERS))
     errors += check_xml(flash / 'CFW.xml')

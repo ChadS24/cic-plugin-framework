@@ -1,0 +1,116 @@
+# Plugins CFW: formato, catálogo e instalación desde USB
+
+Estado: especificación v1 (2026-12-03). Nada de esto está probado en coche.
+
+## Decisiones del usuario (2026-12-03)
+
+- Un plugin mínimo declara id, nombre, versión y, opcionalmente, requisitos.
+- El runtime instala, actualiza y desinstala desde su propio menú.
+- USB: carpeta `/plugins`, una subcarpeta por plugin.
+- Instalar si no existe; actualizar si la versión es **distinta** (sin orden de
+  versiones); desinstalar desde el menú (elegir app → "Desinstalar").
+- Al actualizar se borra la versión anterior cuando la nueva queda activa.
+- Android Auto debe poder ser un plugin con el mismo menú que tiene hoy.
+
+## Descriptor `plugin.ini`
+
+INI de una sección. Se eligió INI y no JSON: el runtime es C sin dependencias y vive
+dentro de HmiMain; el parser INI es pequeño y fácil de acotar.
+
+```ini
+[plugin]
+id=lvgl-demo          ; obligatorio. [a-z0-9-], 1..31, igual al nombre de la carpeta
+name=Demo LVGL        ; obligatorio. Texto de la fila (ASCII/Latin-1), 1..31
+version=1.0.0         ; obligatorio. Texto opaco 1..15 [A-Za-z0-9._-]; solo se compara por igualdad
+type=exec             ; opcional. exec (defecto) | native
+exec=run.sh 15        ; type=exec: comando relativo a la carpeta del plugin
+lib=module.so         ; type=native: biblioteca relativa a la carpeta del plugin
+min_framework=1       ; opcional. ABI mínima del runtime CFW (entero)
+```
+
+Reglas: líneas `clave=valor`; `;` o `#` inician comentario; espacios alrededor de
+clave y valor se recortan; claves desconocidas se ignoran (compatibilidad hacia
+delante); una clave obligatoria ausente o inválida hace el plugin **inválido** y no
+instalable. Tamaño máximo del archivo 2 KiB.
+
+Requisitos: solo `min_framework` en v1. Si es mayor que la ABI del runtime, la fila
+muestra `requiere CFW N` y no se instala. Otros requisitos (variante CIC, espacio)
+se añadirán como claves nuevas cuando exista un caso real.
+
+## Tipos
+
+| Tipo | Dónde corre | Para qué | Riesgo |
+|---|---|---|---|
+| `exec` | proceso propio lanzado por el runtime | demos LVGL, herramientas, servicios | aislado: si cae, HmiMain sigue |
+| `native` | `.so` cargado en HmiMain por el runtime | apps que necesitan menú, terminalUI, eventos o datos del coche (AA) | un fallo puede reiniciar el CIC; solo plugins de confianza |
+
+`native` usa el contrato `include/cicfw/module.h` (borrador): el módulo publica las
+filas de su página, recibe la fila elegida, las teclas del terminalUI y los datos
+del coche, y puede pedir entrar/salir de la pantalla completa. Así AA conserva su
+menú (Connect, Disconnect, Zoom Mode, Switch Audio, Logging, "Screen: …") como filas
+de la lista dinámica, y su vídeo en el terminalUI reservado. Migrar AA es un trabajo
+aparte; `cic-aa-plugin` no se modifica desde aquí.
+
+## Reserva en la flash para `native`
+
+El XML de la flash solo se lee al arrancar HmiMain. Para no reflashear al migrar AA,
+`CFW.xml` reserva desde ya (IDs de `reserved.h`):
+
+| Elemento | ID | Uso |
+|---|---|---|
+| `terminalUI` | 20 | pantalla completa con entrada iDrive (property 26 = `2,0,8`, como AA) |
+| `raAction` del terminalUI | 112 | teclas/giro hacia el runtime (trampolín ya registrado) |
+| `hmiAction` → 20 / → 10 | 21 / 22 | entrar en terminalUI / volver a Apps |
+| `actionEvent` | 23 / 24 | el runtime los dispara con `triggerEvent` para 21 / 22 |
+
+## Disposición en HDD
+
+```text
+/mnt/hbdebug/cicfw/
+  runtime.so
+  pkg.sh                     # instalador (proceso aparte)
+  pkg.status                 # estado de la última operación (lo escribe pkg.sh)
+  apps/<id>/active           # una línea: versión activa
+  apps/<id>/<version>/       # copia literal de /plugins/<id> del USB
+```
+
+## Operaciones
+
+Las ejecuta `pkg.sh` en un proceso aparte lanzado por el runtime; el hilo HMI nunca
+copia ni borra. Una operación a la vez (lock `pkg.lock`).
+
+- **Instalar / actualizar** `<id>`:
+  1. Copiar `USB/plugins/<id>` a `apps/<id>/<version>.tmp`.
+  2. Renombrar a `apps/<id>/<version>`.
+  3. Escribir `active.tmp` y renombrarlo a `active`.
+  4. Borrar las demás carpetas de versión de `<id>`.
+  Un corte antes de 3 deja activa la versión anterior; restos `.tmp` se borran en la
+  siguiente operación sobre ese id.
+- **Desinstalar** `<id>`: si es `exec` y está en marcha, se termina antes; borrar
+  `apps/<id>`. Un `native` cargado no se descarga hasta reiniciar HmiMain: se borra
+  del disco y la fila muestra `reinicio pendiente`.
+
+`pkg.status`: una línea `ok|error <op> <id> <detalle>`; el runtime la muestra en la
+siguiente actualización de la lista.
+
+USB: primero `/fs/usb0/plugins`, luego `/fs/usb1/plugins` (pendiente de confirmar
+montajes reales en coche).
+
+## Menú (una sola lista, páginas del runtime)
+
+Diseño del usuario (2026-12-03). La pantalla Apps de la flash solo tiene la lista
+y una etiqueta de mensajes (vacía salvo progreso o error); sin botones.
+
+| Página | Filas | Al pulsar |
+|---|---|---|
+| Apps | una por app instalada; al final `Gestionar apps` | app: abrir; `Gestionar apps`: ir a Gestionar |
+| Gestionar | primero `+ Nombre` (solo en el USB, instalable); luego las instaladas, con `• ` delante si el USB trae otra versión; al final `« Volver` | `+`: instalar; instalada: Opciones; Volver: Apps |
+| Opciones | `Actualizar a <versión>` (solo si el USB trae otra versión), `Borrar <nombre>` y `« Volver` | ejecuta (o no) y vuelve a Gestionar |
+
+Mientras `pkg.sh` trabaja, Gestionar muestra `Operación en curso...` arriba y no
+acepta instalar ni borrar. El runtime sondea `pkg.lock` con `PluginApp::post` y
+repinta al terminar (sin validar en emulador). No se listan plugins del USB
+inválidos ni los que requieren un CFW más nuevo. BACK del iDrive sale de Apps
+(vuelve a CD/Multimedia): por eso las páginas interiores tienen `« Volver`.
+Validado en IDEmu 2026-12-03: instalar desde USB, repintado automático al acabar
+(`poll done`), abrir la demo LVGL y borrar. `« Volver` solo en tests de host.

@@ -1,0 +1,59 @@
+/*
+ * Menú del runtime: una sola lista con tres páginas (docs/plugins.md, "Menú").
+ *   Apps:      apps instaladas (abrir) + "Gestionar apps".
+ *   Gestionar: "+ nombre" (solo en USB: instalar), luego instaladas ("• " si el USB
+ *              trae otra versión).
+ *   Opciones:  "Actualizar a <versión>" (si hay otra en USB) + "Borrar".
+ * Gestionar y Opciones acaban en "« Volver" (BACK del iDrive sale de Apps).
+ * Lógica pura: no toca HMI ni archivos.
+ */
+#ifndef CICFW_MENU_H
+#define CICFW_MENU_H
+
+#include "runtime/catalog.h"
+
+#define CF_ROW_MAX   64 /* bytes UTF-8 por fila, con terminador */
+#define CF_ROWS_MAX  (2 * CF_MAX_ENTRIES + 2)
+
+#define CF_PAGE_APPS    0
+#define CF_PAGE_MANAGE  1
+#define CF_PAGE_OPTIONS 2
+
+#define CF_CMD_NONE    0 /* solo volver a pintar */
+#define CF_CMD_OPEN    1 /* index = instalado */
+#define CF_CMD_INSTALL 2 /* index = entrada USB (instalar o actualizar) */
+#define CF_CMD_REMOVE  3 /* index = instalado */
+
+#define CF_MARK_NEW    "+ "
+#define CF_BACK_TEXT   "« Volver" /* « Volver */
+#define CF_MARK_UPDATE "\xe2\x80\xa2 " /* • */
+
+typedef struct CfMenu {
+    int page;
+    int app;                   /* instalado elegido (Opciones) */
+    const CfEntry *installed;
+    int ninstalled;
+    const CfEntry *usb;
+    int nusb;                  /* -1: sin USB con /plugins */
+    unsigned framework_abi;
+    int busy;                  /* operación pkg en curso */
+} CfMenu;
+
+typedef struct CfCmd {
+    int kind;
+    int index;
+} CfCmd;
+
+/* Filas de la página actual; devuelve cuántas (>= 1). */
+int cf_menu_rows(const CfMenu *m, char rows[][CF_ROW_MAX], int max);
+
+/* Aplica la fila elegida (puede cambiar de página) y devuelve el comando. */
+CfCmd cf_menu_select(CfMenu *m, int row);
+
+/* Corrige la página si el catálogo cambió (p.ej. app borrada). */
+void cf_menu_fix(CfMenu *m);
+
+/* Entrada USB instalable para el instalado i (versión distinta), o -1. */
+int cf_menu_update_for(const CfMenu *m, int installed_index);
+
+#endif

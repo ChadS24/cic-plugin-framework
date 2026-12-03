@@ -12,6 +12,8 @@ TESTS = {
     "test_gfx_pixels": ["tests/host/test_gfx_pixels.c", "src/gfx/pixels.c"],
     "test_gfx_lmgr": ["tests/host/test_gfx_lmgr.c", "src/gfx/lmgr.c", "src/gfx/pixels.c"],
     "test_gfx_qnx": ["tests/host/test_gfx_qnx.c"],
+    "test_plugins": ["tests/host/test_plugins.c", "src/runtime/plugin_ini.c",
+                     "src/runtime/catalog.c", "src/runtime/menu.c", "src/runtime/cic_hmi.c"],
 }
 
 FLAGS = ["-std=c89", "-pedantic", "-Wall", "-Wextra", "-Werror", "-O1",
@@ -24,12 +26,14 @@ def main() -> int:
     for name, srcs in TESTS.items():
         exe = OUT / (name + ".exe")
         extra = ["-std=gnu99"] if name == "test_gfx_qnx" else []
+        if name == "test_plugins":
+            extra = ["-Wno-pedantic"]  # cic_hmi.c convierte dlsym a punteros a función
         cmd = ["gcc", *FLAGS, *extra, *[str(ROOT / s) for s in srcs], "-o", str(exe)]
         if subprocess.call(cmd) != 0:
             print(f"BUILD FAIL {name}")
             rc = 1
             continue
-        if subprocess.call([str(exe)]) != 0:
+        if subprocess.call([str(exe)], cwd=ROOT) != 0:
             rc = 1
     if subprocess.call([sys.executable, str(ROOT / 'tests/host/test_gfx_tools.py')]) != 0:
         rc = 1

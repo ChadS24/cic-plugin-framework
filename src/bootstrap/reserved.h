@@ -11,7 +11,11 @@
 #define CF_MODEL_APPLIST     103u /* raListModel: filas que rellena el runtime */
 #define CF_STATE_APPS         10u /* hmiState Apps: su foco abre el runtime */
 #define CF_EVENT_FOCUS         1u /* tipo de evento de componente: foco */
-#define CF_ACTION_LIST       111u /* acción de la lista (1ª reservada tras Prueba) */
+#define CF_ACTION_LIST       111u /* acciÃ³n de la lista (1Âª reservada tras Prueba) */
+#define CF_STATE_TERMINAL     20u /* terminalUI reservado (mÃ³dulos native, p.ej. AA) */
+#define CF_ACTION_TERMINAL   112u /* raAction de entrada del terminalUI */
+#define CF_EVENT_TO_TERMINAL  23u /* actionEvent -> hmiAction 21 -> estado 20 */
+#define CF_EVENT_TO_APPS      24u /* actionEvent -> hmiAction 22 -> estado 10 */
 #define CF_ACTION_FIRST      110u /* raAction reservadas para el runtime */
 #define CF_ACTION_COUNT      8u
 #define CF_DATA_FIRST        230u /* raDataRequestModel: addDataUpdateHandler opcional */

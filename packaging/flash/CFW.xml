@@ -2,6 +2,8 @@
 <pluginApps>
   <pluginApp applicationType="Multimedia" applicationWeight="0" text="Apps">
     <actions>
+      <hmiAction id="21" target="20" />
+      <hmiAction id="22" target="10" />
       <raAction id="101" />
       <raAction id="110" />
       <raAction id="111" />
@@ -33,12 +35,18 @@
     <hmiStates>
       <hmiState id="10" text="Apps">
         <components>
-          <button id="11" action="101" text="Abrir" />
-          <label id="12" text="" model="102" />
-          <button id="13" action="110" text="Prueba" />
           <list id="14" model="103" action="111" />
+          <label id="12" text="" model="102" />
         </components>
       </hmiState>
+      <terminalUI id="20" action="112" text="Apps">
+        <properties><property id="26" value="2,0,8" /></properties>
+        <components />
+      </terminalUI>
     </hmiStates>
+    <events>
+      <actionEvent id="23" action="21" />
+      <actionEvent id="24" action="22" />
+    </events>
   </pluginApp>
 </pluginApps>
