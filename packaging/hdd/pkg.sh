@@ -16,6 +16,11 @@ if ! (set -C; : > "$lock") 2>/dev/null; then
 fi
 trap 'rm -f "$lock"' 0
 
+# Leftovers of an earlier failed removal: app folders without an active file.
+for d in "$apps"/*; do
+    [ -d "$d" ] && [ ! -f "$d/active" ] && rm -rf "$d"
+done
+
 fail() {
     echo "error $op $id $1" > "$status"
     exit 1
@@ -50,8 +55,13 @@ remove)
     id=$2
     [ -n "$id" ] || fail args
     [ -d "$apps/$id" ] || fail not-installed
-    rm -rf "$apps/$id" || fail remove
-    echo "ok remove $id" > "$status"
+    # Drop active first: the runtime stops listing the app at once.
+    rm -f "$apps/$id/active" || fail remove
+    if rm -rf "$apps/$id"; then
+        echo "ok remove $id" > "$status"
+    else
+        echo "ok remove $id (con restos; se limpian en la siguiente operacion)" > "$status"
+    fi
     ;;
 *)
     id=-

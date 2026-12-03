@@ -87,7 +87,13 @@ static void read_status(void)
     for (n = 0; b[n] && b[n] != '\n'; ++n)
         ;
     b[n] = 0;
-    msg(b[0] == 'o' ? "Hecho: " : "Error: ", b[0] == 'o' ? b + 3 : b);
+    /* "ok <resto>" -> "Hecho: <resto>"; "error <resto>" -> "Error: <resto>" */
+    if (b[0] == 'o' && b[1] == 'k' && b[2] == ' ')
+        msg("Hecho: ", b + 3);
+    else if (strncmp(b, "error ", 6) == 0)
+        msg("Error: ", b + 6);
+    else
+        msg(b, 0);
 }
 
 static void scan(void)
@@ -168,7 +174,7 @@ static void open_app(const CfEntry *e)
 static void pkg(const char *op, const char *a, const char *b, const char *c)
 {
     int pid;
-    rlog(op, b);
+    rlog(op, c ? b : a); /* install: id; remove: id */
     if (c)
         pid = spawnl(CF_P_NOWAITO, "/bin/sh", "sh", CF_PKG, op, a, b, c, (char *)0);
     else
