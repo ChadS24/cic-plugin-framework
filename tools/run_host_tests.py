@@ -41,6 +41,8 @@ def main() -> int:
         rc = 1
     if subprocess.call([sys.executable, str(ROOT / 'tests/host/test_gfx_launcher.py')]) != 0:
         rc = 1
+    if subprocess.call([sys.executable, str(ROOT / 'tests/host/test_installer.py')]) != 0:
+        rc = 1
     return rc
 
 

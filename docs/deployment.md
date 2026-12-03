@@ -54,7 +54,35 @@ y `pkg.sh` en `/mnt/hbdebug/cicfw/`; plugins en el USB bajo `/plugins/<id>/`
 (formato y operaciones en [plugins](plugins.md)). El USB de prueba llevará dos XML:
 completo (14 data request models) y seguro (sin los 4 tipos solo vistos en el
 binario: acceleration, mileage_in_km, tankrange, vin), por si HmiMain rechaza el
-completo y `Apps` no aparece en el menú. Instalador: pendiente.
+completo y `Apps` no aparece en el menú (XML seguro: pendiente).
+
+## Instalador USB
+
+Mismo mecanismo que el de AAPlugin: el CIC ejecuta `/fs/usb0/copie_scr.sh`
+(codificado con `tools/encdec_sh.py`) al insertar el USB con el CIC ya arrancado.
+Fuente: `packaging/installer/copie_scr.plain.sh`; `build.py` genera `out/pkg/usb/` y
+`out/CFW-<versión>-usb.zip` (extraer en la raíz de un FAT32).
+
+```text
+copie_scr.sh        instalador codificado
+LEEME.TXT
+CFW/                CFW.so CFW.xml CFW.manifest runtime.so pkg.sh cfwtool
+plugins/            lvgl-demo, native-demo (se instalan luego desde Apps)
+```
+
+Pasos: copia `runtime.log`, `pkg.status` y `autostart.fail` al USB (`CFWLOGS/`);
+instala solo lo que difiere (comparación byte a byte con `cfwtool verify`, copia
+`.new`, verificación y `mv`): `runtime.so` y `pkg.sh` en `/mnt/hbdebug/cicfw`, `CFW.*`
+en `/mnt/EFS_RO/Hmi/data/ro/Plugins/CFW` (remontando la flash rw y de nuevo ro) y
+`CFW.xml`/`.manifest` en `/mnt/hbuser/*/ro/Plugins/CFW` si existe. Antes de cambiar
+la flash comprueba `df -k` (mínimo 64 KiB libres; sin df legible sigue con aviso) y
+guarda la versión anterior en `CFWBACKUP/<n>/`. Reinicia (`cfwtool sysreboot`) solo
+si algo cambió. Informe: `CFWINSTALL.TXT` en el USB. No toca AAP ni otros plugins.
+
+Desinstalar: archivo vacío `CFW/uninstall` en el USB (copia de seguridad, borra
+flash, alt y runtime; conserva `apps/` salvo que exista también `CFW/uninstall_apps`).
+Requiere REMOTE_HMI activo, igual que AAPlugin. Sin pantalla de progreso (AA usa
+`aapsplash`; aquí no se reutiliza). Probado solo en host con rutas falsas.
 
 ## HDD
 

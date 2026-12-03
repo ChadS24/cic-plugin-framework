@@ -164,7 +164,9 @@ Consume: catálogo y SDK de tarea 3; no requiere EDIABAS.
   Hecho 2026-12-03: `examples/native-demo` (filas, pantalla completa, teclas).
 - [ ] Añadir tests de paquete: solo CFW fijo en flash, módulos en HDD, ausencia de
   stubs/PRG/claves, hashes de readback y selección active válida/inválida.
-- [ ] Implementar empaquetado y recibo de releases. No desplegar automáticamente.
+- [x] Implementar empaquetado y recibo de releases. No desplegar automáticamente.
+  Hecho 2026-12-03: instalador USB `copie_scr.sh` (como el de AA), zip de release,
+  tests host; coche pendiente.
 - [ ] Validar en coche: nueva app por HDD/refresco, reinicio para versión ya cargada,
   runtime ausente y rollback de active sin reescribir flash.
 - [ ] Registrar tamaño real final, versión de firmware, logs y pruebas pendientes.

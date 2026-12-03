@@ -1,0 +1,175 @@
+#!/bin/ksh
+# Instalador USB de CIC Plugin Framework (CFW) para BMW CIC HIGH. Basado en el de
+# AAPlugin (cic-aa-plugin/installer). El CIC ejecuta /fs/usb0/copie_scr.sh
+# (codificado) al insertar el USB con el CIC ya arrancado; un USB ya puesto al
+# arrancar no se ejecuta.
+#
+#  1. Copia runtime.log y pkg.status del CIC al USB (CFWLOGS/).
+#  2. Instala lo que difiera de la carga del USB (CFW/):
+#       HDD   /mnt/hbdebug/cicfw : runtime.so pkg.sh
+#       flash /mnt/EFS_RO/Hmi/data/ro/Plugins/CFW : CFW.so CFW.xml CFW.manifest
+#       alt   /mnt/hbuser/*/ro/Plugins/CFW (si existe) : CFW.xml CFW.manifest
+#     Antes de cambiar la flash guarda la versión anterior en el USB (CFWBACKUP/).
+#  3. Con CFW/uninstall en el USB: desinstala (flash, alt y runtime; las apps de
+#     /mnt/hbdebug/cicfw/apps se conservan salvo que exista CFW/uninstall_apps).
+#  4. Reinicia el CIC solo si algo cambió (nunca entra en bucle).
+# Informe solo en el USB: CFWINSTALL.TXT. No toca AAP ni ningún otro plugin.
+# Los plugins (USB /plugins/<id>) se instalan después desde el menú Apps.
+PATH=/bin:/usr/bin:/sbin:/usr/sbin:/opt/bin:/mnt/EFS_RO/opt/bin:/mnt/EFS_RO/bin:/proc/boot
+export PATH
+umask 022
+USB=/fs/usb0
+PAY="$USB/CFW"
+LOG="$USB/CFWINSTALL.TXT"
+DIR=/mnt/hbdebug/cicfw
+EFS=/mnt/EFS_RO
+PLUG=$EFS/Hmi/data/ro/Plugins
+TARGET="$PLUG/CFW"
+HBUSER=/mnt/hbuser
+V=/tmp/cfwtool
+MIN_FREE_KB=64
+[ -d "$PAY" ] || exit 0
+echo "CFW installer @VERSION@" > "$LOG" || exit 80
+exec >> "$LOG" 2>&1
+flush() { /bin/sync 2>/dev/null; sync 2>/dev/null; }
+trap 'flush' EXIT
+date 2>/dev/null
+
+# ---- ayudante (comparar bytes, reinicio limpio) desde el USB ----
+cp "$PAY/cfwtool" "$V" && chmod 755 "$V" || { echo NO_HELPER; flush; exit 81; }
+"$V" verify "$V" "$PAY/cfwtool" || { echo HELPER_BAD; flush; exit 81; }
+CHANGED=0
+
+# inst SRC DST MODE: copia solo si difiere, verifica y renombra
+inst() {
+ if "$V" verify "$2" "$1"; then echo "SAME $2"; return 0; fi
+ cp "$1" "$2.new" || { echo "CP_FAIL $2"; rm -f "$2.new"; return 1; }
+ "$V" verify "$2.new" "$1" || { echo "VERIFY_FAIL $2"; rm -f "$2.new"; return 1; }
+ chmod "$3" "$2.new"
+ mv -f "$2.new" "$2" || { echo "MV_FAIL $2"; return 1; }
+ "$V" verify "$2" "$1" || { echo "FINAL_FAIL $2"; return 1; }
+ echo "INSTALLED $2"; CHANGED=1
+}
+
+rw() { mount -uw "$EFS" || mount -u -w /dev/fs0p3 "$EFS"; }
+ro() { flush; mount -ur "$EFS" || mount -u -r /dev/fs0p3 "$EFS"; flush; }
+
+# backup: copia la carpeta CFW actual de la flash al USB (CFWBACKUP/<n>/) una vez
+# por estado: si la última copia es idéntica no repite.
+backup() {
+ [ -f "$TARGET/CFW.so" ] || { echo "BACKUP_NONE (no habia CFW en flash)"; return 0; }
+ N=1
+ while [ -d "$USB/CFWBACKUP/$N" ]; do N=$((N + 1)); done
+ L=$((N - 1))
+ if [ "$L" -gt 0 ]; then
+  SAMEB=1
+  for S in so xml manifest; do "$V" verify "$USB/CFWBACKUP/$L/CFW.$S" "$TARGET/CFW.$S" || SAMEB=0; done
+  [ "$SAMEB" = 1 ] && { echo "BACKUP_EXISTS CFWBACKUP/$L"; return 0; }
+ fi
+ mkdir -p "$USB/CFWBACKUP/$N" || return 1
+ cp "$TARGET"/CFW.* "$USB/CFWBACKUP/$N/" || return 1
+ for S in so xml manifest; do
+  [ -f "$TARGET/CFW.$S" ] || continue
+  "$V" verify "$USB/CFWBACKUP/$N/CFW.$S" "$TARGET/CFW.$S" || return 1
+ done
+ echo "BACKUP_SAVED CFWBACKUP/$N"; flush
+}
+
+# ---- 1. logs CIC -> USB ----
+if [ -d "$DIR" ]; then
+ mkdir -p "$USB/CFWLOGS"
+ for B in runtime.log pkg.status autostart.fail; do
+  [ -f "$DIR/$B" ] && cp "$DIR/$B" "$USB/CFWLOGS/$B" && echo "LOG_COPIED $B"
+ done
+fi
+
+# ---- 3. desinstalar ----
+if [ -f "$PAY/uninstall" ]; then
+ echo "UNINSTALL"
+ if [ -d "$TARGET" ]; then
+  backup || { echo BACKUP_FAILED_NO_CHANGE; flush; exit 84; }
+  rw || { echo REMOUNT_RW_FAIL_NO_CHANGE; flush; exit 85; }
+  rm -f "$TARGET"/CFW.* "$TARGET"/.CFW.*.new && rmdir "$TARGET" && echo "FLASH_REMOVED" || echo "FLASH_REMOVE_FAILED"
+  ro
+  CHANGED=1
+ fi
+ for ALT in "$HBUSER"/*/ro/Plugins; do
+  [ -d "$ALT/CFW" ] || continue
+  rm -f "$ALT/CFW"/CFW.* && rmdir "$ALT/CFW" && echo "ALT_REMOVED $ALT/CFW"
+  CHANGED=1
+ done
+ if [ -d "$DIR" ]; then
+  rm -f "$DIR/runtime.so" "$DIR/pkg.sh" "$DIR/pkg.lock" "$DIR/pkg.status" "$DIR/autostart.fail" && echo "RUNTIME_REMOVED"
+  if [ -f "$PAY/uninstall_apps" ]; then
+   rm -rf "$DIR" && echo "APPS_REMOVED"
+  else
+   echo "APPS_KEPT $DIR/apps (CFW/uninstall_apps para borrarlas)"
+  fi
+  CHANGED=1
+ fi
+ flush
+ if [ "$CHANGED" = 1 ]; then
+  echo "UNINSTALLED_REBOOTING"; sleep 2; flush; "$V" sysreboot
+ else
+  echo "NOTHING_TO_UNINSTALL"
+ fi
+ exit 0
+fi
+
+# ---- 2a. HDD ----
+mkdir -p "$DIR" || { echo NO_HDD_DIR; flush; exit 82; }
+inst "$PAY/runtime.so" "$DIR/runtime.so" 644 || { flush; exit 82; }
+inst "$PAY/pkg.sh" "$DIR/pkg.sh" 755 || { flush; exit 82; }
+
+# ---- 2b. flash ----
+PCHG=0
+for S in so xml manifest; do "$V" verify "$TARGET/CFW.$S" "$PAY/CFW.$S" || PCHG=1; done
+if [ "$PCHG" = 1 ]; then
+ # Espacio: la flash del CIC suele ir al 99 %. Sin df legible se sigue con aviso.
+ FREE=$(df -k "$EFS" 2>/dev/null | while read A B C D E; do case "$D" in *[!0-9]*|"") ;; *) echo "$D";; esac; done)
+ echo "EFS_FREE_KB ${FREE:-?}"
+ if [ -n "$FREE" ] && [ "$FREE" -lt "$MIN_FREE_KB" ]; then
+  echo "EFS_FULL_NO_CHANGE (necesita $MIN_FREE_KB KiB)"; flush; exit 87
+ fi
+ backup || { echo BACKUP_FAILED_NO_CHANGE; flush; exit 84; }
+ flush
+ rw || { echo REMOUNT_RW_FAIL_NO_CHANGE; flush; exit 85; }
+ OK=1
+ mkdir -p "$TARGET" || OK=0
+ for S in so xml manifest; do
+  [ "$OK" = 1 ] || break
+  cp "$PAY/CFW.$S" "$TARGET/.CFW.$S.new" && "$V" verify "$TARGET/.CFW.$S.new" "$PAY/CFW.$S" || OK=0
+ done
+ if [ "$OK" = 1 ]; then
+  for S in so xml manifest; do
+   chmod 555 "$TARGET/.CFW.$S.new"
+   mv -f "$TARGET/.CFW.$S.new" "$TARGET/CFW.$S" && "$V" verify "$TARGET/CFW.$S" "$PAY/CFW.$S" || OK=0
+  done
+ fi
+ rm -f "$TARGET"/.CFW.*.new
+ ro
+ if [ "$OK" != 1 ]; then echo "PLUGIN_WRITE_FAILED (ver CFWBACKUP)"; ls -l "$TARGET"; flush; exit 86; fi
+ echo PLUGIN_INSTALLED; CHANGED=1
+else
+ echo PLUGIN_SAME
+fi
+
+# ---- 2c. HmiMain alternativo en /mnt/hbuser (lee manifiestos de su propio ro) ----
+for ALT in "$HBUSER"/*/ro/Plugins; do
+ [ -d "$ALT" ] || continue
+ mkdir -p "$ALT/CFW" || { echo "ALT_DIR_FAIL $ALT"; continue; }
+ for S in xml manifest; do inst "$PAY/CFW.$S" "$ALT/CFW/CFW.$S" 644; done
+ ls -l "$ALT/CFW"
+done
+ls -l "$TARGET" "$DIR"
+flush
+if [ "$CHANGED" = 1 ]; then
+ echo "INSTALLED_REBOOTING"
+ sleep 4
+ flush
+ "$V" sysreboot
+else
+ echo "UP_TO_DATE_NO_REBOOT"
+fi
+flush
+exit 0

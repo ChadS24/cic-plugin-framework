@@ -19,7 +19,8 @@ No requiere teléfono, PC ni servidor externo durante su funcionamiento.
 | Plugins desde USB (`plugin.ini`, `pkg.sh`) | instalar, repintado al acabar y abrir demo LVGL en emulador; borrado robusto y `« Volver` solo host; ver [plugins](docs/plugins.md) |
 | Módulos native (`include/cicfw/module.h`) | contrato V1, `examples/native-demo`, fila "Reiniciar CIC", autoarranque al encender (`autostart=1`, carga en segundo plano del bootstrap); solo tests host y build |
 | gfx LVGL por layermanager | render, alternancia de buffers y salida probados en QNX emulado; empaquetado como plugin `lvgl-demo`; coche pendiente |
-| Instalador USB, prueba en coche | **pendiente** |
+| Instalador USB (`copie_scr.sh`, como el de AA) | generado por `build.py` (`out/CFW-<v>-usb.zip`); tests host con rutas falsas; coche **pendiente** |
+| Prueba en coche | **pendiente** |
 | Android Auto como módulo native | pendiente (no se toca `cic-aa-plugin`) |
 
 **Nada se ha probado en vehículo.** Un build o un test host no demuestran
@@ -50,6 +51,9 @@ tests/host/                    tests C89 host (loader, plugins, módulos, gfx)
 tools/build.py                 cross-build SH4, strip, checks y recibo
 tools/check_elf.py             checks ELF sin toolchain
 tools/run_host_tests.py        compila y ejecuta tests host
+packaging/installer/           instalador USB (copie_scr.plain.sh, se codifica al empaquetar)
+src/tools/cfwtool.c            ayudante del instalador: verify y sysreboot
+tools/encdec_sh.py             codificador de copie_scr.sh (copia del de cic-aa-plugin)
 src/gfx/                      LVGL, framebuffer y adaptador privado GF/lmgr
 tools/build_gfx.py             demo autónoma HDD; --host-test para render en memoria
 docs/                          diseño, ABI, contratos, despliegue, validación, plan
@@ -71,7 +75,8 @@ python tools/build.py
 ```
 
 Salida en `out/` (ignorado por git): `out/pkg/flash/CFW/`, `out/pkg/hdd/cicfw/`,
-`out/pkg/usb/plugins/` (lvgl-demo si existe el paquete gfx, native-demo) y
+`out/pkg/usb/` (USB de instalación: `copie_scr.sh`, `CFW/`, `plugins/`; también
+`out/CFW-<versión>-usb.zip` para extraer en la raíz de un FAT32) y
 `out/receipt.txt` con tamaños, SHA256 y resultado de checks. El build falla si:
 el ELF no es SH4/ELF32/LE/ET_DYN; `pluginAppInfo` no mide 20 B o +12/+16 no
 apuntan a create/destroy; hay dependencias fuera de libc y las bibliotecas BMW

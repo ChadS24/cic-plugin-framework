@@ -1,0 +1,146 @@
+"""Ejecuta el instalador USB real con rutas falsas (USB, HDD, flash, hbuser) y un
+cfwtool compilado en host. mount/df se simulan; sysreboot solo deja constancia."""
+import os
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+BASH = shutil.which('sh') if os.name != 'nt' else 'C:/Program Files/Git/bin/bash.exe'
+
+
+def msys(path):
+    """Ruta usable dentro de PATH en Git Bash (C:/x -> /c/x; ':' separa PATH)."""
+    p = Path(path).as_posix()
+    if os.name == 'nt' and len(p) > 1 and p[1] == ':':
+        p = '/' + p[0].lower() + p[2:]
+    return p
+
+
+@unittest.skipUnless(BASH and Path(BASH).exists() and shutil.which('gcc'), 'sh o gcc no disponibles')
+class InstallerTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        (ROOT / 'out/host').mkdir(parents=True, exist_ok=True)
+        cls.tool = ROOT / 'out/host' / ('cfwtool' + ('.exe' if os.name == 'nt' else ''))
+        subprocess.run(['gcc', '-std=c89', '-Wall', '-Werror', str(ROOT / 'src/tools/cfwtool.c'),
+                        '-o', str(cls.tool)], check=True)
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(dir=ROOT / 'out/host')
+        t = Path(self.tmp.name)
+        self.t = t
+        self.usb, self.hdd, self.efs = t / 'usb', t / 'hdd/cicfw', t / 'efs'
+        self.flash = self.efs / 'Hmi/data/ro/Plugins/CFW'
+        self.alt = t / 'hbuser/f30/ro/Plugins'
+        pay = self.usb / 'CFW'
+        pay.mkdir(parents=True)
+        for n, data in (('CFW.so', b'so1'), ('CFW.xml', b'<x/>'), ('CFW.manifest', b'<m/>'),
+                        ('runtime.so', b'rt1'), ('pkg.sh', b'#!/bin/sh\n')):
+            (pay / n).write_bytes(data)
+        shutil.copyfile(self.tool, pay / 'cfwtool')
+        (self.efs / 'Hmi/data/ro/Plugins').mkdir(parents=True)
+        self.alt.mkdir(parents=True)
+        bin_ = t / 'bin'
+        bin_.mkdir()
+        (bin_ / 'mount').write_text('#!/bin/sh\necho "mount $*" >> "%s"\n' % (t / 'mount.log').as_posix())
+        (bin_ / 'df').write_text('#!/bin/sh\necho "Filesystem 1K-blocks Used Available Use% Mounted"\n'
+                                 'echo "/dev/fs0p3 65024 63973 ${DF_FREE:-1050} 99%% /mnt/EFS_RO"\n')
+        script = (ROOT / 'packaging/installer/copie_scr.plain.sh').read_text(encoding='utf-8')
+        script = script.replace('USB=/fs/usb0', 'USB="%s"' % self.usb.as_posix())
+        script = script.replace('DIR=/mnt/hbdebug/cicfw', 'DIR="%s"' % self.hdd.as_posix())
+        script = script.replace('EFS=/mnt/EFS_RO', 'EFS="%s"' % self.efs.as_posix())
+        script = script.replace('HBUSER=/mnt/hbuser', 'HBUSER="%s/hbuser"' % t.as_posix())
+        script = script.replace('V=/tmp/cfwtool', 'V="%s/cfwtool"' % t.as_posix())
+        script = script.replace('PATH=/bin:', 'PATH="%s":/bin:' % msys(bin_), 1)
+        script = script.replace('/bin/sync', 'sync')
+        script = script.replace('sleep 4', ':').replace('sleep 2', ':')
+        self.script = t / 'copie_scr.sh'
+        self.script.write_text(script, newline='\n')
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def run_installer(self, **env):
+        e = dict(os.environ, **env)
+        r = subprocess.run([BASH, str(self.script)], env=e, capture_output=True, text=True)
+        log = (self.usb / 'CFWINSTALL.TXT').read_text(errors='replace')
+        return r.returncode, log
+
+    def test_install_then_up_to_date(self):
+        rc, log = self.run_installer()
+        self.assertEqual(rc, 0, log)
+        self.assertIn('PLUGIN_INSTALLED', log)
+        self.assertIn('INSTALLED_REBOOTING', log)
+        self.assertIn('BACKUP_NONE', log)
+        self.assertEqual((self.flash / 'CFW.so').read_bytes(), b'so1')
+        self.assertEqual((self.hdd / 'runtime.so').read_bytes(), b'rt1')
+        self.assertTrue((self.alt / 'CFW/CFW.xml').is_file())
+        self.assertFalse((self.alt / 'CFW/CFW.so').exists())
+        self.assertFalse(list(self.flash.glob('.CFW.*.new')))
+        rc, log = self.run_installer()
+        self.assertEqual(rc, 0, log)
+        self.assertIn('PLUGIN_SAME', log)
+        self.assertIn('UP_TO_DATE_NO_REBOOT', log)
+        self.assertNotIn('sysreboot', log)
+
+    def test_update_backs_up_old_flash(self):
+        self.run_installer()
+        (self.usb / 'CFW/CFW.so').write_bytes(b'so2')
+        rc, log = self.run_installer()
+        self.assertEqual(rc, 0, log)
+        self.assertIn('BACKUP_SAVED CFWBACKUP/1', log)
+        self.assertEqual((self.usb / 'CFWBACKUP/1/CFW.so').read_bytes(), b'so1')
+        self.assertEqual((self.flash / 'CFW.so').read_bytes(), b'so2')
+
+    def test_runtime_only_change_reboots_without_flash_write(self):
+        self.run_installer()
+        (self.usb / 'CFW/runtime.so').write_bytes(b'rt2')
+        rc, log = self.run_installer()
+        self.assertEqual(rc, 0, log)
+        self.assertIn('PLUGIN_SAME', log)
+        self.assertIn('INSTALLED_REBOOTING', log)
+        self.assertEqual((self.hdd / 'runtime.so').read_bytes(), b'rt2')
+
+    def test_flash_full_changes_nothing(self):
+        rc, log = self.run_installer(DF_FREE='10')
+        self.assertEqual(rc, 87, log)
+        self.assertIn('EFS_FULL_NO_CHANGE', log)
+        self.assertFalse(self.flash.exists())
+
+    def test_uninstall_keeps_apps(self):
+        self.run_installer()
+        (self.hdd / 'apps/x').mkdir(parents=True)
+        (self.hdd / 'runtime.log').write_text('hola')
+        (self.usb / 'CFW/uninstall').write_text('')
+        rc, log = self.run_installer()
+        self.assertEqual(rc, 0, log)
+        self.assertIn('FLASH_REMOVED', log)
+        self.assertIn('LOG_COPIED runtime.log', log)
+        self.assertEqual((self.usb / 'CFWBACKUP/1/CFW.so').read_bytes(), b'so1')
+        self.assertFalse(self.flash.exists())
+        self.assertFalse((self.alt / 'CFW').exists())
+        self.assertFalse((self.hdd / 'runtime.so').exists())
+        self.assertTrue((self.hdd / 'apps/x').is_dir())
+        self.assertIn('UNINSTALLED_REBOOTING', log)
+
+    def test_uninstall_apps(self):
+        self.run_installer()
+        (self.hdd / 'apps/x').mkdir(parents=True)
+        (self.usb / 'CFW/uninstall').write_text('')
+        (self.usb / 'CFW/uninstall_apps').write_text('')
+        rc, log = self.run_installer()
+        self.assertEqual(rc, 0, log)
+        self.assertFalse(self.hdd.exists())
+
+    def test_no_payload_does_nothing(self):
+        shutil.rmtree(self.usb / 'CFW')
+        rc, _ = subprocess.run([BASH, str(self.script)], capture_output=True).returncode, None
+        self.assertEqual(rc, 0)
+        self.assertFalse((self.usb / 'CFWINSTALL.TXT').exists())
+
+
+if __name__ == '__main__':
+    unittest.main()

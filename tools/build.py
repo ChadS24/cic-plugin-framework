@@ -15,6 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'tools'))
 import check_elf  # noqa: E402
+from encdec_sh import transform  # noqa: E402
 
 # Bibliotecas reales en el coche: solo se generan stubs de enlace (nunca se empaquetan).
 PROVIDERS = {
@@ -111,6 +112,60 @@ def check_xml(path):
     return errs
 
 
+def version():
+    import re
+    m = re.search(r'#define CF_VERSION_TEXT "CFW ([^"]+)"', (ROOT / 'src/runtime/runtime.c').read_text(encoding='utf-8'))
+    return m.group(1) if m else '0'
+
+
+def stage_usb(pkg, cfwtool):
+    """Raíz del USB de instalación (como el de AA): copie_scr.sh codificado + CFW/ + plugins/.
+    Copia también un zip en out/CFW-<versión>-usb.zip para extraer en la raíz de un FAT32."""
+    import zipfile
+    usb = pkg / 'usb'
+    pay = usb / 'CFW'
+    pay.mkdir(parents=True, exist_ok=True)
+    for n in ('CFW.so', 'CFW.xml', 'CFW.manifest'):
+        shutil.copyfile(pkg / 'flash/CFW' / n, pay / n)
+    for n in ('runtime.so', 'pkg.sh'):
+        shutil.copyfile(pkg / 'hdd/cicfw' / n, pay / n)
+    shutil.copyfile(cfwtool, pay / 'cfwtool')
+    ver = version()
+    script = (ROOT / 'packaging/installer/copie_scr.plain.sh').read_text(encoding='utf-8')
+    script = script.replace('@VERSION@', ver).replace('\r\n', '\n').encode('utf-8')
+    (usb / 'copie_scr.sh').write_bytes(transform(script))
+    (usb / 'LEEME.TXT').write_bytes((
+        'CFW ' + ver + ': extraer todo en la raiz de un USB FAT32.\r\n'
+        'Insertar con el CIC ya arrancado. Informe: CFWINSTALL.TXT. Reinicia solo si cambia algo.\r\n'
+        'Desinstalar: crear un archivo vacio CFW/uninstall (y CFW/uninstall_apps para borrar apps).\r\n'
+        'Plugins: carpeta plugins/; se instalan desde Multimedia > Apps > Gestionar apps.\r\n'
+        'Requiere REMOTE_HMI activo (como AAPlugin).\r\n').encode('ascii'))
+    rel = ROOT / 'out' / f'CFW-{ver}-usb.zip'
+    files = sorted(p for p in usb.rglob('*') if p.is_file())
+    with zipfile.ZipFile(rel, 'w', zipfile.ZIP_DEFLATED) as z:
+        for p in files:
+            info = zipfile.ZipInfo(p.relative_to(usb).as_posix())
+            info.compress_type = zipfile.ZIP_DEFLATED
+            exe = p.name in ('cfwtool', 'cicfw-gfx') or p.suffix == '.sh'
+            info.external_attr = (0o100755 if exe else 0o100644) << 16
+            z.writestr(info, p.read_bytes())
+    print(f'USB: {usb}  zip: {rel}')
+    return usb
+
+
+def check_usb(usb):
+    errs = []
+    need = ['copie_scr.sh', 'CFW/cfwtool', 'CFW/CFW.so', 'CFW/CFW.xml', 'CFW/CFW.manifest',
+            'CFW/runtime.so', 'CFW/pkg.sh']
+    for n in need:
+        if not (usb / n).is_file():
+            errs.append(f'usb missing {n}')
+    plain = transform((usb / 'copie_scr.sh').read_bytes())
+    if not plain.startswith(b'#!/bin/ksh') or b'@VERSION@' in plain or b'\r' in plain:
+        errs.append('copie_scr.sh does not decode to the installer script')
+    return errs
+
+
 def main():
     t = Tool()
     out = ROOT / 'out'
@@ -132,6 +187,11 @@ def main():
         t.run('ntosh-gcc-3.3.5', CFLAGS + ['-c', ROOT / n, '-o', o])
         rt_objs.append(o)
     rt_so = link(t, b / 'runtime.so', 'runtime.so', rt_objs, [])
+    tool_o = b / 'cfwtool.o'
+    t.run('ntosh-gcc-3.3.5', ['-m4', '-ml', '-Os', '-Wall', '-c', ROOT / 'src/tools/cfwtool.c', '-o', tool_o])
+    cfwtool = b / 'cfwtool'
+    t.run('ntosh-gcc-3.3.5', ['-m4', '-ml', tool_o, '-o', cfwtool])
+    t.run('ntosh-strip', [cfwtool])
     demo_o = b / 'native_demo.o'
     t.run('ntosh-gcc-3.3.5', CFLAGS + ['-c', ROOT / 'examples/native-demo/native_demo.c', '-o', demo_o])
     demo_so = link(t, b / 'native_demo.so', 'native_demo.so', [demo_o], [])
@@ -159,6 +219,8 @@ def main():
     shutil.copyfile(demo_so, nd / 'native_demo.so')
     shutil.copyfile(ROOT / 'examples/native-demo/plugin.ini', nd / 'plugin.ini')
 
+    usb_files = stage_usb(pkg, cfwtool)
+
     errors = check_elf.check_bootstrap(flash / 'CFW.so', set(PROVIDERS))
     errors += check_xml(flash / 'CFW.xml')
     errors += check_elf.check_runtime(hdd / 'runtime.so')
@@ -170,6 +232,7 @@ def main():
             if 'flash' in p.parts:
                 total += len(data)
             lines.append(f'{len(data):8d}  {hashlib.sha256(data).hexdigest()}  {p.relative_to(pkg).as_posix()}')
+    errors += check_usb(usb_files)
     if total > check_elf.FLASH_BUDGET:
         errors.append(f'flash total {total} > {check_elf.FLASH_BUDGET}')
     receipt = ['CIC framework build receipt (build only: NOT a car test)',
