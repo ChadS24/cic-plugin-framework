@@ -70,6 +70,20 @@ static CicFwStatus load_and_attach(CicFwLoader *l, const char *path)
     return CICFW_OK;
 }
 
+CicFwStatus cicfw_loader_attach(CicFwLoader *l, const char *path)
+{
+    switch (l->state) {
+    case CICFW_LOADER_EMPTY:
+        return load_and_attach(l, path);
+    case CICFW_LOADER_ATTACHED:
+        return CICFW_OK;
+    case CICFW_LOADER_REJECTED:
+        return l->last_error;
+    default:
+        return CICFW_UNAVAILABLE;
+    }
+}
+
 CicFwStatus cicfw_loader_open(CicFwLoader *l, const char *path)
 {
     CicFwStatus rc;

@@ -150,6 +150,9 @@ Consume: host UI y contratos congelados después de tarea 2.
   guardia de apagado con vida hasta fin de proceso; prohibir dlclose en V1.
   Hecho 2026-12-03 (solo host): `module.h`, `modules.c`, `test_modules`; otra
   versión de un native ya cargado -> "reinicio pendiente" y fila "Reiniciar CIC".
+- [x] Autoarranque de natives al encender (`autostart=1`): carga en segundo plano
+  del bootstrap con `post`, contador `autostart.fail` y `cicfw-noautostart` en USB.
+  Hecho 2026-12-03 (solo host y build); para la autoconexión de AA.
 - [ ] Ejecutar tests host y checks ELF; revisar imports contra capacidades CIC.
 
 ### Tarea 4: app ejemplo, paquete y recuperación

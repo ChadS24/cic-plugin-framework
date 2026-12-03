@@ -149,30 +149,46 @@ void cf_hmi_set_text(unsigned model, const char *utf8)
  * destructores vacíos: si el framework lo destruye tras run() no libera memoria.
  */
 static void rn_dtor(void *self) { (void)self; }
-static void (*g_post_fn)(void);
-static int g_post_pending;
+
+/* Varios temporizadores a la vez: un Runnable falso por hueco. run() recibe el
+ * objeto, así se sabe qué hueco se dispara. */
+#define CF_POST_SLOTS 4
+static void (*g_post_fn[CF_POST_SLOTS])(void);
+static void *g_rn_object[CF_POST_SLOTS][1];
+static void *g_rn_vtable[5];
+
 static void rn_run(void *self)
 {
-    void (*fn)(void) = g_post_fn;
-    (void)self;
-    g_post_pending = 0;
-    if (fn)
-        fn();
+    int i;
+    for (i = 0; i < CF_POST_SLOTS; ++i)
+        if (self == (void *)g_rn_object[i]) {
+            void (*fn)(void) = g_post_fn[i];
+            g_post_fn[i] = 0;
+            if (fn)
+                fn();
+            return;
+        }
 }
-static void *g_rn_vtable[5];
-static void *g_rn_object[1];
 
 int cf_hmi_post(void (*fn)(void), unsigned ms)
 {
-    if (!H.ready || !H.post || g_post_pending)
+    int i;
+    if (!H.ready || !H.post || !fn)
+        return -1;
+    for (i = 0; i < CF_POST_SLOTS; ++i)
+        if (g_post_fn[i] == fn)
+            return -1; /* ya pendiente */
+    for (i = 0; i < CF_POST_SLOTS; ++i)
+        if (!g_post_fn[i])
+            break;
+    if (i == CF_POST_SLOTS)
         return -1;
     g_rn_vtable[2] = (void *)rn_dtor;
     g_rn_vtable[3] = (void *)rn_dtor;
     g_rn_vtable[4] = (void *)rn_run;
-    g_rn_object[0] = &g_rn_vtable[2];
-    g_post_fn = fn;
-    g_post_pending = 1;
-    H.post(H.app, g_rn_object, ms);
+    g_rn_object[i][0] = &g_rn_vtable[2];
+    g_post_fn[i] = fn;
+    H.post(H.app, g_rn_object[i], ms);
     return 0;
 }
 

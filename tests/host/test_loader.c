@@ -110,6 +110,21 @@ static void test_happy_path(void)
     CHECK(cicfw_loader_open(&l, "/hdd/x.so") != CICFW_OK && n_open == 2);
 }
 
+static void test_background_attach(void)
+{
+    CicFwLoader l;
+    reset();
+    fresh(&l);
+    lib_present = 0;
+    CHECK(cicfw_loader_attach(&l, "/hdd/x.so") == CICFW_UNAVAILABLE);
+    CHECK(l.state == CICFW_LOADER_EMPTY && n_attach == 0);
+    lib_present = 1;
+    CHECK(cicfw_loader_attach(&l, "/hdd/x.so") == CICFW_OK);
+    CHECK(n_attach == 1 && n_open == 0);
+    CHECK(cicfw_loader_attach(&l, "/hdd/x.so") == CICFW_OK && n_attach == 1);
+    CHECK(cicfw_loader_open(&l, "/hdd/x.so") == CICFW_OK && n_attach == 1 && n_open == 1);
+}
+
 static void test_missing_file_retries(void)
 {
     CicFwLoader l;
@@ -190,6 +205,7 @@ int main(void)
     test_dispatch();
     test_validate();
     test_happy_path();
+    test_background_attach();
     test_missing_file_retries();
     test_rejections();
     test_attach_failure();

@@ -27,10 +27,17 @@ int spawnl(int mode, const char *path, const char *arg0, ...);
 #define CF_STATUS CF_ROOT "/pkg.status"
 #define CF_LOCK   CF_ROOT "/pkg.lock"
 #define CF_LOG    CF_ROOT "/runtime.log"
+#define CF_AUTO_FAIL CF_ROOT "/autostart.fail" /* arranques con autostart sin llegar a estable */
+#define CF_AUTO_MAX       2u      /* tantos seguidos -> autostart desactivado */
+#define CF_AUTO_STABLE_MS 120000u /* 2 min sin reinicio = arranque estable */
 #define CF_FRAMEWORK_ABI 2u /* 2: módulos native (cicfw/module.h) */
-#define CF_VERSION_TEXT "CFW 0.3"
+#define CF_VERSION_TEXT "CFW 0.4"
 
 static const char *const kUsbRoots[] = { "/fs/usb0/plugins", "/fs/usb1/plugins" };
+/* Archivo vacío en la raíz del USB: no arrancar módulos native al encender. */
+static const char *const kNoAuto[] = { "/fs/usb0/cicfw-noautostart", "/fs/usb1/cicfw-noautostart" };
+#define CF_AUTO_BLOCKED_TEXT "Autoarranque desactivado tras fallos: actualiza o reinstala la app"
+static int g_auto_blocked;
 
 static CfEntry g_inst[CF_MAX_ENTRIES];
 static CfEntry g_usb[CF_MAX_ENTRIES];
@@ -154,6 +161,7 @@ static int native_changed(void)
 static void boot_snapshot(void)
 {
     int i, n = cf_scan_installed(CF_APPS, g_inst, CF_MAX_ENTRIES);
+    g_menu.ninstalled = n;
     g_nboot = 0;
     for (i = 0; i < n; ++i)
         if (g_inst[i].p.type == CF_TYPE_NATIVE) {
@@ -161,6 +169,75 @@ static void boot_snapshot(void)
             strcpy(g_boot[g_nboot].ver, g_inst[i].p.version);
             ++g_nboot;
         }
+}
+
+/* ---- Autoarranque de módulos native (plugin.ini autostart=1) ---- */
+
+static unsigned read_count(const char *path)
+{
+    char b[8];
+    unsigned v = 0;
+    int f = open(path, O_RDONLY), n, i;
+    if (f < 0)
+        return 0;
+    n = read(f, b, sizeof b);
+    close(f);
+    for (i = 0; i < n && b[i] >= '0' && b[i] <= '9'; ++i)
+        v = v * 10 + (unsigned)(b[i] - '0');
+    return v;
+}
+
+static void write_count(const char *path, unsigned v)
+{
+    char b[2];
+    int f = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    if (f < 0)
+        return;
+    b[0] = (char)('0' + (v > 9 ? 9 : v));
+    b[1] = 10; /* '\n' */
+    write(f, b, 2);
+    fsync(f); /* un reinicio por watchdog no debe perder la cuenta */
+    close(f);
+}
+
+static void autostart_stable(void)
+{
+    rt_lock();
+    unlink(CF_AUTO_FAIL);
+    rlog("autostart", "stable");
+    rt_unlock();
+}
+
+/* Hilo HMI, desde attach. g_inst ya tiene lo instalado (boot_snapshot). */
+static void autostart(void)
+{
+    unsigned i, want = 0, tries;
+    for (i = 0; i < (unsigned)g_menu.ninstalled; ++i)
+        if (g_inst[i].p.type == CF_TYPE_NATIVE && g_inst[i].p.autostart)
+            ++want;
+    if (!want)
+        return;
+    for (i = 0; i < sizeof kNoAuto / sizeof kNoAuto[0]; ++i)
+        if (exists(kNoAuto[i])) {
+            rlog("autostart", "skipped: cicfw-noautostart on USB");
+            return;
+        }
+    tries = read_count(CF_AUTO_FAIL);
+    if (tries >= CF_AUTO_MAX) {
+        g_auto_blocked = 1;
+        rlog("autostart", "blocked after failed boots");
+        return;
+    }
+    write_count(CF_AUTO_FAIL, tries + 1);
+    for (i = 0; i < (unsigned)g_menu.ninstalled; ++i) {
+        const CfEntry *e = &g_inst[i];
+        if (e->p.type == CF_TYPE_NATIVE && e->p.autostart) {
+            int s = cf_mod_open(e->p.id, e->dir, e->p.entry);
+            rlog(s >= 0 ? "autostart ok" : "autostart error", e->p.id);
+        }
+    }
+    if (cf_hmi_post(autostart_stable, CF_AUTO_STABLE_MS) != 0)
+        unlink(CF_AUTO_FAIL); /* sin temporizador no se puede medir: no bloquear */
 }
 
 /* Como el instalador de AA (dspload sysreboot): sync + reinicio limpio del CIC. */
@@ -320,6 +397,8 @@ static void poll_pkg(void)
     } else {
         rlog("poll", "done");
         read_status();
+        if (g_auto_blocked && !exists(CF_AUTO_FAIL))
+            g_auto_blocked = 0; /* pkg.sh lo borra tras instalar/borrar */
         scan();
         render();
     }
@@ -425,6 +504,7 @@ static CicFwStatus rt_attach(void *context, void *native_app)
     }
     boot_snapshot();
     rlog("attach", CF_VERSION_TEXT);
+    autostart();
     return CICFW_OK;
 }
 
@@ -445,6 +525,8 @@ static CicFwStatus rt_open(void *context)
         g_cur = -1;
     }
     read_status();
+    if (g_auto_blocked && !g_msg[0])
+        msg(CF_AUTO_BLOCKED_TEXT, 0);
     scan();
     render();
     rt_unlock();

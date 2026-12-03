@@ -26,6 +26,7 @@ type=exec             ; opcional. exec (defecto) | native
 exec=run.sh 15        ; type=exec: comando relativo a la carpeta del plugin
 lib=module.so         ; type=native: biblioteca relativa a la carpeta del plugin
 min_framework=1       ; opcional. ABI mínima del runtime CFW (entero)
+autostart=1           ; opcional, solo native. Cargar al encender (0 por defecto)
 ```
 
 Reglas: líneas `clave=valor`; `;` o `#` inician comentario; espacios alrededor de
@@ -68,6 +69,25 @@ nunca se descarga (sin `dlclose` en HmiMain): actualizar un native ya cargado da
 Zoom Mode, Switch Audio, Logging, "Screen: …") como filas del módulo y su vídeo en el
 terminalUI reservado. Migrar AA es un trabajo aparte; `cic-aa-plugin` no se modifica
 desde aquí.
+
+## Autoarranque (`autostart=1`)
+
+Para servicios que deben correr sin abrir el menú (autoconexión de AA). El bootstrap
+crea un hilo en factory que espera 10 s y pide con `PluginApp::post` una carga del
+runtime sin `open` en el hilo HMI; si falta el HDD reintenta cada 5 s (3 min como
+máximo). Al hacer `attach`, el runtime llama `init` de cada native con
+`autostart=1`; abrirlo después desde Apps solo pinta su página. Sin `post` en el
+perfil, solo se carga al entrar en Apps.
+
+Salvaguardas contra un bucle de reinicios por un módulo roto:
+
+- Archivo vacío `cicfw-noautostart` en la raíz del USB: no se arranca ninguno.
+- `cicfw/autostart.fail` cuenta arranques con autoarranque que no llegaron a 2 min
+  estables. Con 2 seguidos se desactiva; la etiqueta de Apps lo avisa. Instalar,
+  actualizar o borrar cualquier plugin (`pkg.sh`) borra la cuenta.
+
+Pendiente de emulador/coche: que `post` desde un hilo propio funcione antes de
+entrar en Apps, y qué hace `enter_fullscreen` si se pide fuera de la pantalla Apps.
 
 ## Reserva en la flash para `native`
 

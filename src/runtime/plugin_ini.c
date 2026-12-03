@@ -97,6 +97,7 @@ int cf_ini_parse(const char *buf, unsigned len, CfPlugin *out)
     p.id[0] = p.name[0] = p.version[0] = p.entry[0] = 0;
     p.type = CF_TYPE_EXEC;
     p.min_framework = 0;
+    p.autostart = 0;
     exec[0] = lib[0] = 0;
     type[0] = 0;
 
@@ -151,6 +152,10 @@ int cf_ini_parse(const char *buf, unsigned len, CfPlugin *out)
         else if (seq(buf + ks, ke - ks, "type")) {
             if (!put(type, sizeof type, buf + vs, ve - vs))
                 return CF_INI_BAD_TYPE;
+        } else if (seq(buf + ks, ke - ks, "autostart")) {
+            if (ve - vs != 1 || (buf[vs] != '0' && buf[vs] != '1'))
+                return CF_INI_BAD_AUTOSTART;
+            p.autostart = buf[vs] == '1';
         } else if (seq(buf + ks, ke - ks, "min_framework")) {
             unsigned v = 0;
             if (vs == ve || ve - vs > 5)
@@ -181,6 +186,8 @@ int cf_ini_parse(const char *buf, unsigned len, CfPlugin *out)
     if (p.type == CF_TYPE_EXEC) {
         if (has_exec != 1)
             return CF_INI_NO_ENTRY;
+        if (p.autostart)
+            return CF_INI_BAD_AUTOSTART; /* solo native */
         if (!entry_valid(exec))
             return CF_INI_BAD_ENTRY;
         put(p.entry, sizeof p.entry, exec, slen(exec));

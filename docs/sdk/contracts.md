@@ -53,6 +53,10 @@ addHandler; el Parcel es opaco fuera del adaptador CIC y válido solo en la llam
 No hay un SDK de menús dentro del bootstrap. El descriptor propio de runtime no es
 pluginAppInfo y no utiliza sus palabras opacas para versionado.
 
+Carga en segundo plano: el bootstrap llama `attach` sin `open` (`cicfw_loader_attach`)
+desde un `PluginApp::post` en el hilo HMI; el primer `open` llega al entrar en Apps.
+El runtime no debe suponer que `open` sigue a `attach` de inmediato.
+
 ## Runtime -> módulo
 
 Implementado como `include/cicfw/module.h` (V1, ABI de framework 2; solo tests host).

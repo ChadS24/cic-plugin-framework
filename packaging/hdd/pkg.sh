@@ -49,6 +49,7 @@ install)
         n=${d##*/}
         [ "$n" = active ] || [ "$n" = "$ver" ] || rm -rf "$d"
     done
+    rm -f "$root/autostart.fail"   # app nueva: el autoarranque vuelve a intentarse
     echo "ok install $id $ver" > "$status"
     ;;
 remove)
@@ -57,6 +58,7 @@ remove)
     [ -d "$apps/$id" ] || fail not-installed
     # Drop active first: the runtime stops listing the app at once.
     rm -f "$apps/$id/active" || fail remove
+    rm -f "$root/autostart.fail"
     if rm -rf "$apps/$id"; then
         echo "ok remove $id" > "$status"
     else

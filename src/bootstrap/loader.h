@@ -44,6 +44,10 @@ CicFwStatus cicfw_validate_runtime(const CicFwRuntimeV1 *rt, uint32_t host_caps)
 void cicfw_loader_init(CicFwLoader *l, const CicFwLoaderOps *ops,
                        void *context, void *native_app, uint32_t host_caps);
 
+/* Carga en segundo plano (hilo HMI, sin open): carga/valida/attach si hace falta.
+ * CICFW_OK si queda ATTACHED; CICFW_UNAVAILABLE si falta el archivo (reintentar). */
+CicFwStatus cicfw_loader_attach(CicFwLoader *l, const char *path);
+
 /* Handler de apertura (hilo HMI). Primera vez: carga/valida/attach y open. */
 CicFwStatus cicfw_loader_open(CicFwLoader *l, const char *path);
 

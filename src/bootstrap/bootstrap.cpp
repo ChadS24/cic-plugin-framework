@@ -5,6 +5,10 @@
  *   (Abrir + trampolines). El runtime nunca llama a addHandler. Sin HDD ni
  *   updateModel (el adaptador aún no está iniciado).
  * foco:    entrar en el hmiState Apps (evento de foco) hace lo mismo que Abrir.
+ * fondo:   un hilo creado en factory espera CF_BG_FIRST_MS y pide con PluginApp::post
+ *   (resuelto con dlsym; opcional) una carga sin open en el hilo HMI, para que el
+ *   runtime arranque los módulos native con autostart (p.ej. autoconexión de AA).
+ *   Reintenta cada CF_BG_RETRY_MS mientras falte el HDD, hasta CF_BG_TRIES veces.
  * Abrir:   loader carga/valida/attach el runtime de HDD y llama open explícito.
  *   Si falla, muestra un texto fijo de fallback en la propia pantalla.
  * trampolín: reenvía (tipo, id, Parcel prestado) al runtime solo si está ATTACHED.
@@ -16,6 +20,9 @@
 #include "cic/cic_plugin_abi.h"
 #include "bootstrap/loader.h"
 #include "bootstrap/reserved.h"
+
+#include <pthread.h>
+#include <time.h>
 
 extern "C" {
 void *dlopen(const char *, int);
@@ -56,6 +63,61 @@ static bool on_open(void *obj, const bmw::Parcel &)
     else if (g_loader.state != CICFW_LOADER_ATTACHED)
         app->updateModel(CF_MODEL_STATUS, fallback_text(rc));
     return true;
+}
+
+/* ---- Carga en segundo plano ---- */
+#define CF_BG_FIRST_MS 10000u
+#define CF_BG_RETRY_MS  5000u
+#define CF_BG_TRIES       36u /* 10 s + 36 x 5 s = 3 min como máximo */
+
+typedef void (*PostFn)(bmw::PluginApp *, void *runnable, unsigned ms);
+static const char kPost[] = "_ZN3bmw9PluginApp4postEPNS_8RunnableEj";
+static PostFn g_post;
+static bmw::PluginApp *g_app;
+static unsigned g_bg_tries;
+
+/* bmw::Runnable falso (igual que runtime/cic_hmi.c): {vptr}; vtable {0, 0, D1, D0, run},
+ * destructores vacíos; se rellena en tiempo de ejecución (sin constructores estáticos). */
+static void *g_rn_vtable[5];
+static void *g_rn_object[1];
+
+static void bg_dtor(void *) {}
+static void bg_run(void *)
+{
+    CicFwStatus rc = cicfw_loader_attach(&g_loader, CF_RUNTIME_PATH);
+    if (rc == CICFW_UNAVAILABLE && g_loader.state == CICFW_LOADER_EMPTY &&
+        g_bg_tries < CF_BG_TRIES) {
+        ++g_bg_tries;
+        g_post(g_app, g_rn_object, CF_BG_RETRY_MS); /* ya en el hilo HMI */
+    }
+}
+
+static void *bg_thread(void *)
+{
+    struct timespec t;
+    t.tv_sec = CF_BG_FIRST_MS / 1000u;
+    t.tv_nsec = 0;
+    nanosleep(&t, 0); /* el adaptador HMI ya está iniciado */
+    if (g_loader.state == CICFW_LOADER_EMPTY)
+        g_post(g_app, g_rn_object, 0);
+    return 0;
+}
+
+static void start_background(bmw::PluginApp *app)
+{
+    void *self = dlopen(0, 2);
+    void *sym = self ? dlsym(self, kPost) : 0;
+    pthread_t tid;
+    if (!sym)
+        return; /* sin post: solo carga al entrar en Apps */
+    __builtin_memcpy(&g_post, &sym, sizeof g_post);
+    g_app = app;
+    g_rn_vtable[2] = (void *)&bg_dtor;
+    g_rn_vtable[3] = (void *)&bg_dtor;
+    g_rn_vtable[4] = (void *)&bg_run;
+    g_rn_object[0] = &g_rn_vtable[2];
+    if (pthread_create(&tid, 0, &bg_thread, 0) == 0)
+        pthread_detach(tid);
 }
 
 static bool on_tramp(void *obj, const bmw::Parcel &p)
@@ -111,6 +173,7 @@ extern "C" void *cf_create(bmw::IDispatcher &dispatcher, const char *name,
     app->addHandler(CF_ACTION_OPEN, h);
     app->addHandler(CF_STATE_APPS, CF_EVENT_FOCUS, h);
     register_trampolines(app);
+    start_background(app);
     return app;
 }
 

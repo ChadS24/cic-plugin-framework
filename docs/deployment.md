@@ -31,14 +31,16 @@ demuestra escritura válida, firma, persistencia ni recuperación de coding en c
 El manifiesto (`packaging/flash/CFW.manifest`) usa rutas absolutas
 `/usr/Hmi/data/ro/Plugins/CFW/` (HmiMain resuelve contra getRo(), no /mnt/EFS_RO)
 y la dependencia `pluginAppConnector` MOST/0 copiada de AAP; su necesidad para una
-app no-AA está sin verificar. La flash ocupa hoy 7909 B (recibo de build, no df real).
+app no-AA está sin verificar. La flash ocupa hoy 8753 B (recibo de build, no df real).
 No importar Etch ni rutas ID5 del NBT. La variante con override ro requiere
 comprobar la ubicación real del descriptor y manifiesto antes de instalar.
 
 ## Tarea 1 (prueba de coche, provisional)
 
 El bootstrap carga la ruta fija `/mnt/hbdebug/cicfw/runtime.so` al recibir el foco
-del estado Apps (sin botones; Abrir 101 sigue registrado pero sin botón). El
+del estado Apps (sin botones; Abrir 101 sigue registrado pero sin botón) y, en
+segundo plano, 10 s después de crear el plugin (reintentos cada 5 s mientras falte
+el HDD; ver [plugins](plugins.md), "Autoarranque"). El
 selector `active`/`releases` de abajo sustituirá esa ruta en Tarea 3.
 Historial en IDEmu: el runtime se cargó sin reiniciar HmiMain tras aportar las rutas,
 `attach` una vez y `open` repetido; el runtime rellena la lista `raListModel` 103 y

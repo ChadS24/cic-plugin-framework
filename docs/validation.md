@@ -6,13 +6,13 @@ pruebas expresamente identificadas como QNX emulado (IDEmu).
 | Puerta | Evidencia requerida | Qué no demuestra | Estado |
 |---|---|---|---|
 | ABI/build | ELF SH4 LE 32 bits, exports, offsets 12/16, descriptor 20 B, dependencias | arranque en otras variantes | build OK 2026-12-03 (receipt, check_elf); carga nativa en emulador |
-| Presupuesto | bytes stripped y ocupación real de flash; df actual | caber en otros CIC | 7909 B en build 2026-12-03; df real pendiente |
+| Presupuesto | bytes stripped y ocupación real de flash; df actual | caber en otros CIC | 8753 B en build 2026-12-03 (con carga en segundo plano); df real pendiente |
 | Factory | app nativa válida y sin updateModel prematuro | todas las transiciones HMI en vehículo | Apps (lista + etiqueta, sin botones) en QNX emulado; runtime cargado por foco del estado Apps (emulado); coche pendiente |
 | HDD ausente | arranque frío, pantalla básica, resto HMI operativo | persistencia/latencia de un HDD | QNX emulado: fallback y reintento sin reiniciar tras aportar runtime mediante RAM; coche pendiente |
 | Runtime incorrecto | rechazo ABI y fallback; sin callbacks parciales | aislamiento de código malicioso | tests host; coche pendiente |
 | Lista nativa | DataTable/Parcel CIC, selección y refresco en coche | creación arbitraria de estados | QNX emulado 2026-12-03: 3 filas de texto desde el runtime y selección (Parcel `u16 acción + u32 fila`) verificadas; refresco, lista vacía y coche pendientes; ver abi/cic-sh4.md |
 | Plugins USB | instalar, actualizar, borrar, `« Volver`, etiqueta solo errores | durabilidad del HDD | QNX emulado 2026-12-03: instalar lvgl-demo, repintado por `post`, abrir y borrar (fallo parcial por NOR emulada, corregido en `pkg.sh`); `« Volver`, borrado robusto y actualización solo host; coche pendiente |
-| Módulos native | carga dlopen en HmiMain, filas, selección, terminalUI 20 y teclas 112, reinicio tras native nuevo/actualizado | aislamiento (no lo hay) | tests host (`test_modules`, menú de reinicio) y build SH4; emulador y coche pendientes |
+| Módulos native | carga dlopen en HmiMain, filas, selección, terminalUI 20 y teclas 112, reinicio tras native nuevo/actualizado, autoarranque al encender con contador de fallos | aislamiento (no lo hay) | tests host (`test_modules`, `test_loader` attach sin open, `autostart` en plugin.ini, menú de reinicio) y build SH4; `post` desde hilo propio, emulador y coche pendientes |
 | Ciclo de vida | abrir/cerrar/MENU/volver, servicio caído, reinicio | hot unload | host; QNX emulado: attach único y open repetido; cierre nativo/vehículo pendiente |
 | Rollback | activar versión anterior y reiniciar sin cambiar flash | durabilidad a corte eléctrico | no iniciado |
 | Trampolines/eventos | acción reservada -> dispatch del runtime; data updates con perfil que exporte addDataUpdateHandler | semántica de cada Parcel | acción 110 (antiguo botón Prueba) y lista 111 verificadas en HMI emulado; 112 (terminalUI) solo host; sensores y coche pendientes |

@@ -24,6 +24,7 @@
 #define CF_INI_NO_ENTRY    -7 /* falta exec (exec) o lib (native) */
 #define CF_INI_BAD_ENTRY   -8 /* ruta absoluta o con ".." */
 #define CF_INI_BAD_MINFW   -9
+#define CF_INI_BAD_AUTOSTART -10 /* autostart distinto de 0/1, o en exec */
 
 typedef struct CfPlugin {
     char id[CF_ID_MAX];
@@ -32,6 +33,7 @@ typedef struct CfPlugin {
     int type;                  /* CF_TYPE_* */
     char entry[CF_CMD_MAX];    /* exec= o lib= según type */
     unsigned min_framework;    /* 0 si no se indica */
+    int autostart;             /* native: cargar al arrancar HmiMain (autostart=1) */
 } CfPlugin;
 
 /* Analiza len bytes (no necesita terminador). Rellena out solo si devuelve CF_INI_OK. */
