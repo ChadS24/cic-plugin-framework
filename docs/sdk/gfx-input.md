@@ -1,6 +1,6 @@
 # SDK3: aplicaciones gráficas externas
 
-CFW 0.6, ABI de framework 3, módulo ABI V1 sin cambio de offsets previos.
+CFW 0.7, ABI de framework 3, módulo ABI V1 sin cambio de offsets previos.
 Estado: tests host y build SH4; no prueba de emulador/vehículo de estas novedades.
 
 ## Consumo y propiedad
@@ -86,3 +86,5 @@ publicación de campos/capacidades, copia stride, colisión, recuperación y err
 `python tools/build.py`: bootstrap/runtime/proveedor SH4, SDK en HDD y USB, ELF y
 presupuesto de flash. No ejecuta ni instala en coche. Validar pérdida/retorno de
 foco, mando real, muerte del renderer y recuperación en QNX/coche antes de aceptación.
+
+LVGL compartido de CFW: [contrato y SDK](lvgl.md). El proveedor de píxeles sigue siendo independiente de LVGL.

@@ -33,3 +33,10 @@ Captura histórica: `../04_analysis/usb_results/2026-11-03_trial_v3_hmi_identity
 línea 15 EFS_RO: total 65024, usado 63973, libre 1050, uso 99%. Línea 7 hbdebug:
 total 337264, libre 320586. Unidades interpretadas como KiB; conservar salida original.
 Es evidencia histórica, no capacidad libre actual ni presupuesto autorizado a consumir.
+
+## LVGL compartido — CFW 0.7
+
+`test_lvgl_sdk.py`: SDK alterado y rutas fuera de raíz rechazados; otra plataforma
+queda invalidada si cambian las entradas del proveedor. Instalador probado con
+LVGL compartido: instalar, repetición sin cambios y desinstalar conservando apps.
+Build SH4 incluye biblioteca real en HDD/USB y SDK exportable. No validado en coche.

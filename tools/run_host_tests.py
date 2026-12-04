@@ -47,6 +47,8 @@ def main() -> int:
         rc = 1
     if subprocess.call([sys.executable, str(ROOT / 'tests/host/test_installer.py')]) != 0:
         rc = 1
+    if subprocess.call([sys.executable, str(ROOT / 'tests/host/test_lvgl_sdk.py')]) != 0:
+        rc = 1
     return rc
 
 

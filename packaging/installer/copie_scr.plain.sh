@@ -127,7 +127,7 @@ if [ -f "$PAY/uninstall" ]; then
   CHANGED=1
  done
  if [ -d "$DIR" ]; then
-  rm -f "$DIR/runtime.so" "$DIR/libcicfw-gfx.so" "$DIR/pkg.sh" "$DIR/pkg.lock" "$DIR/pkg.status" "$DIR/autostart.fail" && echo "RUNTIME_REMOVED"
+  rm -f "$DIR/runtime.so" "$DIR/libcicfw-gfx.so" "$DIR/libcicfw-lvgl8.so.1" "$DIR/LVGL-LICENCE.txt" "$DIR/pkg.sh" "$DIR/pkg.lock" "$DIR/pkg.status" "$DIR/autostart.fail" && echo "RUNTIME_REMOVED"
   if [ -f "$PAY/uninstall_apps" ]; then
    rm -rf "$DIR" && echo "APPS_REMOVED"
   else
@@ -149,6 +149,8 @@ prog "20 INSTALANDO RUNTIME"
 mkdir -p "$DIR" "$DIR/data" || { echo NO_HDD_DIR; flush; exit 82; }
 inst "$PAY/runtime.so" "$DIR/runtime.so" 644 || { flush; exit 82; }
 inst "$PAY/libcicfw-gfx.so" "$DIR/libcicfw-gfx.so" 644 || { flush; exit 82; }
+inst "$PAY/libcicfw-lvgl8.so.1" "$DIR/libcicfw-lvgl8.so.1" 644 || { flush; exit 82; }
+inst "$PAY/LVGL-LICENCE.txt" "$DIR/LVGL-LICENCE.txt" 644 || { flush; exit 82; }
 inst "$PAY/pkg.sh" "$DIR/pkg.sh" 755 || { flush; exit 82; }
 
 # ---- 2b. flash ----

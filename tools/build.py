@@ -128,7 +128,7 @@ def stage_usb(pkg, cfwtool):
     pay.mkdir(parents=True, exist_ok=True)
     for n in ('CFW.so', 'CFW.xml', 'CFW.manifest'):
         shutil.copyfile(pkg / 'flash/CFW' / n, pay / n)
-    for n in ('runtime.so', 'pkg.sh', 'libcicfw-gfx.so'):
+    for n in ('runtime.so', 'pkg.sh', 'libcicfw-gfx.so', 'libcicfw-lvgl8.so.1', 'LVGL-LICENCE.txt'):
         shutil.copyfile(pkg / 'hdd/cicfw' / n, pay / n)
     shutil.copyfile(cfwtool, pay / 'cfwtool')
     # Splash del instalador = binario LVGL (build_gfx.py) en modo --progress.
@@ -163,7 +163,8 @@ def stage_usb(pkg, cfwtool):
 def check_usb(usb):
     errs = []
     need = ['copie_scr.sh', 'CFW/cfwtool', 'CFW/CFW.so', 'CFW/CFW.xml', 'CFW/CFW.manifest',
-            'CFW/runtime.so', 'CFW/pkg.sh', 'CFW/libcicfw-gfx.so']
+            'CFW/runtime.so', 'CFW/pkg.sh', 'CFW/libcicfw-gfx.so',
+            'CFW/libcicfw-lvgl8.so.1', 'CFW/LVGL-LICENCE.txt']
     for n in need:
         if not (usb / n).is_file():
             errs.append(f'usb missing {n}')
@@ -174,6 +175,8 @@ def check_usb(usb):
 
 
 def main():
+    from build_lvgl import build as build_shared_lvgl
+    lvgl_so, lvgl_sdk = build_shared_lvgl()
     t = Tool()
     out = ROOT / 'out'
     b = out / 'build'
@@ -229,6 +232,8 @@ def main():
         shutil.copyfile(ROOT / 'packaging/flash' / n, flash / n)
     shutil.copyfile(rt_so, hdd / 'runtime.so')
     shutil.copyfile(gfx_so,hdd / 'libcicfw-gfx.so')
+    shutil.copyfile(lvgl_so, hdd / 'libcicfw-lvgl8.so.1')
+    shutil.copyfile(lvgl_sdk / 'LVGL-LICENCE.txt', hdd / 'LVGL-LICENCE.txt')
     shutil.copyfile(ROOT / 'packaging/hdd/pkg.sh', hdd / 'pkg.sh')
     # USB de ejemplo: /plugins/lvgl-demo = paquete gfx (build_gfx.py) + plugin.ini.
     gfx = out / 'gfx-package/CICFW_GFX'
