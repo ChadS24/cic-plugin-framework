@@ -7,6 +7,7 @@ typedef struct CfMod {
     int live;                    /* init OK y sin shutdown */
     char id[CF_ID_MAX];
     char dir[CF_PATH_MAX];
+    char data_dir[CF_PATH_MAX];
     char path[CF_PATH_MAX + CF_CMD_MAX + 2]; /* .so mapeado */
     const CicFwModuleV1 *m;
     void *self;
@@ -16,10 +17,24 @@ typedef struct CfMod {
 
 static CfMod g_mod[CF_MOD_MAX];
 static CfModEnv g_env;
+static int g_startup_pending;
 
 void cf_mod_set_env(const CfModEnv *env)
 {
     g_env = *env;
+    g_startup_pending=1;
+}
+
+void cf_mod_set_capabilities(uint32_t capabilities)
+{
+    int i;
+    g_env.capabilities=capabilities;
+    for (i=0;i<CF_MOD_MAX;++i)
+        g_mod[i].host.capabilities=capabilities;
+    if (g_startup_pending) {
+        g_startup_pending=0;
+        if (g_env.startup) g_env.startup();
+    }
 }
 
 static int slot_of(void *ctx)
@@ -61,6 +76,12 @@ static int h_parcel(void *ctx, const void *parcel, unsigned char *buf, unsigned 
 {
     (void)ctx;
     return g_env.parcel_bytes ? g_env.parcel_bytes(parcel, buf, cap) : -1;
+}
+
+static void h_request_leave(void *ctx)
+{
+    if (g_env.request_leave_fullscreen)
+        g_env.request_leave_fullscreen(slot_of(ctx));
 }
 
 int cf_mod_find(const char *id)
@@ -112,6 +133,8 @@ int cf_mod_open(const char *id, const char *dir, const char *lib)
     d->id[sizeof d->id - 1] = 0;
     strncpy(d->dir, dir, sizeof d->dir - 1);
     d->dir[sizeof d->dir - 1] = 0;
+    strcpy(d->data_dir,"/mnt/hbdebug/cicfw/data/");
+    strncat(d->data_dir,id,sizeof d->data_dir-strlen(d->data_dir)-1);
     if (d->m->abi_major != CICFW_MODULE_ABI_MAJOR ||
         d->m->struct_size < sizeof(CicFwModuleV1) ||
         !d->m->init || !d->m->rows || !d->m->select)
@@ -128,6 +151,10 @@ int cf_mod_open(const char *id, const char *dir, const char *lib)
     d->host.parcel_bytes = h_parcel;
     d->host.dir = d->dir;
     d->host.native_app = g_env.native_app;
+    d->host.capabilities = g_env.capabilities;
+    d->host.gfx_library = g_env.gfx_library;
+    d->host.request_leave_fullscreen = g_env.request_leave_fullscreen ? h_request_leave : 0;
+    d->host.data_dir = d->data_dir;
     d->self = 0;
     d->nrows = 0;
     if (d->m->init(&d->host, &d->self) != 0)

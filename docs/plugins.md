@@ -57,6 +57,11 @@ se añadirán como claves nuevas cuando exista un caso real.
 `native` usa el contrato `include/cicfw/module.h` (V1, ABI de framework 2; solo
 tests de host). El `.so` exporta `cicfw_module_query` y devuelve `CicFwModuleV1`:
 
+Actualización CFW0.6: ABI de framework3 añade campos públicos al host sin cambiar
+los offsets anteriores ni el ABI mayor de módulo. Apps gráficas externas deben
+declarar `min_framework=3` y comprobar capacidades/tamaño de host. Ver
+[SDK3](sdk/gfx-input.md); módulos anteriores con mínimo2 siguen admitidos.
+
 | Función | Cuándo |
 |---|---|
 | `init(host, &self)` | primera apertura (o tras borrarlo y reinstalar la misma versión) |

@@ -205,3 +205,20 @@ afirmaciones de compatibilidad siguen condicionadas a las puertas de coche.
 Servicio EDIABAS C++ reducido, API IPC de diagnóstico, dibujo de relojes y carga de
 descripciones UI arbitrarias requieren sus propios diseños. No amplían la V1 por
 el hecho de aparecer en el objetivo de producto a largo plazo.
+
+## Extensión SDK3 para apps en repositorios independientes (2026-12-03)
+
+- [x] Proveedor público `gfx.h` sin dependencia LVGL, empaquetado en HDD/USB,
+  propiedad/exclusión/recuperación; tests de facade y build SH4.
+- [x] Normalización de teclado Map y foco explícito0/1, resolución opcional de
+  símbolos; capacidades por perfil y min_framework3, sin cambiar módulo ABI mayor.
+- [x] Petición de salida desde worker mediante cola privada y post periódico;
+  datos persistentes por id fuera de directorios versionados.
+- [x] Tests host de extracción/validez, cola concurrente, ABI aditiva y facade.
+- [x] Autoarranque después de negociar capacidades; `init` con SDK definitivo,
+  publicaciones posteriores sin repetir arranque (regresión host 2026-12-04).
+- [ ] QNX emulado: cargar proveedor público, teclas y pérdida/recuperación de foco.
+- [ ] Coche: secuencia física y polaridad, MENU/PDC, renderer muerto y recuperación.
+
+Las apps (N57 Monitor y posteriores) no forman parte del repo CFW. Este bloque
+publica las capacidades genéricas; no incorpora diagnosis ni parámetros de motor.

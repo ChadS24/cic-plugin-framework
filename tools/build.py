@@ -32,7 +32,8 @@ PROVIDERS = {
     'libecpp-ne.so.4': {'_Znwj'},
 }
 RUNTIME_SOURCES = ['src/runtime/runtime.c', 'src/runtime/cic_hmi.c', 'src/runtime/menu.c',
-                   'src/runtime/catalog.c', 'src/runtime/plugin_ini.c', 'src/runtime/modules.c']
+                   'src/runtime/catalog.c', 'src/runtime/plugin_ini.c', 'src/runtime/modules.c',
+                   'src/runtime/requests.c']
 CFLAGS = ['-m4', '-ml', '-fPIC', '-Os', '-I' + str(ROOT / 'include'), '-I' + str(ROOT / 'src')]
 CXXFLAGS = CFLAGS + ['-fno-exceptions', '-fno-rtti', '-fcheck-new']
 
@@ -127,7 +128,7 @@ def stage_usb(pkg, cfwtool):
     pay.mkdir(parents=True, exist_ok=True)
     for n in ('CFW.so', 'CFW.xml', 'CFW.manifest'):
         shutil.copyfile(pkg / 'flash/CFW' / n, pay / n)
-    for n in ('runtime.so', 'pkg.sh'):
+    for n in ('runtime.so', 'pkg.sh', 'libcicfw-gfx.so'):
         shutil.copyfile(pkg / 'hdd/cicfw' / n, pay / n)
     shutil.copyfile(cfwtool, pay / 'cfwtool')
     # Splash del instalador = binario LVGL (build_gfx.py) en modo --progress.
@@ -162,7 +163,7 @@ def stage_usb(pkg, cfwtool):
 def check_usb(usb):
     errs = []
     need = ['copie_scr.sh', 'CFW/cfwtool', 'CFW/CFW.so', 'CFW/CFW.xml', 'CFW/CFW.manifest',
-            'CFW/runtime.so', 'CFW/pkg.sh']
+            'CFW/runtime.so', 'CFW/pkg.sh', 'CFW/libcicfw-gfx.so']
     for n in need:
         if not (usb / n).is_file():
             errs.append(f'usb missing {n}')
@@ -185,7 +186,22 @@ def main():
     boot_o = b / 'bootstrap.o'
     t.run('ntosh-g++-3.3.5', CXXFLAGS + ['-c', ROOT / 'src/bootstrap/bootstrap.cpp', '-o', boot_o])
     stub_libs = [stub_lib(t, stubs, so, names) for so, names in PROVIDERS.items()]
-    cf_so = link(t, b / 'CFW.so', 'CFW.so', [boot_o, loader_o], stub_libs)
+    input_o = b / 'input.o'
+    t.run('ntosh-gcc-3.3.5', CFLAGS + ['-c', ROOT / 'src/runtime/input.c', '-o', input_o])
+    input_map_o=b / 'input_map.o'
+    t.run('ntosh-gcc-3.3.5',CFLAGS+['-c',ROOT / 'src/bootstrap/input_map.c','-o',input_map_o])
+    cf_so = link(t, b / 'CFW.so', 'CFW.so', [boot_o, loader_o, input_o,input_map_o], stub_libs)
+
+    # Public graphics provider: no LVGL, no dependency on the demo executable.
+    from build_gfx import PROVIDERS as GFX_PROVIDERS
+    gfx_objs=[]
+    for name in ('sdk', 'qnx_backend', 'lmgr', 'pixels'):
+        obj=b / ('sdk_' + name + '.o')
+        t.run('ntosh-gcc-3.3.5', CFLAGS + ['-std=gnu99', '-D_QNX_SOURCE',
+              '-c', ROOT / ('src/gfx/' + name + '.c'), '-o', obj])
+        gfx_objs.append(obj)
+    gfx_stubs=[stub_lib(t,stubs,name,symbols) for name,symbols in GFX_PROVIDERS.items()]
+    gfx_so=link(t,b / 'libcicfw-gfx.so','libcicfw-gfx.so',gfx_objs,gfx_stubs)
 
     rt_objs = []
     for n in RUNTIME_SOURCES:
@@ -212,6 +228,7 @@ def main():
     for n in ('CFW.xml', 'CFW.manifest'):
         shutil.copyfile(ROOT / 'packaging/flash' / n, flash / n)
     shutil.copyfile(rt_so, hdd / 'runtime.so')
+    shutil.copyfile(gfx_so,hdd / 'libcicfw-gfx.so')
     shutil.copyfile(ROOT / 'packaging/hdd/pkg.sh', hdd / 'pkg.sh')
     # USB de ejemplo: /plugins/lvgl-demo = paquete gfx (build_gfx.py) + plugin.ini.
     gfx = out / 'gfx-package/CICFW_GFX'
@@ -230,6 +247,12 @@ def main():
     errors = check_elf.check_bootstrap(flash / 'CFW.so', set(PROVIDERS))
     errors += check_xml(flash / 'CFW.xml')
     errors += check_elf.check_runtime(hdd / 'runtime.so')
+    gfx_elf=check_elf.Elf(hdd / 'libcicfw-gfx.so')
+    errors += check_elf.common(gfx_elf)
+    if not gfx_elf.symbols().get('cicfw_gfx_query'):
+        errors.append('graphics SDK query not exported')
+    if not set(gfx_elf.needed()) <= check_elf.SYSTEM_LIBS | set(GFX_PROVIDERS):
+        errors.append('unexpected graphics SDK dependencies')
     errors += check_elf.check_module(nd / 'native_demo.so')
     total, lines = 0, []
     for p in sorted(pkg.rglob('*')):

@@ -127,7 +127,7 @@ if [ -f "$PAY/uninstall" ]; then
   CHANGED=1
  done
  if [ -d "$DIR" ]; then
-  rm -f "$DIR/runtime.so" "$DIR/pkg.sh" "$DIR/pkg.lock" "$DIR/pkg.status" "$DIR/autostart.fail" && echo "RUNTIME_REMOVED"
+  rm -f "$DIR/runtime.so" "$DIR/libcicfw-gfx.so" "$DIR/pkg.sh" "$DIR/pkg.lock" "$DIR/pkg.status" "$DIR/autostart.fail" && echo "RUNTIME_REMOVED"
   if [ -f "$PAY/uninstall_apps" ]; then
    rm -rf "$DIR" && echo "APPS_REMOVED"
   else
@@ -146,8 +146,9 @@ fi
 
 # ---- 2a. HDD ----
 prog "20 INSTALANDO RUNTIME"
-mkdir -p "$DIR" || { echo NO_HDD_DIR; flush; exit 82; }
+mkdir -p "$DIR" "$DIR/data" || { echo NO_HDD_DIR; flush; exit 82; }
 inst "$PAY/runtime.so" "$DIR/runtime.so" 644 || { flush; exit 82; }
+inst "$PAY/libcicfw-gfx.so" "$DIR/libcicfw-gfx.so" 644 || { flush; exit 82; }
 inst "$PAY/pkg.sh" "$DIR/pkg.sh" 755 || { flush; exit 82; }
 
 # ---- 2b. flash ----

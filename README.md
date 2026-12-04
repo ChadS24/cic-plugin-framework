@@ -15,10 +15,11 @@ No requiere teléfono, PC ni servidor externo durante su funcionamiento.
 | Loader portable (`src/bootstrap/loader.c`) | tests host y reintento/carga nativa en QNX emulado OK; coche pendiente |
 | Bootstrap `CFW.so` + `CFW.xml` + `CFW.manifest` | checks ELF/XML OK; pantalla Apps solo con lista + etiqueta; runtime cargado al entrar en Apps (foco) en emulador |
 | Trampolines de IDs reservados (acciones 110-117, datos 230-243) | compila; sin prueba de coche |
-| Runtime `runtime.so` (CFW 0.5, ABI de framework 2) | menú Apps / Gestionar / Opciones en la lista nativa 103; probado en emulador; coche pendiente |
+| Runtime `runtime.so` (CFW 0.6, ABI de framework 3) | menú Apps / Gestionar / Opciones; SDK3 añade eventos normalizados, retorno asíncrono y almacenamiento persistente; nuevas capacidades solo host/build |
 | Plugins desde USB (`plugin.ini`, `pkg.sh`) | instalar, repintado al acabar y abrir demo LVGL en emulador; borrado robusto y `« Volver` solo host; ver [plugins](docs/plugins.md) |
 | Módulos native (`include/cicfw/module.h`) | contrato V1, `examples/native-demo`, fila "Reiniciar CIC", autoarranque al encender (`autostart=1`, carga en segundo plano del bootstrap); solo tests host y build |
 | gfx LVGL por layermanager | render, alternancia de buffers y salida probados en QNX emulado; empaquetado como plugin `lvgl-demo`; coche pendiente |
+| SDK gráfico público `include/cicfw/gfx.h` | `libcicfw-gfx.so` sin LVGL, exclusivo por proceso, propiedad/recuperación del overlay; tests host y build SH4; emulador/coche pendientes |
 | Instalador USB (`copie_scr.sh`, como el de AA) | generado por `build.py` (`out/CFW-<v>-usb.zip`), con pantalla de progreso LVGL (`cfwsplash`); tests host; coche **pendiente** |
 | Prueba en coche | **pendiente** |
 | Android Auto como módulo native | pendiente (no se toca `cic-aa-plugin`) |
@@ -26,9 +27,18 @@ No requiere teléfono, PC ni servidor externo durante su funcionamiento.
 **Nada se ha probado en vehículo.** Un build o un test host no demuestran
 compatibilidad (ver [validación](docs/validation.md)).
 
-Último recibo de build: flash **8753 / 16384 B** (CFW.so stripped 6164 B,
+Recibo anterior (CFW 0.5): flash **8753 / 16384 B** (CFW.so stripped 6164 B,
 CFW.xml 2085 B, CFW.manifest 504 B); `runtime.so` 23264 B en HDD; `native_demo.so`
 2804 B en el USB de ejemplo.
+
+CFW 0.6: consultar `out/receipt.txt` para tamaños y hashes actuales (SDK3 cambia
+el bootstrap). Una app de otro repositorio consume los headers públicos y
+`/mnt/hbdebug/cicfw/libcicfw-gfx.so`; no copia `src/gfx` ni necesita enlazar BMW.
+El autoarranque espera a la primera negociación de capacidades del bootstrap;
+los módulos reciben las capacidades definitivas durante `init` (regresión host).
+Ver [SDK3 gráfico/entrada](docs/sdk/gfx-input.md). N57 Monitor vive en su repositorio,
+no forma parte del framework. Sin `addHandlerWithMap` el menú sigue disponible,
+pero las capacidades de teclas/foco normalizados se publican a cero.
 
 ## Estructura
 

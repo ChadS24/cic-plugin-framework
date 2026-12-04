@@ -19,10 +19,15 @@ pruebas expresamente identificadas como QNX emulado (IDEmu).
 | Trampolines/eventos | acción reservada -> dispatch del runtime; data updates con perfil que exporte addDataUpdateHandler | semántica de cada Parcel | acción 110 (antiguo botón Prueba) y lista 111 verificadas en HMI emulado; 112 (terminalUI) solo host; sensores y coche pendientes |
 | XML reservado | `Apps` visible con XML completo; si no, con XML seguro | uso real de cada modelType | check_xml y pantalla XML completa en QNX emulado con REMOTE_HMI=aktiv; coche pendiente |
 | LVGL autónomo | demo real en memoria, límites/stride/BGRA/RGB565, alternancia VFB/fallos, ELF SH4 ejecutable | visibilidad, fluidez o recuperación en vehículo | host/build OK; QNX emulado 2026-12-03: dibujo RGB, SID 66/67, salida normal rc=0, exclusión y SIGTERM con limpieza; coche pendiente; ver gfx-lvgl.md |
+| SDK3 externo | proveedor público, capacidades key/foco, cola de salida y datos persistentes | disponibilidad de WithMap en cualquier perfil ni secuencia física | tests C host y SH4; foco campo4 estático; emulador/coche pendientes; ver sdk/gfx-input.md |
 
 Pruebas host para validadores y secuencias de callbacks con mocks; no emular clases
 BMW inventando layouts. Pruebas ELF separadas de tests host. Recibos de coche con
 firmware/perfil, hashes de artefactos, espacio antes/después y observación exacta.
+
+2026-12-04: `test_modules` verifica la primera negociación de capacidades antes
+del autoarranque y que una publicación posterior no reinicia módulos. No demuestra
+la secuencia física de teclas/foco en vehículo.
 
 Captura histórica: `../04_analysis/usb_results/2026-11-03_trial_v3_hmi_identity_failure/space.txt`
 línea 15 EFS_RO: total 65024, usado 63973, libre 1050, uso 99%. Línea 7 hbdebug:

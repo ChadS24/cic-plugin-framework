@@ -29,9 +29,15 @@ typedef struct CfModEnv {
     void (*log)(const char *a, const char *b);
     int (*parcel_bytes)(const void *parcel, unsigned char *buf, unsigned cap);
     void *native_app;
+    uint32_t capabilities;
+    const char *gfx_library;
+    void (*request_leave_fullscreen)(int slot);
+    /* Once, after bootstrap supplies capabilities (including zero). */
+    void (*startup)(void);
 } CfModEnv;
 
 void cf_mod_set_env(const CfModEnv *env);
+void cf_mod_set_capabilities(uint32_t capabilities);
 
 /* Índice del módulo cargado con ese id, o -1. */
 int cf_mod_find(const char *id);

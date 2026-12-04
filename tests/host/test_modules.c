@@ -12,6 +12,12 @@ static int fails;
 static char g_loaded[256];
 static int g_loads, g_enter, g_leave, g_refresh;
 static int g_bad_abi;
+static int g_probe, g_requests;
+static int g_startups;
+static const CicFwHostV1 *g_host;
+static CicFwModuleV1 g_probe_module;
+static int probe_init(const CicFwHostV1 *host,void **self)
+{ g_host=host; return cicfw_module_query()->init(host,self); }
 
 static CicFwModuleV1 g_bad;
 
@@ -19,6 +25,11 @@ static const CicFwModuleV1 *fake_load(const char *path)
 {
     strcpy(g_loaded, path);
     ++g_loads;
+    if (g_probe) {
+        g_probe_module=*cicfw_module_query();
+        g_probe_module.init=probe_init;
+        return &g_probe_module;
+    }
     if (g_bad_abi) {
         g_bad = *cicfw_module_query();
         g_bad.abi_major = 99;
@@ -30,6 +41,14 @@ static const CicFwModuleV1 *fake_load(const char *path)
 static void f_enter(int s) { (void)s; ++g_enter; }
 static void f_leave(int s) { (void)s; ++g_leave; }
 static void f_refresh(int s) { (void)s; ++g_refresh; }
+static void f_request(int s) { CHECK(s>=0); ++g_requests; }
+static void f_startup(void)
+{
+    int s;
+    ++g_startups;
+    s=cf_mod_open("startup-probe","/apps/startup-probe/1","probe.so");
+    CHECK(s>=0 && g_host->capabilities==3u);
+}
 static void f_log(const char *a, const char *b) { (void)a; (void)b; }
 static int f_parcel(const void *p, unsigned char *b, unsigned cap)
 {
@@ -107,6 +126,33 @@ int main(void)
     CHECK(cf_mod_open("bad", "/apps/bad/1", "b.so") == CF_MOD_ERR_ABI);
     CHECK(cf_mod_event(cf_mod_find("bad"), CICFW_MOD_EV_ACTION, 112, "p") == 0);
 
+    /* SDK3 fields are additive; mutable host caps and stable unversioned data. */
+    g_bad_abi=0; g_probe=1;
+    env.capabilities=CICFW_HOST_CAP_KEY|CICFW_HOST_CAP_VISIBILITY;
+    env.gfx_library="/mnt/hbdebug/cicfw/libcicfw-gfx.so";
+    env.request_leave_fullscreen=f_request;
+    cf_mod_set_env(&env);
+    s=cf_mod_open("probe","/apps/probe/1","probe.so");
+    CHECK(s>=0 && g_host->struct_size==sizeof *g_host);
+    CHECK(g_host->capabilities==3u);
+    CHECK(strcmp(g_host->data_dir,"/mnt/hbdebug/cicfw/data/probe")==0);
+    CHECK(strcmp(g_host->gfx_library,env.gfx_library)==0);
+    g_host->request_leave_fullscreen(g_host->ctx);
+    CHECK(g_requests==1);
+    cf_mod_set_capabilities(0);
+    CHECK(g_host->capabilities==0);
+
+    cf_mod_shutdown_all();
+    /* Bootstrap attach first, capability negotiation second: init must see
+     * the negotiated SDK, and repeated open/capability events must not restart. */
+    env.capabilities=0;
+    env.startup=f_startup;
+    cf_mod_set_env(&env);
+    CHECK(g_startups==0);
+    cf_mod_set_capabilities(3u);
+    CHECK(g_startups==1);
+    cf_mod_set_capabilities(0u);
+    CHECK(g_startups==1 && g_host->capabilities==0u);
     cf_mod_shutdown_all();
     if (fails)
         return 1;

@@ -5,9 +5,11 @@
  * Se instala en /mnt/hbdebug/cicfw/runtime.so.
  */
 #include "cicfw/runtime.h"
+#include "cicfw/gfx.h"
 #include "bootstrap/reserved.h"
 #include "runtime/cic_hmi.h"
 #include "runtime/modules.h"
+#include "runtime/requests.h"
 
 #include <dlfcn.h>
 #include <sys/sysmgr.h>
@@ -30,8 +32,8 @@ int spawnl(int mode, const char *path, const char *arg0, ...);
 #define CF_AUTO_FAIL CF_ROOT "/autostart.fail" /* arranques con autostart sin llegar a estable */
 #define CF_AUTO_MAX       2u      /* tantos seguidos -> autostart desactivado */
 #define CF_AUTO_STABLE_MS 120000u /* 2 min sin reinicio = arranque estable */
-#define CF_FRAMEWORK_ABI 2u /* 2: módulos native (cicfw/module.h) */
-#define CF_VERSION_TEXT "CFW 0.5"
+#define CF_FRAMEWORK_ABI 3u /* 3: public gfx SDK and normalized key/visibility events */
+#define CF_VERSION_TEXT "CFW 0.6"
 
 static const char *const kUsbRoots[] = { "/fs/usb0/plugins", "/fs/usb1/plugins" };
 /* Archivo vacío en la raíz del USB: no arrancar módulos native al encender. */
@@ -208,7 +210,7 @@ static void autostart_stable(void)
     rt_unlock();
 }
 
-/* Hilo HMI, desde attach. g_inst ya tiene lo instalado (boot_snapshot). */
+/* Hilo HMI, tras negociar capacidades. boot_snapshot ya está disponible. */
 static void autostart(void)
 {
     unsigned i, want = 0, tries;
@@ -483,6 +485,19 @@ static void mod_log(const char *a, const char *b)
     rlog(a, b);
 }
 
+/* Producer only enqueues under a separate mutex; never takes g_mx or calls HMI.
+ * Consumer runs via the same framework Runnable mechanism as menu polling. */
+static void requests_poll(void)
+{
+    unsigned mask=cf_requests_take();
+    if (mask) {
+        rt_lock();
+        if (g_full>=0 && (mask&(1u<<(unsigned)g_full))) mod_leave(g_full);
+        rt_unlock();
+    }
+    if (cf_requests_active()) cf_hmi_post(requests_poll,100u);
+}
+
 static CicFwStatus rt_attach(void *context, void *native_app)
 {
     (void)context;
@@ -505,11 +520,17 @@ static CicFwStatus rt_attach(void *context, void *native_app)
         env.log = mod_log;
         env.parcel_bytes = cf_hmi_parcel_bytes;
         env.native_app = native_app;
+        env.gfx_library = CICFW_GFX_LIBRARY;
+        env.startup = autostart;
+        cf_requests_start();
+        if (cf_hmi_post(requests_poll,100u)==0)
+            env.request_leave_fullscreen=cf_request_leave;
+        else
+            cf_requests_stop();
         cf_mod_set_env(&env);
     }
     boot_snapshot();
     rlog("attach", CF_VERSION_TEXT);
-    autostart();
     return CICFW_OK;
 }
 
@@ -521,6 +542,7 @@ static CicFwStatus rt_open(void *context)
     if (g_full >= 0) {
         /* Vuelta desde la pantalla completa: seguir en la página del módulo. */
         int s = g_full;
+        cf_mod_event(s, CICFW_MOD_EV_VISIBILITY, 0, 0);
         g_full = -1;
         g_cur = s;
         g_menu.page = CF_PAGE_MODULE;
@@ -541,6 +563,7 @@ static CicFwStatus rt_open(void *context)
 static void rt_shutdown(void *context)
 {
     (void)context;
+    cf_requests_stop();
     cf_mod_shutdown_all();
     rlog("shutdown", 0);
 }
@@ -548,6 +571,20 @@ static void rt_shutdown(void *context)
 static int32_t rt_dispatch(void *context, uint32_t kind, uint32_t id, const void *parcel)
 {
     (void)context;
+    if (kind == CICFW_EV_CAPABILITIES) {
+        rt_lock();
+        cf_mod_set_capabilities(id);
+        rt_unlock();
+        return 1;
+    }
+    if (kind == CICFW_EV_KEY || kind == CICFW_EV_VISIBILITY) {
+        int32_t r=0;
+        rt_lock();
+        if (g_full>=0)
+            r=cf_mod_event(g_full,kind,id,parcel);
+        rt_unlock();
+        return r;
+    }
     if (kind != CICFW_EV_ACTION || id != CF_ACTION_LIST) {
         /* Teclas del terminalUI (112) y demás IDs reservados: al módulo en pantalla. */
         int32_t r;

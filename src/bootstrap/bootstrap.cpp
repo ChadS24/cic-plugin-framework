@@ -20,6 +20,8 @@
 #include "cic/cic_plugin_abi.h"
 #include "bootstrap/loader.h"
 #include "bootstrap/reserved.h"
+#include "runtime/input.h"
+#include "bootstrap/input_map.h"
 
 #include <pthread.h>
 #include <time.h>
@@ -43,6 +45,11 @@ struct Tramp {
     uint32_t id;
 };
 static Tramp g_tramps[CF_ACTION_COUNT + CF_DATA_COUNT];
+static uint32_t g_input_caps;
+static void input_capabilities(void)
+{
+    cicfw_loader_dispatch(&g_loader,CICFW_EV_CAPABILITIES,g_input_caps,0);
+}
 
 static const char *fallback_text(CicFwStatus rc)
 {
@@ -58,6 +65,7 @@ static bool on_open(void *obj, const bmw::Parcel &)
 {
     bmw::PluginApp *app = static_cast<bmw::PluginApp *>(obj);
     CicFwStatus rc = cicfw_loader_open(&g_loader, CF_RUNTIME_PATH);
+    if (rc == CICFW_OK) input_capabilities();
     if (rc == CICFW_OK)
         app->updateModel(CF_MODEL_STATUS, "Runtime cargado");
     else if (g_loader.state != CICFW_LOADER_ATTACHED)
@@ -85,6 +93,7 @@ static void bg_dtor(void *) {}
 static void bg_run(void *)
 {
     CicFwStatus rc = cicfw_loader_attach(&g_loader, CF_RUNTIME_PATH);
+    if (rc == CICFW_OK) input_capabilities();
     if (rc == CICFW_UNAVAILABLE && g_loader.state == CICFW_LOADER_EMPTY &&
         g_bg_tries < CF_BG_TRIES) {
         ++g_bg_tries;
@@ -124,6 +133,47 @@ static bool on_tramp(void *obj, const bmw::Parcel &p)
 {
     const Tramp *t = static_cast<const Tramp *>(obj);
     return cicfw_loader_dispatch(&g_loader, t->kind, t->id, &p) != 0;
+}
+
+/* Private native Map ABI: non-mutating lookup, node+12 holds Variant pointer.
+ * Types 16/19 and data+4 are verified in the CIC factory TerminalUI consumer.
+ * Resolve optionally: older C13 libraries do not export addHandlerWithMap. */
+typedef bool (*MapStub)(void *,const void *);
+struct MapHandler { void *object; MapStub stub; };
+typedef void (*AddMap)(void *,unsigned,const MapHandler &);
+typedef void (*AddMapEvent)(void *,unsigned,unsigned,const MapHandler &);
+static CfInputMapOps g_input_ops;
+static bool on_key_map(void *,const void *map)
+{
+    CicFwKeyEventV1 event;
+    if (!cf_input_map_key(&g_input_ops,map,&event)) return false;
+    return cicfw_loader_dispatch(&g_loader,CICFW_EV_KEY,event.key,&event)!=0;
+}
+static bool on_focus_map(void *,const void *map)
+{
+    unsigned visible;
+    if (!cf_input_map_focus(&g_input_ops,map,&visible)) return false;
+    return cicfw_loader_dispatch(&g_loader,CICFW_EV_VISIBILITY,visible,0)!=0;
+}
+static void register_input(bmw::PluginApp *app)
+{
+    void *self=dlopen(0,2),*a,*b,*l,*t;
+    AddMap add;
+    AddMapEvent focus;
+    MapHandler h;
+    g_input_caps=0;
+    if (!self) return;
+    a=dlsym(self,"_ZN3bmw9PluginApp17addHandlerWithMapEjRKNS_8DelegateIbRKNS_3MapIjNS_7VariantEEEvvvEE");
+    b=dlsym(self,"_ZN3bmw9PluginApp17addHandlerWithMapEjjRKNS_8DelegateIbRKNS_3MapIjNS_7VariantEEEvvvEE");
+    l=dlsym(self,"_ZNK3bmw3MapIjNS_7VariantEE10getAssocAtERKjRj");
+    t=dlsym(self,"_ZNK3bmw7Variant4typeEv");
+    if (!a || !b || !l || !t) return;
+    __builtin_memcpy(&add,&a,sizeof add); __builtin_memcpy(&focus,&b,sizeof focus);
+    __builtin_memcpy(&g_input_ops.lookup,&l,sizeof g_input_ops.lookup);
+    __builtin_memcpy(&g_input_ops.type,&t,sizeof g_input_ops.type);
+    h.object=app; h.stub=on_key_map; add(app,CF_ACTION_TERMINAL,h);
+    h.stub=on_focus_map; focus(app,CF_STATE_TERMINAL,CF_EVENT_FOCUS,h);
+    g_input_caps=CICFW_HOST_CAP_KEY|CICFW_HOST_CAP_VISIBILITY;
 }
 
 /* addDataUpdateHandler no existe en todos los perfiles: opcional vía dlsym. */
@@ -173,6 +223,7 @@ extern "C" void *cf_create(bmw::IDispatcher &dispatcher, const char *name,
     app->addHandler(CF_ACTION_OPEN, h);
     app->addHandler(CF_STATE_APPS, CF_EVENT_FOCUS, h);
     register_trampolines(app);
+    register_input(app);
     start_background(app);
     return app;
 }

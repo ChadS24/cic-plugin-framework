@@ -8,6 +8,10 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 OUT = ROOT / "out" / "host"
 
 TESTS = {
+    "test_input": ["tests/host/test_input.c", "src/runtime/input.c"],
+    "test_requests": ["tests/host/test_requests.c", "src/runtime/requests.c"],
+    "test_input_map": ["tests/host/test_input_map.c", "src/bootstrap/input_map.c", "src/runtime/input.c"],
+    "test_gfx_sdk": ["tests/host/test_gfx_sdk.c"],
     "test_loader": ["tests/host/test_loader.c", "src/bootstrap/loader.c"],
     "test_gfx_pixels": ["tests/host/test_gfx_pixels.c", "src/gfx/pixels.c"],
     "test_gfx_lmgr": ["tests/host/test_gfx_lmgr.c", "src/gfx/lmgr.c", "src/gfx/pixels.c"],
@@ -27,7 +31,7 @@ def main() -> int:
     rc = 0
     for name, srcs in TESTS.items():
         exe = OUT / (name + ".exe")
-        extra = ["-std=gnu99"] if name == "test_gfx_qnx" else []
+        extra = ["-std=gnu99"] if name in ("test_gfx_qnx", "test_gfx_sdk") else []
         if name == "test_plugins":
             extra = ["-Wno-pedantic"]  # cic_hmi.c convierte dlsym a punteros a función
         cmd = ["gcc", *FLAGS, *extra, *[str(ROOT / s) for s in srcs], "-o", str(exe)]

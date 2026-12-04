@@ -31,6 +31,9 @@ typedef int32_t CicFwStatus;
 /* Tipos de evento reenviados por los trampolines del bootstrap. */
 #define CICFW_EV_ACTION      1u /* raAction (addHandler(id)) */
 #define CICFW_EV_DATA_UPDATE 2u /* raDataRequestModel (addDataUpdateHandler) */
+#define CICFW_EV_KEY          4u /* normalized CicFwKeyEventV1, borrowed */
+#define CICFW_EV_VISIBILITY   5u /* terminal focus bool from native Map field4 */
+#define CICFW_EV_CAPABILITIES 6u /* bootstrap input capability bits, parcel=NULL */
 
 /*
  * Descriptor devuelto por cicfw_runtime_query. Lo posee el runtime y vive hasta

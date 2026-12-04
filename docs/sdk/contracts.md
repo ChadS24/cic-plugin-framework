@@ -114,6 +114,15 @@ de diagnóstico en el hilo HMI. Protocolo con versión, longitud máxima y reque
 resultados con timestamp monotónico, estado y unidad. Un timeout invalida el valor.
 El contrato de diagnóstico/EDIABAS se especificará en su proyecto, no en esta V1.
 
+### Extensión SDK3 (CFW 0.6)
+
+`module.h` mantiene ABI mayor V1 y añade campos al final del host: capacidades
+KEY/VISIBILITY, ruta del proveedor gráfico, petición asíncrona de salida y
+directorio de datos estable por plugin. Comprobar `struct_size` antes de leerlos.
+Los eventos KEY4 transportan `CicFwKeyEventV1` prestado (no Parcel); VISIBILITY5
+lleva id0/1 y NULL. La biblioteca C ABI V1 `gfx.h` vive en HDD, solo para procesos
+renderizadores. Contratos y límites: [SDK3 gráfico/entrada](gfx-input.md).
+
 ## Apertura diferida (contraste con Android Auto)
 
 Factory: construir app y registrar handler mínimo, sin acceder a HDD. Primera

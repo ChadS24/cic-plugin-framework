@@ -39,6 +39,24 @@ extern "C" {
 #define CICFW_MOD_EV_ACTION      1u /* raAction reservada; 112 = teclas del terminalUI */
 #define CICFW_MOD_EV_DATA_UPDATE 2u /* raDataRequestModel reservado (230..243) */
 #define CICFW_MOD_EV_FOCUS       3u /* id 1: la página del módulo vuelve a mostrarse */
+#define CICFW_MOD_EV_KEY         4u /* id=key; parcel=CicFwKeyEventV1 prestado */
+#define CICFW_MOD_EV_VISIBILITY  5u /* id=0 oculto, 1 visible; parcel=NULL */
+#define CICFW_HOST_CAP_KEY        1u
+#define CICFW_HOST_CAP_VISIBILITY 2u
+#define CICFW_KEY_BACK  2u
+#define CICFW_KEY_PUSH  8u
+#define CICFW_KEY_UP    9u
+#define CICFW_KEY_DOWN 10u
+#define CICFW_KEY_LEFT 11u
+#define CICFW_KEY_RIGHT 12u
+#define CICFW_KEY_CW   13u
+#define CICFW_KEY_CCW  14u
+typedef struct CicFwKeyEventV1 {
+    uint32_t struct_size;
+    uint32_t key;
+    uint32_t steps;
+    uint32_t pressed;
+} CicFwKeyEventV1;
 
 /*
  * Servicios del runtime. Prestados desde init hasta shutdown. `ctx` es opaco y se
@@ -69,6 +87,16 @@ typedef struct CicFwHostV1 {
     int (*parcel_bytes)(void *ctx, const void *parcel, unsigned char *buf, unsigned cap);
     const char *dir;
     void *native_app;
+    /* CFW ABI 3: check struct_size before reading these additive fields. */
+    uint32_t capabilities;
+    const char *gfx_library; /* absolute path owned by runtime; renderers only */
+    /* Queues a leave request only; no HMI call or runtime mutex on caller thread.
+     * Optional (NULL without framework post); safe from a module worker while
+     * its host lease is valid. The worker must revoke calls before shutdown ends. */
+    void (*request_leave_fullscreen)(void *ctx);
+    /* Stable per-plugin storage, NOT versioned with dir. Caller creates it off
+     * the HMI thread. Retained on update/removal; no user data in binary dir. */
+    const char *data_dir;
 } CicFwHostV1;
 
 /*

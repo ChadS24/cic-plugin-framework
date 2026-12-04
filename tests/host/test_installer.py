@@ -38,7 +38,7 @@ class InstallerTests(unittest.TestCase):
         pay = self.usb / 'CFW'
         pay.mkdir(parents=True)
         for n, data in (('CFW.so', b'so1'), ('CFW.xml', b'<x/>'), ('CFW.manifest', b'<m/>'),
-                        ('runtime.so', b'rt1'), ('pkg.sh', b'#!/bin/sh\n')):
+                        ('runtime.so', b'rt1'), ('libcicfw-gfx.so', b'gfx1'), ('pkg.sh', b'#!/bin/sh\n')):
             (pay / n).write_bytes(data)
         shutil.copyfile(self.tool, pay / 'cfwtool')
         (self.efs / 'Hmi/data/ro/Plugins').mkdir(parents=True)
@@ -80,6 +80,8 @@ class InstallerTests(unittest.TestCase):
         self.assertIn('BACKUP_NONE', log)
         self.assertEqual((self.flash / 'CFW.so').read_bytes(), b'so1')
         self.assertEqual((self.hdd / 'runtime.so').read_bytes(), b'rt1')
+        self.assertEqual((self.hdd / 'libcicfw-gfx.so').read_bytes(), b'gfx1')
+        self.assertTrue((self.hdd / 'data').is_dir())
         self.assertTrue((self.alt / 'CFW/CFW.xml').is_file())
         self.assertFalse((self.alt / 'CFW/CFW.so').exists())
         self.assertFalse(list(self.flash.glob('.CFW.*.new')))
