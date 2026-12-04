@@ -160,7 +160,16 @@ PCHG=0
 for S in so xml manifest; do "$V" verify "$TARGET/CFW.$S" "$PAY/CFW.$S" || PCHG=1; done
 if [ "$PCHG" = 1 ]; then
  # Espacio: la flash del CIC suele ir al 99 %. Sin df legible se sigue con aviso.
- FREE=$(df -k "$EFS" 2>/dev/null | while read A B C D E; do case "$D" in *[!0-9]*|"") ;; *) echo "$D";; esac; done)
+ # Sin case dentro de $( ): el pdksh del CIC no lo parsea (syntax error `;;').
+ FREE=
+ df -k "$EFS" > /tmp/cfw_df 2>/dev/null
+ while read A B C D E; do
+  case "$D" in
+   *[!0-9]*|"") ;;
+   *) FREE=$D;;
+  esac
+ done < /tmp/cfw_df
+ rm -f /tmp/cfw_df
  echo "EFS_FREE_KB ${FREE:-?}"
  if [ -n "$FREE" ] && [ "$FREE" -lt "$MIN_FREE_KB" ]; then
   echo "EFS_FULL_NO_CHANGE (necesita $MIN_FREE_KB KiB)"; flush; exit 87
