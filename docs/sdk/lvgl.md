@@ -27,3 +27,7 @@ también puede usarse sin LVGL. La demo y el splash autónomo conservan su motor
 integrado para funcionar antes de instalar la biblioteca compartida.
 
 Pruebas host y SH4 no acreditan el cargador dinámico ni el mando en el CIC real.
+
+Para crear plugins con agentes, usar el kit completo `out/CFW-sdk.zip` y su
+`AGENTS.md`. El ZIP LVGL es un artefacto de bajo nivel; ver
+[SDK para agentes](agent-sdk.md).

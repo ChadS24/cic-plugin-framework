@@ -40,3 +40,12 @@ Es evidencia histórica, no capacidad libre actual ni presupuesto autorizado a c
 queda invalidada si cambian las entradas del proveedor. Instalador probado con
 LVGL compartido: instalar, repetición sin cambios y desinstalar conservando apps.
 Build SH4 incluye biblioteca real en HDD/USB y SDK exportable. No validado en coche.
+
+## SDK para agentes — CFW 0.8
+
+Pruebas de componentes con LVGL compartido y selección/modal/BACK a 800/1280.
+Instalador: UI compartida instalada/desinstalada junto al framework, sin instalar
+apps automáticamente. La validación del kit extraído genera una app nueva,
+ejecuta preview real y compila/empaqueta SH4 fuera del checkout.
+Los recibos finales se anotan en el plan `2026-12-04-agent-sdk.md`.
+Nada de ello sustituye pruebas de cargador QNX, mando físico o vehículo.

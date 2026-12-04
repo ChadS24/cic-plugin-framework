@@ -3,6 +3,7 @@
 import pathlib
 import subprocess
 import sys
+import os
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 OUT = ROOT / "out" / "host"
@@ -49,6 +50,24 @@ def main() -> int:
         rc = 1
     if subprocess.call([sys.executable, str(ROOT / 'tests/host/test_lvgl_sdk.py')]) != 0:
         rc = 1
+    for name in ('test_sdk_export.py','test_agent_sdk.py','test_agent_sdk_lifecycle.py','test_sdk_docs.py'):
+        if subprocess.call([sys.executable,str(ROOT/'tests/host'/name)]) != 0:rc=1
+    sdk=ROOT/'out/sdk';platform='windows' if os.name=='nt' else 'linux'
+    lib=sdk/'lib'/platform
+    env=os.environ.copy();env['PATH']=str(lib)+os.pathsep+env.get('PATH','')
+    env['LD_LIBRARY_PATH']=str(lib)+os.pathsep+env.get('LD_LIBRARY_PATH','')
+    flags=['gcc','-std=gnu99','-Wall','-Wextra','-Werror','-I'+str(sdk/'include')]
+    libraries=([str(lib/'libcicfw-ui.dll.a'),str(lib/'libcicfw-lvgl8.dll.a')] if os.name=='nt' else
+               [str(lib/'libcicfw-ui.so.1'),str(lib/'libcicfw-lvgl8.so.1'),'-lm'])
+    ui_test=OUT/('test_ui_shared.exe' if os.name=='nt' else 'test_ui_shared')
+    if subprocess.call([*flags,str(ROOT/'tests/host/test_ui.c'),*libraries,'-o',str(ui_test)]) != 0:
+        rc=1
+    elif subprocess.call([str(ui_test)],env=env) != 0:rc=1
+    mismatch=OUT/('test_ui_contract.exe' if os.name=='nt' else 'test_ui_contract')
+    lvgl=[str(lib/'libcicfw-lvgl8.dll.a')] if os.name=='nt' else [str(lib/'libcicfw-lvgl8.so.1'),'-lm']
+    if subprocess.call([*flags,str(ROOT/'tests/host/test_ui_contract.c'),str(ROOT/'src/ui/ui.c'),
+                        *lvgl,'-o',str(mismatch)]) != 0:rc=1
+    elif subprocess.call([str(mismatch)],env=env) != 0:rc=1
     return rc
 
 

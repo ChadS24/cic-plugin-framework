@@ -39,7 +39,8 @@ class InstallerTests(unittest.TestCase):
         pay.mkdir(parents=True)
         for n, data in (('CFW.so', b'so1'), ('CFW.xml', b'<x/>'), ('CFW.manifest', b'<m/>'),
                         ('runtime.so', b'rt1'), ('libcicfw-gfx.so', b'gfx1'),
-                        ('libcicfw-lvgl8.so.1', b'lvgl1'), ('LVGL-LICENCE.txt', b'MIT'),
+                        ('libcicfw-lvgl8.so.1', b'lvgl1'), ('libcicfw-ui.so.1', b'ui1'),
+                        ('LVGL-LICENCE.txt', b'MIT'),
                         ('pkg.sh', b'#!/bin/sh\n')):
             (pay / n).write_bytes(data)
         shutil.copyfile(self.tool, pay / 'cfwtool')
@@ -84,6 +85,7 @@ class InstallerTests(unittest.TestCase):
         self.assertEqual((self.hdd / 'runtime.so').read_bytes(), b'rt1')
         self.assertEqual((self.hdd / 'libcicfw-gfx.so').read_bytes(), b'gfx1')
         self.assertEqual((self.hdd / 'libcicfw-lvgl8.so.1').read_bytes(), b'lvgl1')
+        self.assertEqual((self.hdd / 'libcicfw-ui.so.1').read_bytes(), b'ui1')
         self.assertTrue((self.hdd / 'data').is_dir())
         self.assertTrue((self.alt / 'CFW/CFW.xml').is_file())
         self.assertFalse((self.alt / 'CFW/CFW.so').exists())
@@ -132,6 +134,7 @@ class InstallerTests(unittest.TestCase):
         self.assertFalse((self.alt / 'CFW').exists())
         self.assertFalse((self.hdd / 'runtime.so').exists())
         self.assertFalse((self.hdd / 'libcicfw-lvgl8.so.1').exists())
+        self.assertFalse((self.hdd / 'libcicfw-ui.so.1').exists())
         self.assertFalse((self.hdd / 'LVGL-LICENCE.txt').exists())
         self.assertTrue((self.hdd / 'apps/x').is_dir())
         self.assertIn('UNINSTALLED_REBOOTING', log)

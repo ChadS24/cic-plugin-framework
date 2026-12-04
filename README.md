@@ -15,10 +15,11 @@ No requiere teléfono, PC ni servidor externo durante su funcionamiento.
 | Loader portable (`src/bootstrap/loader.c`) | tests host y reintento/carga nativa en QNX emulado OK; coche pendiente |
 | Bootstrap `CFW.so` + `CFW.xml` + `CFW.manifest` | checks ELF/XML OK; pantalla Apps solo con lista + etiqueta; runtime cargado al entrar en Apps (foco) en emulador |
 | Trampolines de IDs reservados (acciones 110-117, datos 230-243) | compila; sin prueba de coche |
-| Runtime `runtime.so` (CFW 0.7, ABI de framework 3) | menú Apps / Gestionar / Opciones; SDK3 añade eventos normalizados, retorno asíncrono y almacenamiento persistente; nuevas capacidades solo host/build |
+| Runtime `runtime.so` (CFW 0.8, ABI de framework 3) | menú Apps / Gestionar / Opciones; SDK3 añade eventos normalizados, retorno asíncrono y almacenamiento persistente; nuevas capacidades solo host/build |
 | Plugins desde USB (`plugin.ini`, `pkg.sh`) | instalar, repintado al acabar y abrir demo LVGL en emulador; borrado robusto y `« Volver` solo host; ver [plugins](docs/plugins.md) |
 | Módulos native (`include/cicfw/module.h`) | contrato V1, `examples/native-demo`, fila "Reiniciar CIC", autoarranque al encender (`autostart=1`, carga en segundo plano del bootstrap); solo tests host y build |
 | gfx LVGL por layermanager | render, alternancia de buffers y salida probados en QNX emulado; empaquetado como plugin `lvgl-demo`; coche pendiente |
+| Kit para agentes y componentes UI | `out/CFW-sdk.zip`, CLI, plantilla gráfica y guías `.md`; seis componentes compartidos en `libcicfw-ui.so.1`; ver [SDK para agentes](docs/sdk/agent-sdk.md); vehículo pendiente |
 | LVGL compartido 8.3.11 | `libcicfw-lvgl8.so.1` en HDD; SDK exportable `out/sdk`, contrato y hashes; host/SH4, vehículo pendiente |
 | SDK gráfico público `include/cicfw/gfx.h` | `libcicfw-gfx.so` sin LVGL, exclusivo por proceso, propiedad/recuperación del overlay; tests host y build SH4; emulador/coche pendientes |
 | Instalador USB (`copie_scr.sh`, como el de AA) | generado por `build.py` (`out/CFW-<v>-usb.zip`), con pantalla de progreso LVGL (`cfwsplash`); tests host; coche **pendiente** |
@@ -32,7 +33,7 @@ Recibo anterior (CFW 0.5): flash **8753 / 16384 B** (CFW.so stripped 6164 B,
 CFW.xml 2085 B, CFW.manifest 504 B); `runtime.so` 23264 B en HDD; `native_demo.so`
 2804 B en el USB de ejemplo.
 
-CFW 0.7: consultar `out/receipt.txt` para tamaños y hashes actuales (SDK3 cambia
+CFW 0.8: consultar `out/receipt.txt` para tamaños y hashes actuales (SDK3 cambia
 el bootstrap). Una app de otro repositorio consume los headers públicos y
 `/mnt/hbdebug/cicfw/libcicfw-gfx.so`; no copia `src/gfx` ni necesita enlazar BMW.
 El autoarranque espera a la primera negociación de capacidades del bootstrap;
@@ -148,5 +149,12 @@ CFW compila y suministra LVGL: los plugins compilan solo su interfaz contra
 el SDK exportado, sin descargar ni compilar el motor. Ver
 [contrato LVGL compartido](docs/sdk/lvgl.md).
 `python tools/build_lvgl.py --host` genera la biblioteca host; `python tools/build.py`
-genera SH4, SDK y el USB CFW 0.7. SDK reutilizable: `out/CFW-lvgl-sdk.zip`.
+genera SH4, SDK y el USB CFW 0.8. SDK reutilizable: `out/CFW-lvgl-sdk.zip`.
 La demo/splash autónoma conserva LVGL integrado para arrancar antes de instalar CFW.
+
+## Crear plugins con un agente
+
+Extraer `out/CFW-sdk.zip` y entregar su `AGENTS.md` al agente. El kit contiene
+`cfw.py new/check/build/preview/package`, una plantilla funcional y guías de
+componentes, foco/iDrive, pruebas y recuperación. El plugin compila solo su código;
+CFW proporciona UI/LVGL. Ver [mantenimiento y validación del kit](docs/sdk/agent-sdk.md).
