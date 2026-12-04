@@ -18,7 +18,7 @@ actualización/desinstalación y aislamiento de HmiMain.
   exportable. Validar host y SH4, símbolos, SONAME y hashes.
 - [x] CFW: regresión RED de instalación/desinstalación de LVGL; integrar USB/HDD,
   versión y documentación. Verificar suite host y build completo.
-- [ ] N57: regresión RED de SDK alterado y compilación sin fuentes LVGL;
+- [x] N57: regresión RED de SDK alterado y compilación sin fuentes LVGL;
   consumir SDK compartido, contrato, enlace y recibo. Verificar UI real host,
   ELF SH4, paquetes y regresiones existentes.
 - [x] Revisión independiente del cambio completo y correcciones verificadas.
@@ -48,3 +48,6 @@ actualización/desinstalación y aislamiento de HmiMain.
   fallar antes y pasar después; suite CFW host verde, N57 Windows 29 PASS/8 POSIX
   omitidas, Linux 8/8 PASS y 6/6 build PASS. UI 800/1280 con biblioteca compartida.
 - No hay hallazgos menores aplazados de la revisión. Cargador QNX/coche pendiente.
+
+- Task 3: build SH4 final (cinco binarios, incluido n57-restore) y verificación
+  ELF dinámica correctos; fijación de revisión/recibos finales en progreso N57.

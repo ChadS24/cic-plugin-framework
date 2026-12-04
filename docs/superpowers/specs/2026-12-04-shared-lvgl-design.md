@@ -63,4 +63,4 @@ N57 es el primer consumidor. La instalación de CFW y N57 continúa separada.
 
 ## Estado
 
-Diseño aprobado por el usuario en chat el 2026-12-04; implementación en curso.
+Diseño aprobado por el usuario en chat el 2026-12-04; implementado y validado en host/SH4; vehículo pendiente.
