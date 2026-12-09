@@ -1,6 +1,8 @@
 #include "lmgr.h"
 #include <string.h>
 
+static int shared_earlier(const CfLmgr *l, int i);
+
 static int collect(CfLmgr *l)
 {
     int v[3], i, rc;
@@ -49,12 +51,58 @@ int cf_lmgr_present(CfLmgr *l, const unsigned char *p, size_t n)
     for (pass = 0; pass <= CF_GFX_MAX_BUFFERS; ++pass) {
         before = l->count;
         for (i = 0; i < before; ++i)
-            if (cf_gfx_blit(&l->surface[i], 0, 0, l->width, l->height, p, n) != 0) return -1;
+            if (!shared_earlier(l, i) &&
+                cf_gfx_blit(&l->surface[i], 0, 0, l->width, l->height, p, n) != 0) return -1;
         if (l->ops->update(l->user, CF_GFX_CID) != 0 || collect(l) != 0) return -1;
         if (before == l->count) {
             if (l->show_attempted) return 0;
             l->show_attempted = 1; /* A failed request may already have side effects. */
             return l->ops->show(l->user, CF_GFX_CID);
+        }
+    }
+    return -1;
+}
+/* Surfaces may share pixel memory (QNX backend: one staging for all VFBs);
+ * write each distinct memory once. */
+static int shared_earlier(const CfLmgr *l, int i)
+{
+    int j;
+    for (j = 0; j < i; ++j) if (l->surface[j].pixels == l->surface[i].pixels) return 1;
+    return 0;
+}
+int cf_lmgr_present_rect(CfLmgr *l, const unsigned char *p, unsigned stride,
+                         int x, int y, int w, int h)
+{
+    int pass, i, before;
+    if (!l->registered || !p || x < 0 || y < 0 || w < 1 || h < 1 ||
+        x >= l->width || y >= l->height || w > l->width - x || h > l->height - y ||
+        stride < (unsigned)w * 4u) return -1;
+    /* Before the first show the overlay has no content yet: callers send a full
+     * frame first; a partial one would show stale memory around it. */
+    if (!l->show_attempted && (x || y || w != l->width || h != l->height)) return -1;
+    for (i = 0; i < l->count; ++i)
+        if (!shared_earlier(l, i) && cf_gfx_blit_rect(&l->surface[i], x, y, w, h, p, stride) != 0)
+            return -1;
+    for (pass = 0; pass <= CF_GFX_MAX_BUFFERS; ++pass) {
+        int rc;
+        before = l->count;
+        rc = l->ops->update_rect && pass == 0
+            ? l->ops->update_rect(l->user, CF_GFX_CID, x, y, w, h)
+            : l->ops->update(l->user, CF_GFX_CID);
+        if (rc != 0 || collect(l) != 0) return -1;
+        if (before == l->count) {
+            if (l->show_attempted) return 0;
+            l->show_attempted = 1;
+            return l->ops->show(l->user, CF_GFX_CID);
+        }
+        /* A newly discovered buffer has none of the earlier frames: give it the
+         * whole image from the first buffer, then push everything once. */
+        for (i = before; i < l->count; ++i) {
+            if (shared_earlier(l, i)) continue;
+            if (l->surface[i].capacity < l->surface[0].capacity ||
+                l->surface[i].stride != l->surface[0].stride ||
+                l->surface[i].format != l->surface[0].format) return -1;
+            memcpy(l->surface[i].pixels, l->surface[0].pixels, l->surface[0].capacity);
         }
     }
     return -1;

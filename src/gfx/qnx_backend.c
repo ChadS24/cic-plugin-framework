@@ -121,6 +121,21 @@ static int update_(void *u, int c)
     }
     return lmgrUpdateVfb(c);
 }
+static int update_rect_(void *u, int c, int x, int y, int w, int h)
+{
+    CfQnxGfx *q = u;
+    int i, rc;
+    for (i = 0; i <= CF_GFX_MAX_BUFFERS; ++i) if (q->handles[i]) {
+        if (x + w > q->widths[i] || y + h > q->heights[i]) return -1;
+        if (gf_draw_begin(q->contexts[i]) != 0) return -1;
+        rc = gf_draw_blit2(q->contexts[i], q->sources[i], 0, x, y,
+                           x + w - 1, y + h - 1, x, y);
+        if (rc == 0) rc = gf_draw_flush(q->contexts[i]);
+        gf_draw_end(q->contexts[i]);
+        if (rc != 0) { fprintf(stderr, "GF rect blit/flush failed: %d\n", rc); return -1; }
+    }
+    return lmgrUpdateVfb(c);
+}
 static int show_(void *u, int c)
 {
     CfQnxGfx *q = u;
@@ -155,13 +170,20 @@ static int map_(void *user, int sid, CfGfxSurface *s)
     for (i = 0; i <= CF_GFX_MAX_BUFFERS; ++i) if (!q->handles[i]) break;
     if (i > CF_GFX_MAX_BUFFERS) { gf_surface_free(handle); return -1; }
     bytes = (size_t)info.width * (unsigned)info.height * 4u;
-    pixels = calloc(1, bytes);
-    if (!pixels || gf_surface_attach(&source, q->dev, info.width, info.height,
+    if (!q->master) {
+        q->master = calloc(1, bytes);
+        q->master_w = info.width; q->master_h = info.height;
+    }
+    if (!q->master || q->master_w != info.width || q->master_h != info.height) {
+        gf_surface_free(handle); return -1;
+    }
+    pixels = q->master;
+    if (gf_surface_attach(&source, q->dev, info.width, info.height,
             info.width * 4, 0x1420u, 0, pixels, 0) != 0 ||
         gf_context_create(&context) != 0 || gf_context_set_surface(context, handle) != 0) {
         if (context) gf_context_free(context);
         if (source) gf_surface_free(source);
-        free(pixels); gf_surface_free(handle); return -1;
+        gf_surface_free(handle); return -1;
     }
     q->handles[i] = handle; q->sid[i] = sid;
     q->sources[i] = source; q->contexts[i] = context; q->pixels[i] = pixels;
@@ -178,11 +200,14 @@ static void unmap_(void *user, int sid)
         gf_context_free(q->contexts[i]); q->contexts[i] = 0;
         gf_surface_free(q->sources[i]); q->sources[i] = 0;
         gf_surface_free(q->handles[i]); q->handles[i] = 0;
-        free(q->pixels[i]); q->pixels[i] = 0; return;
+        q->pixels[i] = 0;
+        for (i = 0; i <= CF_GFX_MAX_BUFFERS; ++i) if (q->handles[i]) return;
+        free(q->master); q->master = 0; return;
     }
 }
 const CfLmgrOps cf_qnx_lmgr_ops = {
-    connect_, disconnect_, register_, unregister_, get_, map_, unmap_, update_, show_
+    connect_, disconnect_, register_, unregister_, get_, map_, unmap_, update_, show_,
+    update_rect_
 };
 int cf_qnx_gfx_init(CfQnxGfx *q, int *w, int *h)
 {
@@ -206,6 +231,7 @@ void cf_qnx_gfx_finish(CfQnxGfx *q)
     for (i = 0; i <= CF_GFX_MAX_BUFFERS; ++i) if (q->handles[i]) {
         unmap_(q, q->sid[i]);
     }
+    free(q->master); q->master = 0;
     if (q->display) { gf_display_detach(q->display); q->display = 0; }
     if (q->dev) { gf_dev_detach(q->dev); q->dev = 0; }
 }

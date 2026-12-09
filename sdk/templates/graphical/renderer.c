@@ -157,7 +157,7 @@ int main(int argc, char **argv)
     if (argc != 4 || (fd = atoi(argv[1])) < 0 || (parent = (pid_t)atol(argv[2])) <= 1) return 2;
     signal(SIGTERM, stop_signal); signal(SIGINT, stop_signal);
     gfx = cicfw_gfx_query();
-    if (!gfx || gfx->abi_major != CICFW_GFX_ABI_MAJOR || gfx->struct_size < sizeof *gfx ||
+    if (!gfx || gfx->abi_major != CICFW_GFX_ABI_MAJOR || gfx->struct_size < CICFW_GFX_BASE_SIZE ||
         !gfx->open || !gfx->close || !gfx->present) return 3;
     guardian = watchdog(argv[3], fd);
     if (guardian <= 0) return 3;

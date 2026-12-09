@@ -38,9 +38,10 @@ void gf_draw_end(void *p) { assert(p==&context_handle); ++ends; }
 int gf_draw_flush(void *p) { assert(p==&context_handle); return 0; }
 int gf_draw_blit2(void *p, void *src, void *dst, int x1, int y1, int x2, int y2, int dx, int dy)
 { assert(p==&context_handle && src==&source_handle && !dst);
-  assert(!x1 && !y1 && x2==1 && y2==1 && !dx && !dy); ++blits;
+  { int x,y; assert(x1>=0 && y1>=0 && x2<=1 && y2<=1 && dx==x1 && dy==y1); ++blits;
   if(fail_blit) return 7;
-  memcpy(target,source_pixels,16); return 0; }
+  for(y=y1;y<=y2;++y) for(x=x1;x<=x2;++x) memcpy(target+(y*2+x)*4,(unsigned char *)source_pixels+(y*2+x)*4,4); }
+  return 0; }
 int lmgrComponentConnect(void) { return 0; }
 int lmgrComponentDisconnect(void) { return 0; }
 int lmgrRegisterDisplayable(int c,int w,int h,int f) { (void)c;(void)w;(void)h;(void)f;return 0; }
@@ -64,7 +65,14 @@ int main(void)
     fail_blit=1;
     assert(cf_qnx_lmgr_ops.update(&q,301)!=0);
     assert(updates==1 && begins==2 && ends==2);
+    fail_blit=0;
+    /* Rectangle: only pixel (1,1) reaches the target. */
+    memset(target,0x55,sizeof target); memset(s.pixels,0xcd,16);
+    assert(cf_qnx_lmgr_ops.update_rect(&q,301,1,1,1,1)==0);
+    assert(target[12]==0xcd && target[0]==0x55 && target[8]==0x55 && updates==2);
+    assert(cf_qnx_lmgr_ops.update_rect(&q,301,1,1,2,1)!=0); /* outside surface */
     cf_qnx_lmgr_ops.unmap(&q,66);
+    assert(q.master==0); /* last buffer gone: shared staging freed */
     cf_qnx_gfx_finish(&q);
     assert(source_frees==1 && target_frees==1 && context_frees==1);
     puts("GF-owned targets, staging blit and cleanup passed");

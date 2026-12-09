@@ -37,3 +37,26 @@ int cf_gfx_blit(const CfGfxSurface *s, int x, int y, int w, int h,
     }
     return 0;
 }
+
+int cf_gfx_blit_rect(const CfGfxSurface *s, int x, int y, int w, int h,
+                     const unsigned char *src, unsigned stride)
+{
+    int row, col;
+    unsigned bpp;
+    if (!cf_gfx_surface_valid(s) || !src || x < 0 || y < 0 || w < 1 || h < 1 ||
+        x >= s->width || y >= s->height || w > s->width - x || h > s->height - y ||
+        stride < (unsigned)w * 4u) return -1;
+    bpp = s->format == CF_GFX_BGRA8888 ? 4u : 2u;
+    for (row = 0; row < h; ++row) {
+        unsigned char *dst = s->pixels + (size_t)(y + row) * s->stride + (unsigned)x * bpp;
+        const unsigned char *p = src + (size_t)row * stride;
+        if (bpp == 4u) memcpy(dst, p, (size_t)w * 4u);
+        else for (col = 0; col < w; ++col, p += 4, dst += 2) {
+            unsigned rgb = ((unsigned)(p[2] >> 3) << 11) |
+                           ((unsigned)(p[1] >> 2) << 5) | (p[0] >> 3);
+            dst[0] = (unsigned char)rgb;
+            dst[1] = (unsigned char)(rgb >> 8);
+        }
+    }
+    return 0;
+}

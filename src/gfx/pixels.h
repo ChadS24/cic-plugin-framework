@@ -15,4 +15,7 @@ int cf_gfx_surface_valid(const CfGfxSurface *s);
 /* Source: tightly packed opaque BGRA8888. Invalid rectangles are rejected. */
 int cf_gfx_blit(const CfGfxSurface *s, int x, int y, int w, int h,
                 const unsigned char *src, size_t bytes);
+/* Rectangle from a source with its own stride (>= w*4). */
+int cf_gfx_blit_rect(const CfGfxSurface *s, int x, int y, int w, int h,
+                     const unsigned char *src, unsigned stride);
 #endif

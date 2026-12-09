@@ -33,7 +33,7 @@ int spawnl(int mode, const char *path, const char *arg0, ...);
 #define CF_AUTO_MAX       2u      /* tantos seguidos -> autostart desactivado */
 #define CF_AUTO_STABLE_MS 120000u /* 2 min sin reinicio = arranque estable */
 #define CF_FRAMEWORK_ABI 3u /* 3: public gfx SDK and normalized key/visibility events */
-#define CF_VERSION_TEXT "CFW 0.8"
+#define CF_VERSION_TEXT "CFW 0.8.3"
 
 static const char *const kUsbRoots[] = { "/fs/usb0/plugins", "/fs/usb1/plugins" };
 /* Archivo vacío en la raíz del USB: no arrancar módulos native al encender. */
@@ -66,6 +66,10 @@ static unsigned g_poll_left;
 static int g_cur = -1;
 static int g_full = -1;
 static unsigned g_pending_event; /* triggerEvent diferido hasta soltar g_mx */
+/* Entrar en terminalUI hace que HmiMain llame a rt_open (foco de Apps) antes de
+ * mostrar la terminalUI. Ese open no es una vuelta del usuario: se ignora una vez
+ * (coche 2026-12-08: "enter pending" -> "focus return" -> pantalla negra). */
+static int g_entering;
 
 static void rt_lock(void)
 {
@@ -454,6 +458,8 @@ static void mod_enter(int slot)
     g_full = slot;
     g_cur = slot;
     g_menu.page = CF_PAGE_MODULE;
+    g_entering = 1;
+    rlog("enter", held_by_me() ? "pending" : "trigger");
     if (held_by_me())
         g_pending_event = CF_EVENT_TO_TERMINAL;
     else
@@ -464,6 +470,7 @@ static void mod_leave(int slot)
 {
     if (g_full != slot)
         return;
+    g_entering = 0;
     /* g_full sigue puesto: el foco de Apps (rt_open) vuelve a la página del módulo. */
     if (held_by_me())
         g_pending_event = CF_EVENT_TO_APPS;
@@ -538,6 +545,12 @@ static CicFwStatus rt_open(void *context)
 {
     (void)context;
     rt_lock();
+    if (g_entering && g_full >= 0) {
+        g_entering = 0;
+        rlog("open", "ignored: entering module screen");
+        rt_unlock();
+        return CICFW_OK;
+    }
     g_msg[0] = 0;
     if (g_full >= 0) {
         /* Vuelta desde la pantalla completa: seguir en la página del módulo. */
@@ -547,6 +560,7 @@ static CicFwStatus rt_open(void *context)
         g_cur = s;
         g_menu.page = CF_PAGE_MODULE;
         cf_mod_event(s, CICFW_MOD_EV_FOCUS, 1, 0);
+        rlog("focus", "return from module page");
     } else {
         g_menu.page = CF_PAGE_APPS;
         g_cur = -1;
@@ -579,7 +593,15 @@ static int32_t rt_dispatch(void *context, uint32_t kind, uint32_t id, const void
     }
     if (kind == CICFW_EV_KEY || kind == CICFW_EV_VISIBILITY) {
         int32_t r=0;
+        if (kind == CICFW_EV_VISIBILITY) {
+            char b[] = "id=? full=?";
+            b[3] = id <= 9u ? (char)('0' + id) : '+';
+            b[10] = g_full < 0 ? '-' : (g_full <= 9 ? (char)('0' + g_full) : '+');
+            rlog("visibility", b);
+        }
         rt_lock();
+        if (kind == CICFW_EV_VISIBILITY && id)
+            g_entering = 0;
         if (g_full>=0)
             r=cf_mod_event(g_full,kind,id,parcel);
         rt_unlock();

@@ -21,7 +21,7 @@ static int update_(void *u, int c)
 static int show_(void *u, int c)
 { (void)u; if (c == 256) { ++restores; return fail_at == 7 ? -1 : 0; }
   assert(c == 301); return fail_at == 6 ? -1 : 0; }
-static const CfLmgrOps ops = {connect_, disconnect_, register_, unregister_, get_, map_, unmap_, update_, show_};
+static const CfLmgrOps ops = {connect_, disconnect_, register_, unregister_, get_, map_, unmap_, update_, show_, 0};
 static void reset(int f)
 { fail_at = f; phase = maps = unmaps = updates = restores = disconnects = registrations = 0;
   memset(buffers, 0, sizeof buffers); }
@@ -63,6 +63,21 @@ int main(void)
         assert(unmaps == maps && disconnects == 1);
         if (f >= 6) assert(restores == 1);
     }
+    /* Rectangle updates: full frame first, then only the rectangle changes. */
+    reset(0);
+    assert(cf_lmgr_open(&l, &ops, 0, 2, 2) == 0);
+    {
+        unsigned char px[4] = {7, 7, 7, 7};
+        assert(cf_lmgr_present_rect(&l, px, 4, 1, 1, 1, 1) != 0); /* not before a full frame */
+        assert(cf_lmgr_present_rect(&l, frame, 8, 0, 0, 2, 2) == 0);
+        assert(maps == 2 && memcmp(buffers[2], frame, 16) == 0); /* new buffer got the full image */
+        assert(cf_lmgr_present_rect(&l, px, 4, 1, 1, 1, 1) == 0);
+        assert(memcmp(buffers[1] + 12, px, 4) == 0 && memcmp(buffers[2] + 12, px, 4) == 0);
+        assert(memcmp(buffers[1], frame, 12) == 0 && memcmp(buffers[2], frame, 12) == 0);
+        assert(cf_lmgr_present_rect(&l, px, 4, 1, 1, 2, 1) != 0); /* outside overlay */
+        assert(cf_lmgr_present_rect(&l, px, 3, 1, 1, 1, 1) != 0); /* stride too small */
+    }
+    assert(cf_lmgr_close(&l) == 0);
     puts("gfx VFB discovery/failure/restore lifecycle passed");
     return 0;
 }

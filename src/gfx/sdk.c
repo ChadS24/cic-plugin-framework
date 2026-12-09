@@ -49,9 +49,17 @@ static int sdk_present(void *ctx,const unsigned char *p,unsigned stride)
     if (ctx!=&S || !S.live || !p) return -1;
     bytes=(unsigned)S.width*4u;
     if (stride<bytes || stride>1048576u) return -1;
+    if (stride==bytes) /* already packed: no intermediate copy */
+        return cf_lmgr_present(&S.layer,p,(size_t)bytes*(unsigned)S.height);
     for (row=0; row<(unsigned)S.height; ++row)
         memcpy(S.packed+(size_t)row*bytes,p+(size_t)row*stride,bytes);
     return cf_lmgr_present(&S.layer,S.packed,(size_t)bytes*(unsigned)S.height);
+}
+static int sdk_present_rect(void *ctx,const unsigned char *p,unsigned stride,
+                            int x,int y,int w,int h)
+{
+    if (ctx!=&S || !S.live || !p || stride>1048576u) return -1;
+    return cf_lmgr_present_rect(&S.layer,p,stride,x,y,w,h);
 }
 static int sdk_close(void *ctx)
 {
@@ -80,5 +88,5 @@ static int sdk_restore(void)
     return rc;
 }
 static const CicFwGfxV1 api={CICFW_GFX_ABI_MAJOR,sizeof(CicFwGfxV1),
-    sdk_open,sdk_present,sdk_close,sdk_restore};
+    sdk_open,sdk_present,sdk_close,sdk_restore,sdk_present_rect};
 const CicFwGfxV1 *cicfw_gfx_query(void) { return &api; }

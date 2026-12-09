@@ -15,6 +15,8 @@ typedef struct {
     void (*unmap)(void *, int);
     int (*update)(void *, int);
     int (*show)(void *, int);
+    /* Optional: push only rectangle x,y,w,h of every mapped buffer. NULL = update. */
+    int (*update_rect)(void *, int, int, int, int, int);
 } CfLmgrOps;
 typedef struct {
     const CfLmgrOps *ops;
@@ -25,5 +27,7 @@ typedef struct {
 } CfLmgr;
 int cf_lmgr_open(CfLmgr *, const CfLmgrOps *, void *, int, int);
 int cf_lmgr_present(CfLmgr *, const unsigned char *, size_t);
+/* Rectangle update; src = top-left pixel of the rectangle, rows stride apart. */
+int cf_lmgr_present_rect(CfLmgr *, const unsigned char *, unsigned, int, int, int, int);
 int cf_lmgr_close(CfLmgr *);
 #endif
