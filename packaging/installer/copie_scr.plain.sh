@@ -4,7 +4,8 @@
 # (codificado) al insertar el USB con el CIC ya arrancado; un USB ya puesto al
 # arrancar no se ejecuta.
 #
-#  1. Copia runtime.log y pkg.status del CIC al USB (CFWLOGS/).
+#  1. Exporta los logs compartidos del framework y sus plugins (CFWLOGS/).
+#     Con CFW/logs_only, termina después de exportar.
 #  2. Instala lo que difiera de la carga del USB (CFW/):
 #       HDD   /mnt/hbdebug/cicfw : runtime.so pkg.sh
 #       flash /mnt/EFS_RO/Hmi/data/ro/Plugins/CFW : CFW.so CFW.xml CFW.manifest
@@ -39,6 +40,48 @@ echo "CFW installer @VERSION@" > "$LOG" || exit 80
 exec >> "$LOG" 2>&1
 flush() { /bin/sync 2>/dev/null; sync 2>/dev/null; }
 prog() { echo "$*" > "$PROG"; }
+copy_log() {
+ if cp "$1" "$2.new" && mv -f "$2.new" "$2"; then
+  echo "LOG_COPIED $3"
+  return 0
+ fi
+ rm -f "$2.new"
+ echo "LOG_COPY_FAIL $3"
+ return 1
+}
+export_logs() {
+ [ -d "$DIR" ] || return 0
+ DEST="$USB/CFWLOGS"
+ mkdir -p "$DEST" || return 1
+ LOG_RESULT=0
+ for B in pkg.status autostart.fail; do
+  [ -f "$DIR/$B" ] || continue
+  copy_log "$DIR/$B" "$DEST/$B" "$B" || LOG_RESULT=1
+ done
+ if [ -f "$DIR/logs/framework.log" ]; then
+  copy_log "$DIR/logs/framework.log" "$DEST/framework.log" framework.log || LOG_RESULT=1
+ elif [ -f "$DIR/runtime.log" ]; then
+  copy_log "$DIR/runtime.log" "$DEST/runtime.log" runtime.log || LOG_RESULT=1
+ fi
+ for F in "$DIR"/logs/*/plugin.log; do
+  [ -f "$F" ] || continue
+  PLUGIN_DIR=${F%/plugin.log}
+  PLUGIN_ID=${PLUGIN_DIR##*/}
+  if mkdir -p "$DEST/$PLUGIN_ID"; then
+   copy_log "$F" "$DEST/$PLUGIN_ID/plugin.log" "$PLUGIN_ID/plugin.log" || LOG_RESULT=1
+  else
+   echo "LOG_COPY_FAIL $PLUGIN_ID/plugin.log"
+   LOG_RESULT=1
+  fi
+ done
+ return "$LOG_RESULT"
+}
+if [ -f "$PAY/logs_only" ]; then
+ export_logs
+ RESULT=$?
+ flush
+ exit "$RESULT"
+fi
 # Espera a que el splash se cierre (sale solo 4 s después de 100 o ERR) y, si no
 # devolvió la pantalla al HMI, la restaura con su archivo de dueño.
 splash_end() {
@@ -103,12 +146,7 @@ backup() {
 
 # ---- 1. logs CIC -> USB ----
 prog "5 GUARDANDO LOGS"
-if [ -d "$DIR" ]; then
- mkdir -p "$USB/CFWLOGS"
- for B in runtime.log pkg.status autostart.fail; do
-  [ -f "$DIR/$B" ] && cp "$DIR/$B" "$USB/CFWLOGS/$B" && echo "LOG_COPIED $B"
- done
-fi
+export_logs || echo "LOG_EXPORT_INCOMPLETE"
 
 # ---- 3. desinstalar ----
 if [ -f "$PAY/uninstall" ]; then
@@ -146,7 +184,7 @@ fi
 
 # ---- 2a. HDD ----
 prog "20 INSTALANDO RUNTIME"
-mkdir -p "$DIR" "$DIR/data" || { echo NO_HDD_DIR; flush; exit 82; }
+mkdir -p "$DIR" "$DIR/data" "$DIR/logs" || { echo NO_HDD_DIR; flush; exit 82; }
 inst "$PAY/runtime.so" "$DIR/runtime.so" 644 || { flush; exit 82; }
 inst "$PAY/libcicfw-gfx.so" "$DIR/libcicfw-gfx.so" 644 || { flush; exit 82; }
 inst "$PAY/libcicfw-lvgl8.so.1" "$DIR/libcicfw-lvgl8.so.1" 644 || { flush; exit 82; }

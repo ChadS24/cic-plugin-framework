@@ -34,6 +34,7 @@ typedef struct CfModEnv {
     void (*request_leave_fullscreen)(int slot);
     /* Once, after bootstrap supplies capabilities (including zero). */
     void (*startup)(void);
+    int (*spawn_logged)(const char *id, const char *path, char *const argv[]);
 } CfModEnv;
 
 void cf_mod_set_env(const CfModEnv *env);

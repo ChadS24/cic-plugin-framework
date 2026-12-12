@@ -15,14 +15,14 @@ No requiere teléfono, PC ni servidor externo durante su funcionamiento.
 | Loader portable (`src/bootstrap/loader.c`) | tests host y reintento/carga nativa en QNX emulado OK; coche pendiente |
 | Bootstrap `CFW.so` + `CFW.xml` + `CFW.manifest` | checks ELF/XML OK; pantalla Apps solo con lista + etiqueta; runtime cargado al entrar en Apps (foco) en emulador |
 | Trampolines de IDs reservados (acciones 110-117, datos 230-243) | compila; sin prueba de coche |
-| Runtime `runtime.so` (CFW 0.8, ABI de framework 3) | menú Apps / Gestionar / Opciones; SDK3 añade eventos normalizados, retorno asíncrono y almacenamiento persistente; nuevas capacidades solo host/build |
+| Runtime `runtime.so` (CFW 0.8.4, ABI de framework 4) | menú Apps / Gestionar / Opciones; SDK4 centraliza el log del framework y de cada plugin |
 | Plugins desde USB (`plugin.ini`, `pkg.sh`) | instalar, repintado al acabar y abrir demo LVGL en emulador; borrado robusto y `« Volver` solo host; ver [plugins](docs/plugins.md) |
 | Módulos native (`include/cicfw/module.h`) | contrato V1, `examples/native-demo`, fila "Reiniciar CIC", autoarranque al encender (`autostart=1`, carga en segundo plano del bootstrap); solo tests host y build |
 | gfx LVGL por layermanager | render, alternancia de buffers y salida probados en QNX emulado; empaquetado como plugin `lvgl-demo`; coche pendiente |
 | Kit para agentes y componentes UI | `out/CFW-sdk.zip`, CLI, plantilla gráfica y guías `.md`; seis componentes compartidos en `libcicfw-ui.so.1`; ver [SDK para agentes](docs/sdk/agent-sdk.md); vehículo pendiente |
 | LVGL compartido 8.3.11 | `libcicfw-lvgl8.so.1` en HDD; SDK exportable `out/sdk`, contrato y hashes; host/SH4, vehículo pendiente |
 | SDK gráfico público `include/cicfw/gfx.h` | `libcicfw-gfx.so` sin LVGL, exclusivo por proceso, propiedad/recuperación del overlay; 0.8.3: `present_rect` aditivo y staging único por VFB; tests host y build SH4; emulador/coche pendientes |
-| Instalador USB (`copie_scr.sh`, como el de AA) | generado por `build.py` (`out/CFW-<v>-usb.zip`), con pantalla de progreso LVGL (`cfwsplash`); tests host; coche **pendiente** |
+| Instalador USB (`copie_scr.sh`, como el de AA) | exportación genérica a `CFWLOGS/`; `CFW/logs_only` exporta sin instalar ni reiniciar; coche **pendiente** |
 | Prueba en coche | **pendiente** |
 | Android Auto como módulo native | pendiente (no se toca `cic-aa-plugin`) |
 

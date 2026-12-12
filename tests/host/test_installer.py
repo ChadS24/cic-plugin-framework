@@ -105,6 +105,31 @@ class InstallerTests(unittest.TestCase):
         self.assertEqual((self.usb / 'CFWBACKUP/1/CFW.so').read_bytes(), b'so1')
         self.assertEqual((self.flash / 'CFW.so').read_bytes(), b'so2')
 
+    def test_logs_only_exports_any_plugin_without_installing(self):
+        source = self.hdd / 'logs'
+        for plugin in ('example-one', 'other-plugin'):
+            (source / plugin).mkdir(parents=True)
+            (source / plugin / 'plugin.log').write_text(plugin)
+            (source / plugin / 'ignored.log').write_text('legacy trace')
+        (source / 'framework.log').write_text('framework')
+        (self.usb / 'CFW/logs_only').touch()
+        (self.usb / 'CFW/cfwtool').unlink()
+
+        rc, log = self.run_installer()
+        self.assertEqual(rc, 0, log)
+        self.assertFalse(self.flash.exists())
+        self.assertFalse((self.hdd / 'runtime.so').exists())
+        destination = self.usb / 'CFWLOGS'
+        self.assertEqual({p.relative_to(destination).as_posix() for p in destination.rglob('*.log')},
+                         {'framework.log', 'example-one/plugin.log', 'other-plugin/plugin.log'})
+        self.assertEqual((destination / 'example-one/plugin.log').read_text(), 'example-one')
+
+        (source / 'example-one/plugin.log').write_text('next capture')
+        rc, log = self.run_installer()
+        self.assertEqual(rc, 0, log)
+        self.assertEqual((destination / 'example-one/plugin.log').read_text(), 'next capture')
+        self.assertFalse(list(destination.rglob('*.new')))
+
     def test_runtime_only_change_reboots_without_flash_write(self):
         self.run_installer()
         (self.usb / 'CFW/runtime.so').write_bytes(b'rt2')

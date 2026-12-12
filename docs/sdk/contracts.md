@@ -65,6 +65,21 @@ shutdown, rows, select, event}`. El runtime da `CicFwHostV1 {refresh,
 enter_fullscreen, leave_fullscreen, set_message, log, parcel_bytes, dir,
 native_app}`. Detalle y reglas en [plugins](../plugins.md), "Tipos".
 
+### Logging (ABI de framework 4)
+
+- `host->log(ctx, text)` encola una línea en
+  `/mnt/hbdebug/cicfw/logs/<id>/plugin.log`. El framework elige el ID a partir
+  del módulo cargado y escribe en segundo plano.
+- `host->spawn_logged(ctx, path, argv)` añade stdout y stderr del hijo al
+  mismo fichero. Se invoca desde un worker y devuelve un PID esperable.
+  El worker puede conservar la función y su contexto hasta terminar la
+  limpieza de sus hijos. El campo se comprueba por `struct_size`.
+- Los plugins `exec` abiertos desde Apps también escriben en su fichero.
+  El runtime escribe en `/mnt/hbdebug/cicfw/logs/framework.log`.
+- El instalador conserva la estructura en `CFWLOGS/` en el USB. Con
+  `CFW/logs_only`, la inserción solo hace esa copia. Una segunda copia actualiza
+  los mismos destinos. Los ficheros del CIC acumulan sesiones.
+
 Orden: query -> validación (abi_major, struct_size, funciones obligatorias) -> init
 -> (rows/select/event)* -> shutdown. shutdown al borrar el plugin o al cerrar el
 runtime, sin descargar el ELF. Todas las llamadas al módulo en el hilo HMI, nunca

@@ -50,6 +50,13 @@ static void f_startup(void)
     CHECK(s>=0 && g_host->capabilities==3u);
 }
 static void f_log(const char *a, const char *b) { (void)a; (void)b; }
+static int f_spawn_logged(const char *id, const char *path, char *const argv[])
+{
+    CHECK(strcmp(id, "probe") == 0);
+    CHECK(strcmp(path, "/apps/probe/1/child") == 0);
+    CHECK(strcmp(argv[0], path) == 0 && !argv[1]);
+    return 42;
+}
 static int f_parcel(const void *p, unsigned char *b, unsigned cap)
 {
     (void)p;
@@ -131,11 +138,19 @@ int main(void)
     env.capabilities=CICFW_HOST_CAP_KEY|CICFW_HOST_CAP_VISIBILITY;
     env.gfx_library="/mnt/hbdebug/cicfw/libcicfw-gfx.so";
     env.request_leave_fullscreen=f_request;
+    env.spawn_logged=f_spawn_logged;
     cf_mod_set_env(&env);
     s=cf_mod_open("probe","/apps/probe/1","probe.so");
     CHECK(s>=0 && g_host->struct_size==sizeof *g_host);
     CHECK(g_host->capabilities==3u);
     CHECK(strcmp(g_host->data_dir,"/mnt/hbdebug/cicfw/data/probe")==0);
+    {
+        char path[] = "/apps/probe/1/child";
+        char *argv[2];
+        argv[0] = path;
+        argv[1] = NULL;
+        CHECK(g_host->spawn_logged && g_host->spawn_logged(g_host->ctx, path, argv) == 42);
+    }
     CHECK(strcmp(g_host->gfx_library,env.gfx_library)==0);
     g_host->request_leave_fullscreen(g_host->ctx);
     CHECK(g_requests==1);

@@ -72,6 +72,11 @@ static void h_log(void *ctx, const char *s)
         g_env.log(((CfMod *)ctx)->id, s);
 }
 
+static int h_spawn_logged(void *ctx, const char *path, char *const argv[])
+{
+    return g_env.spawn_logged(((CfMod *)ctx)->id, path, argv);
+}
+
 static int h_parcel(void *ctx, const void *parcel, unsigned char *buf, unsigned cap)
 {
     (void)ctx;
@@ -155,6 +160,7 @@ int cf_mod_open(const char *id, const char *dir, const char *lib)
     d->host.gfx_library = g_env.gfx_library;
     d->host.request_leave_fullscreen = g_env.request_leave_fullscreen ? h_request_leave : 0;
     d->host.data_dir = d->data_dir;
+    d->host.spawn_logged = g_env.spawn_logged ? h_spawn_logged : 0;
     d->self = 0;
     d->nrows = 0;
     if (d->m->init(&d->host, &d->self) != 0)

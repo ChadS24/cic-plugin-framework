@@ -11,6 +11,10 @@ Conserva ZIP, recibo y evidencias de prueba. El SDK y el framework se distribuye
 por separado del plugin; no añadas al ZIP bibliotecas privadas BMW, firmware,
 PRG, credenciales ni claves.
 
+Declara `min_framework=4` si la app usa `host->spawn_logged`. El framework
+captura la salida de esos procesos y los mensajes de `host->log` en el mismo
+`logs/<id>/plugin.log`. Comprueba `struct_size` antes de leer el callback.
+
 ## Qué fija cada manifiesto
 
 | Archivo | Responsabilidad |

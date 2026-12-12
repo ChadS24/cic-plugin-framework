@@ -222,3 +222,10 @@ el hecho de aparecer en el objetivo de producto a largo plazo.
 
 Las apps (N57 Monitor y posteriores) no forman parte del repo CFW. Este bloque
 publica las capacidades genéricas; no incorpora diagnosis ni parámetros de motor.
+
+## Logging compartido (CFW 0.8.4)
+
+- [x] Archivo del framework y un archivo por plugin en el HDD.
+- [x] API para mensajes de módulos y captura de stdout/stderr de sus hijos.
+- [x] Exportación USB genérica con modo de solo copia.
+- [ ] Validar el registro y la exportación en vehículo.

@@ -33,7 +33,7 @@ PROVIDERS = {
 }
 RUNTIME_SOURCES = ['src/runtime/runtime.c', 'src/runtime/cic_hmi.c', 'src/runtime/menu.c',
                    'src/runtime/catalog.c', 'src/runtime/plugin_ini.c', 'src/runtime/modules.c',
-                   'src/runtime/requests.c']
+                   'src/runtime/requests.c', 'src/runtime/log.c']
 CFLAGS = ['-m4', '-ml', '-fPIC', '-Os', '-I' + str(ROOT / 'include'), '-I' + str(ROOT / 'src')]
 CXXFLAGS = CFLAGS + ['-fno-exceptions', '-fno-rtti', '-fcheck-new']
 

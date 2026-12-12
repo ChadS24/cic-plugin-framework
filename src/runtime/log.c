@@ -1,0 +1,146 @@
+#ifndef _QNX_SOURCE
+#define _QNX_SOURCE
+#endif
+#include "runtime/log.h"
+#include "runtime/catalog.h"
+
+#include <errno.h>
+#include <fcntl.h>
+#include <pthread.h>
+#include <spawn.h>
+#include <stdio.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <time.h>
+#include <unistd.h>
+
+#ifndef CF_LOG_ROOT
+#define CF_LOG_ROOT "/mnt/hbdebug/cicfw/logs"
+#endif
+
+#define LOG_QUEUE_SIZE 64
+
+static struct LogRecord {
+    char id[CF_ID_MAX];
+    char text[512];
+} queue[LOG_QUEUE_SIZE];
+static unsigned head, count, dropped;
+static int started;
+static pthread_mutex_t queue_lock = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t available = PTHREAD_COND_INITIALIZER;
+
+int cf_log_paths(const char *id, char *directory, unsigned directory_size,
+                 char *file, unsigned file_size)
+{
+    int n;
+    if (id && !cf_id_valid(id))
+        return -1;
+    n = id ? snprintf(directory, directory_size, "%s/%s", CF_LOG_ROOT, id)
+           : snprintf(directory, directory_size, "%s", CF_LOG_ROOT);
+    if (n < 0 || (unsigned)n >= directory_size)
+        return -1;
+    n = snprintf(file, file_size, "%s/%s", directory, id ? "plugin.log" : "framework.log");
+    return n >= 0 && (unsigned)n < file_size ? 0 : -1;
+}
+
+static int log_open(const char *id)
+{
+    char directory[CF_PATH_MAX], file[CF_PATH_MAX];
+    if (cf_log_paths(id, directory, sizeof directory, file, sizeof file) != 0) {
+        errno = EINVAL;
+        return -1;
+    }
+    if (mkdir(CF_LOG_ROOT, 0755) != 0 && errno != EEXIST)
+        return -1;
+    if (id && mkdir(directory, 0755) != 0 && errno != EEXIST)
+        return -1;
+    return open(file, O_WRONLY | O_APPEND | O_CREAT | O_CLOEXEC, 0644);
+}
+
+static void append(const char *id, const char *text)
+{
+    int fd = log_open(id);
+    if (fd >= 0) {
+        ssize_t result;
+        do {
+            result = write(fd, text, strlen(text));
+        } while (result < 0 && errno == EINTR);
+        close(fd);
+    }
+}
+
+/* The runtime and its logger stay mapped for the lifetime of HmiMain. */
+static void *writer(void *unused)
+{
+    (void)unused;
+    for (;;) {
+        struct LogRecord record;
+        unsigned lost;
+        pthread_mutex_lock(&queue_lock);
+        while (count == 0)
+            pthread_cond_wait(&available, &queue_lock);
+        record = queue[head];
+        head = (head + 1) % LOG_QUEUE_SIZE;
+        --count;
+        lost = dropped;
+        dropped = 0;
+        pthread_mutex_unlock(&queue_lock);
+        append(record.id[0] ? record.id : NULL, record.text);
+        if (lost) {
+            char text[96];
+            snprintf(text, sizeof text, "%ld logger: %u records dropped (queue full)\n",
+                     (long)time(NULL), lost);
+            append(NULL, text);
+        }
+    }
+    return NULL;
+}
+
+void cf_log_start(void)
+{
+    pthread_t thread;
+    pthread_attr_t attributes;
+    pthread_mutex_lock(&queue_lock);
+    if (!started && pthread_attr_init(&attributes) == 0) {
+        if (pthread_attr_setdetachstate(&attributes, PTHREAD_CREATE_DETACHED) == 0)
+            started = pthread_create(&thread, &attributes, writer, NULL) == 0;
+        pthread_attr_destroy(&attributes);
+    }
+    pthread_mutex_unlock(&queue_lock);
+}
+
+void cf_log(const char *id, const char *event, const char *detail)
+{
+    struct LogRecord *record;
+    if (id && !cf_id_valid(id))
+        return;
+    pthread_mutex_lock(&queue_lock);
+    if (started && count < LOG_QUEUE_SIZE) {
+        record = &queue[(head + count) % LOG_QUEUE_SIZE];
+        strcpy(record->id, id ? id : "");
+        snprintf(record->text, sizeof record->text, "%ld %.200s%s%.270s\n",
+                 (long)time(NULL), event, detail ? " " : "", detail ? detail : "");
+        ++count;
+        pthread_cond_signal(&available);
+    } else if (started) {
+        ++dropped;
+    }
+    pthread_mutex_unlock(&queue_lock);
+}
+
+int cf_log_spawn(const char *id, const char *path, char *const argv[])
+{
+    pid_t pid;
+    int saved, fd_map[3], fd = log_open(id);
+    if (fd < 0)
+        return -1;
+    fd_map[STDIN_FILENO] = SPAWN_FDCLOSED;
+    fd_map[STDOUT_FILENO] = fd;
+    fd_map[STDERR_FILENO] = fd;
+    pid = spawn(path, 3, fd_map, NULL, argv, NULL);
+    saved = errno;
+    close(fd);
+    if (pid < 0)
+        errno = saved;
+    return (int)pid;
+}

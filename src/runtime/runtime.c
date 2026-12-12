@@ -10,6 +10,7 @@
 #include "runtime/cic_hmi.h"
 #include "runtime/modules.h"
 #include "runtime/requests.h"
+#include "runtime/log.h"
 
 #include <dlfcn.h>
 #include <sys/sysmgr.h>
@@ -28,12 +29,11 @@ int spawnl(int mode, const char *path, const char *arg0, ...);
 #define CF_PKG    CF_ROOT "/pkg.sh"
 #define CF_STATUS CF_ROOT "/pkg.status"
 #define CF_LOCK   CF_ROOT "/pkg.lock"
-#define CF_LOG    CF_ROOT "/runtime.log"
 #define CF_AUTO_FAIL CF_ROOT "/autostart.fail" /* arranques con autostart sin llegar a estable */
 #define CF_AUTO_MAX       2u      /* tantos seguidos -> autostart desactivado */
 #define CF_AUTO_STABLE_MS 120000u /* 2 min sin reinicio = arranque estable */
-#define CF_FRAMEWORK_ABI 3u /* 3: public gfx SDK and normalized key/visibility events */
-#define CF_VERSION_TEXT "CFW 0.8.3"
+#define CF_FRAMEWORK_ABI 4u /* 4: shared plugin logging and child capture */
+#define CF_VERSION_TEXT "CFW 0.8.4"
 
 static const char *const kUsbRoots[] = { "/fs/usb0/plugins", "/fs/usb1/plugins" };
 /* Archivo vacío en la raíz del USB: no arrancar módulos native al encender. */
@@ -98,17 +98,7 @@ static int held_by_me(void)
 
 static void rlog(const char *a, const char *b)
 {
-    /* Log desactivado por defecto: solo escribe si runtime.log ya existe. */
-    int f = open(CF_LOG, O_WRONLY | O_APPEND);
-    if (f < 0)
-        return;
-    write(f, a, strlen(a));
-    if (b) {
-        write(f, " ", 1);
-        write(f, b, strlen(b));
-    }
-    write(f, "\n", 1);
-    close(f);
+    cf_log(NULL, a, b);
 }
 
 static void msg(const char *a, const char *b)
@@ -321,6 +311,11 @@ static void open_native(const CfEntry *e)
 static void open_app(const CfEntry *e)
 {
     char cmd[CF_PATH_MAX + CF_CMD_MAX + 32];
+    char log_dir[CF_PATH_MAX], log_file[CF_PATH_MAX];
+    const char *launch =
+        "if mkdir -p \"$2\" && ( : >> \"$3\" ); then "
+        "exec /bin/sh -c \"$1\" </dev/null >> \"$3\" 2>&1; fi; "
+        "exec /bin/sh -c \"$1\" </dev/null >/dev/null 2>&1";
     int pid, i;
     if (e->p.type == CF_TYPE_NATIVE) {
         open_native(e);
@@ -335,8 +330,10 @@ static void open_app(const CfEntry *e)
     strcat(cmd, e->dir);
     strcat(cmd, "' && exec ./");
     strcat(cmd, e->p.entry);
-    strcat(cmd, " </dev/null >/dev/null 2>&1");
-    pid = spawnl(CF_P_NOWAITO, "/bin/sh", "sh", "-c", cmd, (char *)0);
+    if (cf_log_paths(e->p.id, log_dir, sizeof log_dir, log_file, sizeof log_file) != 0)
+        return;
+    pid = spawnl(CF_P_NOWAITO, "/bin/sh", "sh", "-c", launch, "sh",
+                 cmd, log_dir, log_file, (char *)0);
     rlog("open", cmd);
     if (pid <= 0) {
         msg("no se pudo lanzar: ", e->p.name);
@@ -489,7 +486,7 @@ static void mod_message(int slot, const char *utf8)
 
 static void mod_log(const char *a, const char *b)
 {
-    rlog(a, b);
+    cf_log(a, "module:", b);
 }
 
 /* Producer only enqueues under a separate mutex; never takes g_mx or calls HMI.
@@ -508,6 +505,7 @@ static void requests_poll(void)
 static CicFwStatus rt_attach(void *context, void *native_app)
 {
     (void)context;
+    cf_log_start();
     memset(&g_menu, 0, sizeof g_menu);
     g_menu.installed = g_inst;
     g_menu.usb = g_usb;
@@ -525,6 +523,7 @@ static CicFwStatus rt_attach(void *context, void *native_app)
         env.leave_fullscreen = mod_leave;
         env.set_message = mod_message;
         env.log = mod_log;
+        env.spawn_logged = cf_log_spawn;
         env.parcel_bytes = cf_hmi_parcel_bytes;
         env.native_app = native_app;
         env.gfx_library = CICFW_GFX_LIBRARY;

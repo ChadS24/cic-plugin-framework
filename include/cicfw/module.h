@@ -67,7 +67,7 @@ typedef struct CicFwKeyEventV1 {
  * enter_fullscreen: muestra el terminalUI reservado; el módulo recibe sus teclas.
  * leave_fullscreen: vuelve a la lista Apps (página del módulo).
  * set_message:      texto de la etiqueta (solo errores; NULL o "" la vacía).
- * log:              línea en runtime.log (si existe).
+ * log:              encola una línea en logs/<id>/plugin.log (CFW 4).
  * dir:              carpeta del plugin instalado (sin barra final).
  * parcel_bytes:     copia hasta cap bytes de un bmw::Parcel prestado; devuelve su
  *                   tamaño total o -1. Acción de lista/tecla: u16 acción + u32 valor
@@ -97,6 +97,12 @@ typedef struct CicFwHostV1 {
     /* Stable per-plugin storage, NOT versioned with dir. Caller creates it off
      * the HMI thread. Retained on update/removal; no user data in binary dir. */
     const char *data_dir;
+    /* CFW 4, additive: use only if struct_size covers this member.
+     * Launches a child with stdout/stderr appended to the same plugin log.
+     * Call from a worker. Returns a waitable PID, or -1 and sets errno.
+     * argv contains argv[0] and ends with NULL. The function and ctx may be
+     * retained by the worker through final child cleanup after shutdown. */
+    int (*spawn_logged)(void *ctx, const char *path, char *const argv[]);
 } CicFwHostV1;
 
 /*

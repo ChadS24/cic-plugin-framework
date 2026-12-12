@@ -20,6 +20,7 @@ pruebas expresamente identificadas como QNX emulado (IDEmu).
 | XML reservado | `Apps` visible con XML completo; si no, con XML seguro | uso real de cada modelType | check_xml y pantalla XML completa en QNX emulado con REMOTE_HMI=aktiv; coche pendiente |
 | LVGL autónomo | demo real en memoria, límites/stride/BGRA/RGB565, alternancia VFB/fallos, ELF SH4 ejecutable | visibilidad, fluidez o recuperación en vehículo | host/build OK; QNX emulado 2026-12-03: dibujo RGB, SID 66/67, salida normal rc=0, exclusión y SIGTERM con limpieza; coche pendiente; ver gfx-lvgl.md |
 | SDK3 externo | proveedor público, capacidades key/foco, cola de salida y datos persistentes | disponibilidad de WithMap en cualquier perfil ni secuencia física | tests C host y SH4; foco campo4 estático; emulador/coche pendientes; ver sdk/gfx-input.md |
+| Logging SDK4 | identidad del plugin, salida de proceso en el mismo log, copia repetible de dos plugins sin instalar ni reiniciar | captura y exportación del HDD real | cobertura host del contrato y de la copia en el instalador; coche pendiente |
 
 Pruebas host para validadores y secuencias de callbacks con mocks; no emular clases
 BMW inventando layouts. Pruebas ELF separadas de tests host. Recibos de coche con
