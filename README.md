@@ -3,8 +3,7 @@
 Standalone application framework for BMW CIC HIGH, QNX 6.3.x / SH4 little-endian.
 
 <p align="center">
-  <img src="docs/images/native-player.png" width="49%" alt="Native BMW HMI player page">
-  <img src="docs/images/native-player-icons.png" width="49%" alt="Native player with ResDB icons">
+  <img src="docs/images/native-player.png" width="70%" alt="Native BMW HMI player page with cover art">
 </p>
 <p align="center">
   <img src="docs/images/n57-drive.png" width="49%" alt="N57 Monitor: drive">
