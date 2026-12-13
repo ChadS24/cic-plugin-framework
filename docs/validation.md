@@ -50,3 +50,12 @@ apps automáticamente. La validación del kit extraído genera una app nueva,
 ejecuta preview real y compila/empaqueta SH4 fuera del checkout.
 Los recibos finales se anotan en el plan `2026-12-04-agent-sdk.md`.
 Nada de ello sustituye pruebas de cargador QNX, mando físico o vehículo.
+
+## HMI 0.8.5
+
+build.py comprueba enlaces XML y presupuesto de flash. test_modules simula el host
+y comprueba la demo con y sin capacidad, título de pista, pausa y selección.
+En CIC abrir Demo native > Probar HMI BMW. Comprobar lista, controles, ayudas,
+cambio de pista, pausa, repetición y vuelta por Volver y por Back. Reabrir y comprobar
+que Pantalla completa conserva sus teclas. Contrastar acciones 113..117 y pista
+en el log del plugin. Una llamada enviada no acredita el resultado visual.

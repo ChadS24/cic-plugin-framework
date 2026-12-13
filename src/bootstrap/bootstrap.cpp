@@ -173,7 +173,8 @@ static void register_input(bmw::PluginApp *app)
     __builtin_memcpy(&g_input_ops.type,&t,sizeof g_input_ops.type);
     h.object=app; h.stub=on_key_map; add(app,CF_ACTION_TERMINAL,h);
     h.stub=on_focus_map; focus(app,CF_STATE_TERMINAL,CF_EVENT_FOCUS,h);
-    g_input_caps=CICFW_HOST_CAP_KEY|CICFW_HOST_CAP_VISIBILITY;
+    focus(app,CF_STATE_NATIVE,CF_EVENT_FOCUS,h);
+    g_input_caps=CICFW_HOST_CAP_KEY|CICFW_HOST_CAP_VISIBILITY|CICFW_HOST_CAP_HMI_PAGE;
 }
 
 /* addDataUpdateHandler no existe en todos los perfiles: opcional vía dlsym. */

@@ -38,6 +38,16 @@ static const CicFwModuleV1 *fake_load(const char *path)
     return strstr(path, "missing") ? 0 : cicfw_module_query();
 }
 
+static unsigned pages;
+static int f_page(int s, const CicFwHmiPageV1 *p)
+{
+    CHECK(s >= 0 && p != NULL);
+    CHECK(strcmp(p->label, pages ? "Pista 2" : "Pista 1") == 0);
+    CHECK(strcmp(p->button, pages >= 2 ? "Pausa" : "Reproducir") == 0);
+    CHECK(p->checked == (pages == 3));
+    ++pages;
+    return 0;
+}
 static void f_enter(int s) { (void)s; ++g_enter; }
 static void f_leave(int s) { (void)s; ++g_leave; }
 static void f_refresh(int s) { (void)s; ++g_refresh; }
@@ -138,11 +148,23 @@ int main(void)
     env.capabilities=CICFW_HOST_CAP_KEY|CICFW_HOST_CAP_VISIBILITY;
     env.gfx_library="/mnt/hbdebug/cicfw/libcicfw-gfx.so";
     env.request_leave_fullscreen=f_request;
+    env.hmi_page=f_page;
     env.spawn_logged=f_spawn_logged;
     cf_mod_set_env(&env);
     s=cf_mod_open("probe","/apps/probe/1","probe.so");
     CHECK(s>=0 && g_host->struct_size==sizeof *g_host);
     CHECK(g_host->capabilities==3u);
+    cf_mod_set_capabilities(3u | CICFW_HOST_CAP_HMI_PAGE);
+    CHECK(cf_mod_rows(s, rows, CF_ROWS_MAX) == 6);
+    CHECK(cf_mod_select(s, 4) == CICFW_SEL_STAY);
+    CHECK(cf_mod_rows(s, rows, CF_ROWS_MAX) == 4);
+    CHECK(cf_mod_event(s, CICFW_MOD_EV_ACTION, CICFW_HMI_TOOL3, 0));
+    CHECK(cf_mod_event(s, CICFW_MOD_EV_ACTION, CICFW_HMI_BUTTON, 0));
+    CHECK(cf_mod_event(s, CICFW_MOD_EV_ACTION, CICFW_HMI_RADIO, 0));
+    CHECK(pages == 4);
+    cf_mod_event(s, CICFW_MOD_EV_FOCUS, 1, 0);
+    cf_mod_set_capabilities(3u);
+    CHECK(cf_mod_rows(s, rows, CF_ROWS_MAX) == 5);
     CHECK(strcmp(g_host->data_dir,"/mnt/hbdebug/cicfw/data/probe")==0);
     {
         char path[] = "/apps/probe/1/child";

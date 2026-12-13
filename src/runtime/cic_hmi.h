@@ -15,6 +15,7 @@ int cf_hmi_init(void *native_app);
 int cf_hmi_set_rows(unsigned model, char rows[][CF_ROW_MAX], int n);
 
 /* Texto UTF-8 en un raDataModel. */
+int cf_hmi_set_bool(unsigned model, int value);
 void cf_hmi_set_text(unsigned model, const char *utf8);
 
 /* Dispara un <event> del XML (actionEvent). */

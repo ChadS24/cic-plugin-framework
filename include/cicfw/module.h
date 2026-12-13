@@ -41,6 +41,7 @@ extern "C" {
 #define CICFW_MOD_EV_FOCUS       3u /* id 1: la página del módulo vuelve a mostrarse */
 #define CICFW_MOD_EV_KEY         4u /* id=key; parcel=CicFwKeyEventV1 prestado */
 #define CICFW_MOD_EV_VISIBILITY  5u /* id=0 oculto, 1 visible; parcel=NULL */
+#define CICFW_HOST_CAP_HMI_PAGE 4u
 #define CICFW_HOST_CAP_KEY        1u
 #define CICFW_HOST_CAP_VISIBILITY 2u
 #define CICFW_KEY_BACK  2u
@@ -75,6 +76,19 @@ typedef struct CicFwKeyEventV1 {
  * native_app:       bmw::PluginApp* del bootstrap, para módulos que hablan con el
  *                   framework BMW directamente (p.ej. AA). Solo hilo HMI.
  */
+/* Shared BMW toolbar page. Borrowed UTF-8 strings, NULL clears a field.
+ * Rows and selection use the ordinary rows/select callbacks. */
+#define CICFW_HMI_BUTTON 113u
+#define CICFW_HMI_RADIO 114u
+#define CICFW_HMI_TOOL1 115u
+#define CICFW_HMI_TOOL2 116u
+#define CICFW_HMI_TOOL3 117u
+typedef struct CicFwHmiPageV1 {
+    const char *title, *label, *button, *radio;
+    const char *tooltip[3];
+    uint32_t checked;
+} CicFwHmiPageV1;
+
 typedef struct CicFwHostV1 {
     uint32_t abi_major;
     uint32_t struct_size;
@@ -103,6 +117,9 @@ typedef struct CicFwHostV1 {
      * argv contains argv[0] and ends with NULL. The function and ctx may be
      * retained by the worker through final child cleanup after shutdown. */
     int (*spawn_logged)(void *ctx, const char *path, char *const argv[]);
+    /* 0.8.5 experimental, check struct_size and pointer. HMI select/action
+     * only. Show/update, or NULL to return. 0 submitted, -1 unavailable. */
+    int (*hmi_page)(void *ctx, const CicFwHmiPageV1 *page);
 } CicFwHostV1;
 
 /*

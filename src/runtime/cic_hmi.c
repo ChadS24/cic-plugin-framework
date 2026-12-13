@@ -29,6 +29,7 @@ static struct {
     FnTableCtor table_ctor;
     FnUpdTable upd_table;
     FnUpdWStr upd_wstr;
+    void (*upd_bool)(void *, unsigned, unsigned char);
     FnTrigger trigger;
     FnPost post;
     FnParcelSize psize;
@@ -85,6 +86,7 @@ int cf_hmi_init(void *native_app)
     if (!H.table_ctor)
         H.table_ctor = (FnTableCtor)dlsym(self, "_ZN3bmw13DataTableBaseC2EPNS_3MapIjNS_7VariantEEEj");
     H.upd_table = (FnUpdTable)dlsym(self, "_ZN3bmw9PluginApp11updateModelEjRKNS_13DataTableBaseE");
+    H.upd_bool = (void (*)(void *, unsigned, unsigned char))dlsym(self, "_ZN3bmw9PluginApp11updateModelEjb");
     H.upd_wstr = (FnUpdWStr)dlsym(self, "_ZN3bmw9PluginApp11updateModelEjRKNS_11BasicStringItEE");
     H.trigger = (FnTrigger)dlsym(self, "_ZN3bmw9PluginApp12triggerEventEj");
     H.post = (FnPost)dlsym(self, "_ZN3bmw9PluginApp4postEPNS_8RunnableEj"); /* opcional */
@@ -128,6 +130,14 @@ int cf_hmi_set_rows(unsigned model, char rows[][CF_ROW_MAX], int n)
     H.table_ctor(g_table[b], g_map[b], 1);
     H.upd_table(H.app, model, g_table[b]);
     g_cur = b;
+    return 0;
+}
+
+int cf_hmi_set_bool(unsigned model, int value)
+{
+    if (!H.ready || !H.upd_bool)
+        return -1;
+    H.upd_bool(H.app, model, value != 0);
     return 0;
 }
 

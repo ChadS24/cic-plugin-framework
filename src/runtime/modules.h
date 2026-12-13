@@ -35,6 +35,7 @@ typedef struct CfModEnv {
     /* Once, after bootstrap supplies capabilities (including zero). */
     void (*startup)(void);
     int (*spawn_logged)(const char *id, const char *path, char *const argv[]);
+    int (*hmi_page)(int slot, const CicFwHmiPageV1 *page);
 } CfModEnv;
 
 void cf_mod_set_env(const CfModEnv *env);

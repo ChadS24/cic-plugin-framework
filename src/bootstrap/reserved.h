@@ -16,6 +16,11 @@
 #define CF_ACTION_TERMINAL   112u /* raAction de entrada del terminalUI */
 #define CF_EVENT_TO_TERMINAL  23u /* actionEvent -> hmiAction 21 -> estado 20 */
 #define CF_EVENT_TO_APPS      24u /* actionEvent -> hmiAction 22 -> estado 10 */
+#define CF_STATE_NATIVE        30u
+#define CF_EVENT_TO_NATIVE     32u
+#define CF_MODEL_NATIVE_FIRST 150u
+#define CF_MODEL_NATIVE_COUNT   7u
+#define CF_MODEL_RADIO        157u
 #define CF_ACTION_FIRST      110u /* raAction reservadas para el runtime */
 #define CF_ACTION_COUNT      8u
 #define CF_DATA_FIRST        230u /* raDataRequestModel: addDataUpdateHandler opcional */

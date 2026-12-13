@@ -229,3 +229,6 @@ publica las capacidades genéricas; no incorpora diagnosis ni parámetros de mot
 - [x] API para mensajes de módulos y captura de stdout/stderr de sus hijos.
 - [x] Exportación USB genérica con modo de solo copia.
 - [ ] Validar el registro y la exportación en vehículo.
+
+- [x] 0.8.5 Página BMW compartida con modelos de texto, lista, radio y acciones.
+- [ ] Validar en CIC el XML, foco, iconos y retorno de la demo.

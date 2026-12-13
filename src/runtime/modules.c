@@ -48,6 +48,11 @@ static void h_refresh(void *ctx)
         g_env.refresh(slot_of(ctx));
 }
 
+static int h_page(void *ctx, const CicFwHmiPageV1 *page)
+{
+    return g_env.hmi_page(slot_of(ctx), page);
+}
+
 static void h_enter(void *ctx)
 {
     if (g_env.enter_fullscreen)
@@ -148,6 +153,7 @@ int cf_mod_open(const char *id, const char *dir, const char *lib)
     d->host.abi_major = CICFW_MODULE_ABI_MAJOR;
     d->host.struct_size = sizeof d->host;
     d->host.ctx = d;
+    d->host.hmi_page = g_env.hmi_page ? h_page : 0;
     d->host.refresh = h_refresh;
     d->host.enter_fullscreen = h_enter;
     d->host.leave_fullscreen = h_leave;

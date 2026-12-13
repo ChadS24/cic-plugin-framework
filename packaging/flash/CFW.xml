@@ -13,6 +13,7 @@
       <raAction id="115" />
       <raAction id="116" />
       <raAction id="117" />
+      <hmiAction id="31" target="30" />
     </actions>
     <models>
       <raDataModel id="102" />
@@ -31,6 +32,17 @@
       <raDataRequestModel id="241" modelType="DateTime" />
       <raDataRequestModel id="242" modelType="office.messagescount" />
       <raDataRequestModel id="243" modelType="office.tts" />
+      <raDataModel id="150" />
+      <raDataModel id="151" />
+      <raDataModel id="152" />
+      <raDataModel id="153" />
+      <raDataModel id="154" />
+      <raDataModel id="155" />
+      <raDataModel id="156" />
+      <raBoolModel id="157" value="FALSE" />
+      <imageIdModel id="158" imageId="56992" preinst="TRUE" />
+      <imageIdModel id="159" imageId="57350" preinst="TRUE" />
+      <imageIdModel id="160" imageId="56991" preinst="TRUE" />
     </models>
     <hmiStates>
       <hmiState id="10" text="Apps">
@@ -43,10 +55,25 @@
         <properties><property id="26" value="2,0,8" /></properties>
         <components />
       </terminalUI>
+      <toolbarHmiState id="30" textModel="150">
+        <components>
+          <label id="33" model="151" />
+          <separator id="34" />
+          <button id="35" model="152" action="113" />
+          <radiobutton id="36" model="157" textModel="153" action="114" />
+          <list id="37" model="103" action="111" />
+        </components>
+        <toolbarComponents>
+          <button id="38" model="158" tooltipModel="154" action="115" />
+          <button id="39" model="159" tooltipModel="155" action="116" />
+          <button id="40" model="160" tooltipModel="156" action="117" />
+        </toolbarComponents>
+      </toolbarHmiState>
     </hmiStates>
     <events>
       <actionEvent id="23" action="21" />
       <actionEvent id="24" action="22" />
+      <actionEvent id="32" action="31" />
     </events>
   </pluginApp>
 </pluginApps>

@@ -33,7 +33,7 @@ int spawnl(int mode, const char *path, const char *arg0, ...);
 #define CF_AUTO_MAX       2u      /* tantos seguidos -> autostart desactivado */
 #define CF_AUTO_STABLE_MS 120000u /* 2 min sin reinicio = arranque estable */
 #define CF_FRAMEWORK_ABI 4u /* 4: shared plugin logging and child capture */
-#define CF_VERSION_TEXT "CFW 0.8.4"
+#define CF_VERSION_TEXT "CFW 0.8.5"
 
 static const char *const kUsbRoots[] = { "/fs/usb0/plugins", "/fs/usb1/plugins" };
 /* Archivo vacío en la raíz del USB: no arrancar módulos native al encender. */
@@ -65,6 +65,8 @@ static unsigned g_poll_left;
 /* Módulo native en pantalla (página o terminalUI) y dueño de la pantalla completa. */
 static int g_cur = -1;
 static int g_full = -1;
+static int g_native_page;
+static int g_native_cap, g_page_callback;
 static unsigned g_pending_event; /* triggerEvent diferido hasta soltar g_mx */
 /* Entrar en terminalUI hace que HmiMain llame a rt_open (foco de Apps) antes de
  * mostrar la terminalUI. Ese open no es una vuelta del usuario: se ignora una vez
@@ -381,8 +383,10 @@ static void run_cmd(CfCmd c)
         }
         int m = cf_mod_find(e->p.id);
         if (m >= 0) {
-            if (g_full == m)
+            if (g_full == m) {
                 g_full = -1;
+                g_native_page = g_entering = 0;
+            }
             if (g_cur == m)
                 g_cur = -1;
             cf_mod_shutdown(e->p.id);
@@ -452,6 +456,8 @@ static void mod_refresh(int slot)
 /* Solo hilo HMI (callbacks del módulo). */
 static void mod_enter(int slot)
 {
+    if (g_native_page)
+        return;
     g_full = slot;
     g_cur = slot;
     g_menu.page = CF_PAGE_MODULE;
@@ -473,6 +479,38 @@ static void mod_leave(int slot)
         g_pending_event = CF_EVENT_TO_APPS;
     else
         cf_hmi_trigger(CF_EVENT_TO_APPS);
+}
+
+static int mod_page(int slot, const CicFwHmiPageV1 *p)
+{
+    const char *fields[CF_MODEL_NATIVE_COUNT];
+    unsigned i;
+    if (!held_by_me() || !g_page_callback || !g_native_cap || g_menu.page != CF_PAGE_MODULE ||
+        slot != g_cur || (g_full >= 0 && (!g_native_page || g_full != slot)))
+        return -1;
+    if (!p) {
+        if (!g_native_page)
+            return -1;
+        mod_leave(slot);
+        return 0;
+    }
+    if (cf_hmi_set_bool(CF_MODEL_RADIO, p->checked != 0) != 0)
+        return -1;
+    fields[0] = p->title;
+    fields[1] = p->label;
+    fields[2] = p->button;
+    fields[3] = p->radio;
+    for (i = 0; i < 3; ++i)
+        fields[4+i] = p->tooltip[i];
+    for (i = 0; i < CF_MODEL_NATIVE_COUNT; ++i)
+        cf_hmi_set_text(CF_MODEL_NATIVE_FIRST+i, fields[i] ? fields[i] : "");
+    if (!g_native_page) {
+        g_full = slot;
+        g_native_page = g_entering = 1;
+        g_pending_event = CF_EVENT_TO_NATIVE;
+        rlog("native page", "enter pending");
+    }
+    return 0;
 }
 
 static void mod_message(int slot, const char *utf8)
@@ -523,6 +561,7 @@ static CicFwStatus rt_attach(void *context, void *native_app)
         env.leave_fullscreen = mod_leave;
         env.set_message = mod_message;
         env.log = mod_log;
+        env.hmi_page = mod_page;
         env.spawn_logged = cf_log_spawn;
         env.parcel_bytes = cf_hmi_parcel_bytes;
         env.native_app = native_app;
@@ -556,6 +595,7 @@ static CicFwStatus rt_open(void *context)
         int s = g_full;
         cf_mod_event(s, CICFW_MOD_EV_VISIBILITY, 0, 0);
         g_full = -1;
+        g_native_page = 0;
         g_cur = s;
         g_menu.page = CF_PAGE_MODULE;
         cf_mod_event(s, CICFW_MOD_EV_FOCUS, 1, 0);
@@ -586,6 +626,7 @@ static int32_t rt_dispatch(void *context, uint32_t kind, uint32_t id, const void
     (void)context;
     if (kind == CICFW_EV_CAPABILITIES) {
         rt_lock();
+        g_native_cap = (id & CICFW_HOST_CAP_HMI_PAGE) != 0;
         cf_mod_set_capabilities(id);
         rt_unlock();
         return 1;
@@ -610,7 +651,9 @@ static int32_t rt_dispatch(void *context, uint32_t kind, uint32_t id, const void
         /* Teclas del terminalUI (112) y demás IDs reservados: al módulo en pantalla. */
         int32_t r;
         rt_lock();
+        g_page_callback = kind == CICFW_EV_ACTION;
         r = cf_mod_event(g_full >= 0 ? g_full : g_cur, kind, id, parcel);
+        g_page_callback = 0;
         if (g_menu.page == CF_PAGE_MODULE)
             render();
         rt_unlock();
@@ -618,10 +661,18 @@ static int32_t rt_dispatch(void *context, uint32_t kind, uint32_t id, const void
     }
     rt_lock();
     if (g_menu.page == CF_PAGE_MODULE) {
-        if (cf_mod_select(g_cur, cf_hmi_parcel_row(parcel)) == CICFW_SEL_BACK) {
-            g_menu.page = CF_PAGE_APPS;
-            g_cur = -1;
-            scan();
+        int result;
+        g_page_callback = 1;
+        result = cf_mod_select(g_cur, cf_hmi_parcel_row(parcel));
+        g_page_callback = 0;
+        if (result == CICFW_SEL_BACK) {
+            if (g_native_page)
+                mod_leave(g_cur);
+            else {
+                g_menu.page = CF_PAGE_APPS;
+                g_cur = -1;
+                scan();
+            }
         }
         render();
         rt_unlock();

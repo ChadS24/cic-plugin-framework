@@ -167,3 +167,27 @@ inválidos ni los que requieren un CFW más nuevo. BACK del iDrive sale de Apps
 (vuelve a CD/Multimedia): por eso las páginas interiores tienen `« Volver`.
 Validado en IDEmu 2026-12-03: instalar desde USB, repintado automático al acabar
 (`poll done`), abrir la demo LVGL y borrar. `« Volver` solo en tests de host.
+
+## HMI BMW 0.8.5
+
+Instalar juntos bootstrap, XML y runtime. Reiniciar HmiMain tras actualizar.
+ABI 4 aditiva. Antes de leer hmi_page comprobar struct_size con offsetof
+(ver examples/native-demo/native_demo.c), puntero y CICFW_HOST_CAP_HMI_PAGE.
+Solo llamar desde select o event de tipo CICFW_MOD_EV_ACTION del módulo en primer
+plano. La primera llamada abre la página 30, las siguientes reemplazan el contenido.
+Pasar NULL para volver. El retorno 0 significa enviado, -1 indica rechazo local.
+La navegación se difiere hasta salir del callback. FOCUS 1 indica regreso al módulo.
+
+CicFwHmiPageV1 presta título, etiqueta, botón, texto de opción y tres ayudas UTF-8
+durante la llamada. NULL vacía el campo. El adaptador limita cada texto a 95 unidades
+UTF-16 y sustituye los caracteres fuera del BMP. checked controla el radiobutton.
+La lista usa rows/select y Volver. Las acciones BUTTON, RADIO y TOOL1..3 usan
+CICFW_HMI_* (113..117). El plugin decide el nuevo valor al recibir la acción.
+Los tres iconos fijos proceden de referencias de PIM, su aspecto queda por verificar.
+
+El XML reserva la estructura de toolbarHmiState, separator y controles. PluginApp
+expone updateModel para BasicString, DataTableBase y bool en libAppFramework.A.so.
+No se identificó un constructor público de controles en ejecución. HmiMain contiene
+también image, gauge, input, checkbox, chart y locationInput. El gauge de PIM es
+Date. Falta validar tipos, transporte de imágenes y esquemas antes de exponerlos.
+La demo simula pistas y cambios de estado sin reproducir audio.

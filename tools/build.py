@@ -92,7 +92,8 @@ def reserved_ids():
     expect = set(range(v['CF_DATA_FIRST'], v['CF_DATA_FIRST'] + v['CF_DATA_COUNT']))
     if set(data) != expect:
         raise SystemExit(f'reserved.h CF_DATA_TYPES table {sorted(data)} != range {sorted(expect)}')
-    return actions, {v['CF_MODEL_STATUS']}, data
+    start = v['CF_MODEL_NATIVE_FIRST']
+    return actions, {v['CF_MODEL_STATUS']} | set(range(start, start + v['CF_MODEL_NATIVE_COUNT'])), data, v
 
 
 def check_xml(path):
@@ -101,9 +102,29 @@ def check_xml(path):
     root = ET.parse(path).getroot()
     xa = {int(e.get('id')) for e in root.iter('raAction')}
     xm = {int(e.get('id')) for e in root.iter('raDataModel')}
-    actions, models, data = reserved_ids()
+    actions, models, data, ids = reserved_ids()
     xd = {int(e.get('id')): e.get('modelType') for e in root.iter('raDataRequestModel')}
     errs = []
+    state = str(ids['CF_STATE_NATIVE'])
+    event = str(ids['CF_EVENT_TO_NATIVE'])
+    page = root.find(f".//toolbarHmiState[@id='{state}']")
+    link = root.find(f".//actionEvent[@id='{event}']")
+    if page is None or link is None or root.find(
+            f".//hmiAction[@id='{link.get('action')}'][@target='{state}']") is None:
+        errs.append('CFW.xml native page navigation missing')
+    else:
+        radio = str(ids['CF_MODEL_RADIO'])
+        if root.find(f".//raBoolModel[@id='{radio}']") is None or page.find(
+                f"./components/radiobutton[@model='{radio}']") is None:
+            errs.append('CFW.xml native radio missing')
+        refs = {int(e.get(k)) for e in page.iter()
+                for k in ('model', 'textModel', 'tooltipModel') if k in e.attrib}
+        images = {int(e.get('id')) for e in root.iter('imageIdModel')}
+        if refs != (models - {ids['CF_MODEL_STATUS']}) | images | {
+                int(radio), ids['CF_MODEL_APPLIST']}:
+            errs.append('CFW.xml native model bindings invalid')
+        if [b.get('action') for b in page.iter('button')] != ['113','115','116','117']:
+            errs.append('CFW.xml native buttons invalid')
     if xd != data:
         errs.append(f'CFW.xml raDataRequestModel {sorted(set(xd.items()) ^ set(data.items()))} out of sync with reserved.h')
     if xa != actions:
