@@ -20,6 +20,7 @@ No requiere teléfono, PC ni servidor externo durante su funcionamiento.
 
 | Parte | Estado |
 |---|---|
+| [Reproductor de laboratorio](docs/player-lab.md) | Build separado para IDEmu. Controles BMW y pistas simuladas |
 | Laboratorio HLA y HLB | Carga y acciones independientes en IDEmu con XML externo en RAM. Solo build separado |
 | Diseño, contratos, plan | escritos; ver "Lectura" |
 | Contrato bootstrap -> runtime (`include/cicfw/runtime.h`) | implementado, no congelado |

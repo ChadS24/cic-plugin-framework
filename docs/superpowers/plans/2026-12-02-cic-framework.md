@@ -235,3 +235,6 @@ publica las capacidades genéricas; no incorpora diagnosis ni parámetros de mot
 
 - [x] IDEmu. Dos aplicaciones BMW independientes, XML externo en RAM, mismos IDs y acciones aisladas.
 - [ ] Alta desde runtime tras el arranque, baja y reapertura sin reiniciar HmiMain.
+
+- [x] Generador de variantes del reproductor multimedia para IDEmu.
+- [ ] Validar el reproductor con audio y HDD reales.

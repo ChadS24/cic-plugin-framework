@@ -9,6 +9,24 @@ from build_hmi_lab import CASES, HDD, RO, SOURCE, fixture, validate
 
 
 class Lab(unittest.TestCase):
+    def test_player_models(self):
+        from build_player_lab import artwork, icon
+        self.assertEqual(len({icon(k) for k in ('back','next','play','pause')}), 4)
+        root = ET.parse(SOURCE / 'player.xml')
+        page = root.find('.//toolbarHmiState')
+        self.assertEqual(page.get('id'), '10')
+        self.assertEqual([b.get('action') for b in page.findall('toolbarComponents/button')],
+                         ['113', '114', '115'])
+        models = {n.get('id') for n in root.find('pluginApp/models')}
+        actions = {n.get('id') for n in root.find('pluginApp/actions')}
+        for node in page.iter():
+            if 'model' in node.attrib:
+                self.assertIn(node.get('model'), models)
+            if 'action' in node.attrib:
+                self.assertIn(node.get('action'), actions)
+        self.assertEqual(root.find('.//raGaugeModel').get('modelType'), 'Progress')
+        self.assertTrue(artwork().startswith(bytes.fromhex('89504e470d0a1a0a')))
+
     def test_isolated_paths_and_shared_actions(self):
         for case, external in CASES.items():
             seen = set()

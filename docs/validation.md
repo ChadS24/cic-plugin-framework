@@ -63,3 +63,7 @@ En CIC abrir Demo native > Probar HMI BMW. Comprobar lista, controles, ayudas,
 cambio de pista, pausa, repetición y vuelta por Volver y por Back. Reabrir y comprobar
 que Pantalla completa conserva sus teclas. Contrastar acciones 113..117 y pista
 en el log del plugin. Una llamada enviada no acredita el resultado visual.
+
+## Reproductor de laboratorio
+
+[Variantes y resultados en IDEmu](player-lab.md). Los tests host comprueban referencias XML y generación del PNG. Registrar por separado aparición en el menú, imagen, posición, respuesta del botón y cambio de pista.

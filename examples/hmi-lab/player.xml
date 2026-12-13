@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<pluginApps>
+  <pluginApp applicationType="Multimedia" applicationWeight="0" text="Musica">
+    <actions>
+      <raAction id="113"/><raAction id="114"/><raAction id="115"/><raAction id="116"/><raAction id="117"/>
+    </actions>
+    <models>
+      <raDataModel id="101"/><raDataModel id="102"/><raDataModel id="103"/>
+      <raDataModel id="104"/>
+      <raGaugeModel id="105" modelType="Progress" min="0" max="100" value="32" increment="1"/>
+      <raImageModel id="106"/>
+      <imageIdModel id="120" imageId="56992" preinst="TRUE"/>
+      <imageIdModel id="121" imageId="57350" preinst="TRUE"/>
+      <imageIdModel id="122" imageId="56991" preinst="TRUE"/>
+    </models>
+    <hmiStates>
+      <toolbarHmiState id="10" text="Reproductor">
+        <components>
+          <label id="11" model="101"/>
+          <label id="12" model="102"/>
+          <label id="13" model="103"/>
+          <gauge id="14" model="105" action="116" textModel="103"/>
+          <button id="15" model="104" action="117"/>
+          <image id="16" model="106"/>
+        </components>
+        <toolbarComponents>
+          <button id="20" action="113" model="120"/>
+          <button id="21" action="114" model="121"/>
+          <button id="22" action="115" model="122"/>
+        </toolbarComponents>
+      </toolbarHmiState>
+    </hmiStates>
+    <events/>
+  </pluginApp>
+</pluginApps>

@@ -10,6 +10,7 @@ namespace bmw {
 class IDispatcher;
 class Bundle;
 class Parcel;
+class Image;
 
 template <class T> class BasicString {
 public:
@@ -35,6 +36,8 @@ public:
     /* (componente/hmiState, tipo de evento): tipo 1 = foco del estado (ref. NBT). */
     void addHandler(unsigned, unsigned, const Delegate<bool, const Parcel &, void, void, void> &);
     void updateModel(unsigned, const char *);
+    void updateModel(unsigned, int);
+    void updateModel(unsigned, const Image &);
 private:
     /* Sobredimensionado a propósito: NO es el tamaño real de la clase nativa. */
     unsigned int reserved[128];
