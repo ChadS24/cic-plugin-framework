@@ -1,6 +1,6 @@
 # SDK3: aplicaciones gráficas externas
 
-CFW 0.7, ABI de framework 3, módulo ABI V1 sin cambio de offsets previos.
+Base histórica de CFW 0.7, ABI de framework 3 y módulo V1. Consultar el [historial](../historial.md) para las ampliaciones de 0.8.3 a 0.8.5.
 Estado: tests host y build SH4; no prueba de emulador/vehículo de estas novedades.
 
 ## Consumo y propiedad

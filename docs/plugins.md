@@ -54,20 +54,18 @@ se añadirán como claves nuevas cuando exista un caso real.
 | `exec` | proceso propio lanzado por el runtime | demos LVGL, herramientas, servicios | aislado: si cae, HmiMain sigue |
 | `native` | `.so` cargado en HmiMain por el runtime | apps que necesitan menú, terminalUI, eventos o datos del coche (AA) | un fallo puede reiniciar el CIC; solo plugins de confianza |
 
-`native` usa el contrato `include/cicfw/module.h` (V1, ABI de framework 2; solo
-tests de host). El `.so` exporta `cicfw_module_query` y devuelve `CicFwModuleV1`:
-
-Actualización CFW0.6: ABI de framework3 añade campos públicos al host sin cambiar
-los offsets anteriores ni el ABI mayor de módulo. Apps gráficas externas deben
-declarar `min_framework=3` y comprobar capacidades/tamaño de host. Ver
-[SDK3](sdk/gfx-input.md); módulos anteriores con mínimo2 siguen admitidos.
+El módulo `native` exporta `cicfw_module_query` y devuelve `CicFwModuleV1`.
+El contrato V1 aparece en la ABI de framework 2. La ABI 3 añade gráficos y
+entrada, la 4 centraliza logs y procesos hijos. La página BMW llegó en 0.8.5
+sin cambiar el número de ABI. Ver [compatibilidad](historial.md) y comprobar
+tamaño y capacidades del host antes de usar extensiones.
 
 | Función | Cuándo |
 |---|---|
-| `init(host, &self)` | primera apertura (o tras borrarlo y reinstalar la misma versión) |
+| `init(host, &self)` | autoarranque o primera apertura (o tras borrarlo y reinstalar la misma versión) |
 | `rows(self, rows, max)` | cada repintado de su página; el runtime añade `« Volver` |
 | `select(self, fila)` | fila pulsada; `CICFW_SEL_BACK` vuelve a Apps |
-| `event(self, kind, id, parcel)` | teclas del terminalUI (acción 112), datos 230..243, `FOCUS` al volver de pantalla completa |
+| `event(self, kind, id, parcel)` | acciones 112–117, teclas y visibilidad normalizadas, datos 230..243, `FOCUS` al volver de pantalla completa |
 | `shutdown(self)` | al borrar el plugin o cerrar el runtime |
 
 Servicios del runtime (`CicFwHostV1`): `refresh` (cualquier hilo), `enter_fullscreen`
@@ -88,17 +86,18 @@ desde aquí.
 
 Para servicios que deben correr sin abrir el menú (autoconexión de AA). El bootstrap
 crea un hilo en factory que espera 10 s y pide con `PluginApp::post` una carga del
-runtime sin `open` en el hilo HMI; si falta el HDD reintenta cada 5 s (3 min como
-máximo). Al hacer `attach`, el runtime llama `init` de cada native con
-`autostart=1`; abrirlo después desde Apps solo pinta su página. Sin `post` en el
-perfil, solo se carga al entrar en Apps.
+runtime sin `open` en el hilo HMI; si falta el HDD reintenta cada 5 s (hasta 36 reintentos). Tras el primer aviso de capacidades
+del bootstrap, incluso si vale cero, el runtime intenta abrir los módulos native
+compatibles con `autostart=1`. Volver a abrir uno ya iniciado reutiliza la instancia.
+Sin `post` la carga depende de entrar en Apps.
 
 Salvaguardas contra un bucle de reinicios por un módulo roto:
 
-- Archivo vacío `cicfw-noautostart` en la raíz del USB: no se arranca ninguno.
+- Archivo vacío `cicfw-noautostart` en la raíz del USB: se omite el autoarranque si el fichero está visible en `/fs/usb0` o `/fs/usb1` durante la comprobación. La apertura manual sigue disponible.
 - `cicfw/autostart.fail` cuenta arranques con autoarranque que no llegaron a 2 min
   estables. Con 2 seguidos se desactiva; la etiqueta de Apps lo avisa. Instalar,
   actualizar o borrar cualquier plugin (`pkg.sh`) borra la cuenta.
+- Es un contador global. No identifica qué módulo falló. Si no se puede programar el temporizador, se elimina el contador para evitar un bloqueo artificial. Buscar `autostart` en `framework.log` y correlacionar el ID con el log del plugin.
 
 Pendiente de emulador/coche: que `post` desde un hilo propio funcione antes de
 entrar en Apps, y qué hace `enter_fullscreen` si se pide fuera de la pantalla Apps.

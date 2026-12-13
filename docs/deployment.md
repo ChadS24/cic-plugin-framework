@@ -1,6 +1,6 @@
-# Instalación y recuperación propuestas
+# Instalación y recuperación de CFW
 
-Para el paquete 0.8.5 seguir la [guía operativa](hmi-validation.md). Las tareas iniciales que siguen documentan fases anteriores.
+Consultar la [guía operativa de 0.8.5](hmi-validation.md) y el [historial](historial.md) antes de usar un paquete antiguo.
 
 ## Coding para la integración HMI
 
@@ -21,29 +21,20 @@ posterior `vAKTIV`. Se aplicó antes de arrancar HmiMain mediante una imagen de
 arranque temporal; después se restauró la imagen original del emulador. Esto no
 demuestra escritura válida, firma, persistencia ni recuperación de coding en coche.
 
-## Flash, una vez
+## Flash y carga
 
-```text
-/mnt/EFS_RO/Hmi/data/ro/Plugins/CFW/
-  CFW.manifest
-  CFW.xml
-  CFW.so
-```
+En `/mnt/EFS_RO/Hmi/data/ro/Plugins/CFW/` se instalan `CFW.so`, `CFW.xml` y
+`CFW.manifest`. El manifiesto usa la vista `/usr/Hmi/data/ro/Plugins/CFW/`.
+El gestor proporciona un [conector local](abi/hmi-plugin-resources.md) a la aplicación.
+El recibo 0.8.5 suma 11 796 bytes. Comprobar el espacio real aparte.
 
-El manifiesto (`packaging/flash/CFW.manifest`) usa rutas absolutas
-`/usr/Hmi/data/ro/Plugins/CFW/` (HmiMain resuelve contra getRo(), no /mnt/EFS_RO)
-y la dependencia `pluginAppConnector` MOST/0 copiada de AAP; su necesidad para una
-app no-AA está sin verificar. La flash ocupa hoy 8753 B (recibo de build, no df real).
-No importar Etch ni rutas ID5 del NBT. La variante con override ro requiere
-comprobar la ubicación real del descriptor y manifiesto antes de instalar.
+El bootstrap abre `/mnt/hbdebug/cicfw/runtime.so` al recibir foco de Apps
+o solicita su carga diferida. Ver [autoarranque](plugins.md#autoarranque-autostart1).
+El selector de versiones del runtime quedó como propuesta. El selector `active`
+vigente pertenece a cada plugin.
 
-## Tarea 1 (prueba de coche, provisional)
+## Evidencia histórica de carga
 
-El bootstrap carga la ruta fija `/mnt/hbdebug/cicfw/runtime.so` al recibir el foco
-del estado Apps (sin botones; Abrir 101 sigue registrado pero sin botón) y, en
-segundo plano, 10 s después de crear el plugin (reintentos cada 5 s mientras falte
-el HDD; ver [plugins](plugins.md), "Autoarranque"). El
-selector `active`/`releases` de abajo sustituirá esa ruta en Tarea 3.
 Historial en IDEmu: el runtime se cargó sin reiniciar HmiMain tras aportar las rutas,
 `attach` una vez y `open` repetido; el runtime rellena la lista `raListModel` 103 y
 recibe la fila elegida (Parcel `u16 acción + u32 fila`). Rutas respaldadas en RAM o
@@ -51,12 +42,9 @@ en `/mnt/HBpersistence` (esto último rompe la NOR emulada con archivos grandes)
 valida un HDD ni su persistencia. Recetas en `out/prepare_*_test_boot.py` (enganche
 temporal de coding; restaurar `ifs.bin` después).
 
-Contenido a instalar: `out/pkg/flash/CFW/*` en flash; `out/pkg/hdd/cicfw/runtime.so`
-y `pkg.sh` en `/mnt/hbdebug/cicfw/`; plugins en el USB bajo `/plugins/<id>/`
-(formato y operaciones en [plugins](plugins.md)). El USB de prueba llevará dos XML:
-completo (14 data request models) y seguro (sin los 4 tipos solo vistos en el
-binario: acceleration, mileage_in_km, tankrange, vin), por si HmiMain rechaza el
-completo y `Apps` no aparece en el menú (XML seguro: pendiente).
+El XML reducido mencionado en los planes iniciales no se distribuye.
+La versión actual incluye una descripción compartida con 14 modelos de petición
+de datos. La carga histórica de la lista no valida el nuevo estado 30.
 
 ## Instalador USB
 
@@ -68,22 +56,27 @@ Fuente: `packaging/installer/copie_scr.plain.sh`; `build.py` genera `out/pkg/usb
 ```text
 copie_scr.sh        instalador codificado
 LEEME.TXT
-CFW/                CFW.so CFW.xml CFW.manifest runtime.so pkg.sh cfwtool cfwsplash
+CFW/                CFW.so CFW.xml CFW.manifest runtime.so pkg.sh cfwtool y splash opcional
+                    libcicfw-gfx.so libcicfw-lvgl8.so.1 libcicfw-ui.so.1 LVGL-LICENCE.txt
 plugins/            lvgl-demo, native-demo (se instalan luego desde Apps)
 ```
 
-Pasos: copia `runtime.log`, `pkg.status` y `autostart.fail` al USB (`CFWLOGS/`);
-instala solo lo que difiere (comparación byte a byte con `cfwtool verify`, copia
-`.new`, verificación y `mv`): `runtime.so` y `pkg.sh` en `/mnt/hbdebug/cicfw`, `CFW.*`
+Al insertar el USB se exportan los logs y, si existen, `pkg.status` y
+`autostart.fail`. Con `CFW/logs_only` el proceso termina aquí. La instalación
+compara los archivos con `cfwtool verify`, copia y verifica los cambios en HDD
+(incluidas las bibliotecas compartidas y licencia indicadas abajo) y coloca `CFW.*`
 en `/mnt/EFS_RO/Hmi/data/ro/Plugins/CFW` (remontando la flash rw y de nuevo ro) y
 `CFW.xml`/`.manifest` en `/mnt/hbuser/*/ro/Plugins/CFW` si existe. Antes de cambiar
 la flash comprueba `df -k` (mínimo 64 KiB libres; sin df legible sigue con aviso) y
 guarda la versión anterior en `CFWBACKUP/<n>/`. Reinicia (`cfwtool sysreboot`) solo
 si algo cambió. Informe: `CFWINSTALL.TXT` en el USB. No toca AAP ni otros plugins.
 
-Desinstalar: archivo vacío `CFW/uninstall` en el USB (copia de seguridad, borra
-flash, alt y runtime; conserva `apps/` salvo que exista también `CFW/uninstall_apps`).
-Requiere REMOTE_HMI activo, igual que AAPlugin.
+Para retirar CFW, el marcador `CFW/uninstall` solicita copia de la flash previa
+y retirada de flash, copia alternativa y runtime. Por defecto conserva apps,
+datos y logs. **Añadir también `CFW/uninstall_apps` elimina todo el directorio
+`/mnt/hbdebug/cicfw/`**, incluidos los datos persistentes y registros. La copia
+de flash no los recupera. Revisar `CFWINSTALL.TXT` y los indicadores de error
+aunque se produzca un reinicio.
 
 Pantalla de progreso: `CFW/cfwsplash` es el binario LVGL (`cicfw-gfx`) en modo
 `--progress /tmp/cfw_progress --owner /tmp/cfwsplash.owner`, sobre el layermanager
@@ -96,34 +89,32 @@ splash y script con un splash falso).
 
 ## HDD
 
-```text
+```
 /mnt/hbdebug/cicfw/
-  runtime.so                     # hoy ruta fija (Tarea 1)
-  pkg.sh, pkg.status, pkg.lock   # instalador de plugins
-  active                         # futuro: ID release, leído antes de cargar runtime
-  releases/0.1.0/libcicfw.so     # futuro
-  apps/<id>/active               # versión activa del plugin
-  apps/<id>/<version>/plugin.ini # copia de /plugins/<id> del USB
-  apps/<id>/<version>/...        # ejecutable (exec) o .so (native)
-  services/
-  config/
-  logs/
+  runtime.so
+  libcicfw-gfx.so
+  libcicfw-lvgl8.so.1
+  libcicfw-ui.so.1
+  LVGL-LICENCE.txt
+  pkg.sh
+  pkg.status, pkg.lock            estado y bloqueo de operaciones
+  autostart.fail                  contador temporal de arranques
+  apps/<id>/active                versión seleccionada
+  apps/<id>/<version>/plugin.ini  junto al ejecutable o biblioteca del plugin
+  data/<id>/                      almacenamiento independiente de la versión
+  logs/framework.log
+  logs/<id>/plugin.log
 ```
 
-No escribir PRG ni logs en flash. Logs HDD desactivados por defecto y limitados
-cuando se activan. Configuración separada de directorios de release inmutables.
+El runtime inicia el logger al hacer attach. Los ficheros acumulan sesiones.
+El instalador exporta `CFWLOGS/framework.log` y `CFWLOGS/<id>/plugin.log`.
+Solo si falta el log moderno del framework busca el antiguo `runtime.log`.
+Los destinos se reutilizan. Archivar cada recogida antes de repetirla.
 
-Instalación: obtener df actual, identificar particiones, inventariar archivos y hacer
-backup; verificar capacidad y margen real; copiar paquete, verificar lectura/hash y
-remontar RO. No borrar archivos BMW ni el plugin AA para obtener espacio.
+## Recuperar una instalación
 
-Actualizar runtime: preparar release nuevo, verificar hashes/ABI/arquitectura,
-escribir active.tmp, cerrar y renombrar a active dentro del mismo filesystem;
-sincronizar con las primitivas disponibles en QNX y verificar readback. Reiniciar HMI.
-La atomicidad frente a pérdida eléctrica debe ensayarse; rename no garantiza por sí
-solo durabilidad. La versión ya cargada se mantiene hasta el reinicio.
-
-Rollback: restaurar active anterior y reiniciar. Si falta HDD o runtime: UI básica
-local; restaurar desde USB sin reinstalar flash. Para retirar el framework: restaurar
-el inventario previo de su directorio CFW y reiniciar, conservando el resto de plugins.
-Todos estos pasos son procedimientos propuestos, no un instalador ejecutable.
+Si un módulo impide el arranque, usar el [bloqueo de autoarranque](plugins.md#autoarranque-autostart1).
+Si falla una actualización, conservar el informe y la copia de flash. Verificar
+por separado HDD, flash y copia alternativa. El instalador puede haber actualizado
+el HDD antes del fallo de flash. Seguir el [procedimiento de recuperación](hmi-validation.md#fallo-de-actualización).
+No mezclar el XML de una versión con el bootstrap de otra.

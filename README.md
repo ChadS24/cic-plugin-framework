@@ -8,6 +8,8 @@ No requiere teléfono, PC ni servidor externo durante su funcionamiento.
 
 ## Guía de CFW 0.8.5
 
+[Historial de versiones, migración y pruebas por subsistema](docs/historial.md)
+
 - [Arquitectura, recorrido de una acción, API, ejemplo y compatibilidad](docs/hmi-native.md)
 - [Evidencia SH4 y plan para XML independiente por plugin](docs/abi/hmi-plugin-resources.md)
 - [Compilación, instalación, prueba, logs y recuperación](docs/hmi-validation.md)
@@ -135,10 +137,9 @@ Ver [uso, ABI gráfica y pendientes reales](docs/gfx-lvgl.md).
   flash como XML **genérico reservado**, nunca uno por app.
 - El bootstrap registra en la factory todos los handlers (trampolines); el runtime
   nunca llama a `addHandler`.
-- Módulos en dos niveles: **SDK** (solo API C, portable) y **nativo** de confianza
-  (`CICFW_CAP_NATIVE` + perfil HmiMain exacto). Ninguno está aislado: corren dentro
-  de HmiMain. Hoy existen dos tipos de plugin: `exec` (proceso aparte) y `native`
-  (`.so` en HmiMain, `module.h`); ver [plugins](docs/plugins.md).
+- `exec` se ejecuta en un proceso aparte. `native` comparte HmiMain y requiere
+  confianza. Los dos niveles de acceso nativo del diseño inicial quedaron
+  como propuesta. Ver [contratos](docs/sdk/contracts.md).
 - Gráficos propios: proceso aparte con LVGL sobre el layermanager (ruta ya probada en
   coche por el splash del instalador AA).
 - Android Auto (`cic-aa-plugin`) no se modifica en este trabajo; su port será un

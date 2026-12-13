@@ -91,23 +91,18 @@ a la vez; `refresh` se acepta desde cualquier hilo. Las filas se publican en la
 lista reservada 103 y la pantalla completa es el terminalUI reservado 20: el módulo
 no recibe IDs BMW arbitrarios. Una instancia por app.
 
-## Niveles de módulo
+## Confianza y aislamiento
 
-Ver diseño, "Niveles de módulo y modelo de confianza". En el descriptor de módulo:
-- Sin `CICFW_CAP_NATIVE`: el módulo solo usa `CicFwHostV1`. El runtime no le
-  entrega handles BMW.
-- Con `CICFW_CAP_NATIVE`: el descriptor incluye perfil HmiMain requerido. Si no
-  coincide con el detectado, estado incompatible y ningún callback. El runtime le da
-  el handle nativo prestado; el módulo restaura todo parche en close/destroy.
-- Ninguno de los dos está aislado: un módulo cargado tiene el acceso de HmiMain.
-  Solo módulos propios revisados. V1 implementa `type=native` con un único nivel:
-  todo módulo native recibe `native_app`; `CICFW_CAP_NATIVE` y el perfil HmiMain
-  quedan para cuando exista un caso real (AA).
+En V1 todos los módulos `native` reciben `native_app` como puntero opaco
+prestado. Se ejecutan dentro de HmiMain. Cargar solo módulos de confianza.
+La separación por `CICFW_CAP_NATIVE` y perfil HmiMain pertenece al diseño
+inicial y no constituye una comprobación del cargador actual.
+
 ## Datos y propiedad
 
 - API C con enteros de ancho fijo y estructuras con tamaño explícito.
 - Handles opacos; ningún contenedor STL o clase BMW cruza la frontera.
-- UTF-8 con longitud explícita y límites; host copia al aceptar contenido UI.
+- Texto UTF-8 terminado en NUL dentro de los límites del campo; host copia al aceptar contenido UI.
 - Quien asigna memoria la libera en su lado. No devolver char* que deba liberar el otro.
 - Los callbacks reciben datos prestados válidos solo durante la llamada.
 - Estados distintos: OK, no disponible, incompatible, inválido, ocupado y error interno.
@@ -118,7 +113,7 @@ Ver diseño, "Niveles de módulo y modelo de confianza". En el descriptor de mó
 `apps/<id>/<version>/plugin.ini` usa formato INI pequeño (ver [plugins](../plugins.md)):
 id, nombre, versión, tipo, `exec`/`lib` y `min_framework`. Solo se acepta un basename local;
 se rechazan rutas absolutas, `..`, duplicados y metadatos demasiado grandes.
-`apps/<id>/active` selecciona versión. El ELF solo se carga al abrir la app.
+`apps/<id>/active` selecciona versión. El ELF native se carga por autoarranque o al abrir la app.
 Metadatos y archivos de activación tienen límites antes de leer/asignar memoria.
 Los límites concretos se congelan con fixtures de la tarea de catálogo.
 
@@ -126,7 +121,7 @@ V1 no ofrece unload en caliente. Versiones incompatibles aparecen como no dispon
 sin invocar sus callbacks. Los fallos durante dlopen de ELF válido y código de terceros
 no están aislados; solo módulos propios revisados.
 
-## Servicios
+## Servicios propuestos
 
 Proceso externo comunicado por IPC local. El módulo UI nunca espera una respuesta
 de diagnóstico en el hilo HMI. Protocolo con versión, longitud máxima y request ID;
