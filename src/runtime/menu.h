@@ -36,7 +36,7 @@
 #define CF_MARK_UPDATE "\xe2\x80\xa2 " /* • */
 
 typedef struct CfMenu {
-#ifdef CF_ROUTE_LAB
+#ifdef CF_ROUTES
     const char *target;
 #endif
     int page;

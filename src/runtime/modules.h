@@ -39,7 +39,7 @@ typedef struct CfModEnv {
 } CfModEnv;
 
 void cf_mod_set_env(const CfModEnv *env);
-#ifdef CF_ROUTE_LAB
+#ifdef CF_ROUTES
 void cf_mod_bind_app(void *app);
 #endif
 void cf_mod_set_capabilities(uint32_t capabilities);

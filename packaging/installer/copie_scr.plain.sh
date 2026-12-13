@@ -10,6 +10,9 @@
 #       HDD   /mnt/hbdebug/cicfw : runtime.so pkg.sh
 #       flash /mnt/EFS_RO/Hmi/data/ro/Plugins/CFW : CFW.so CFW.xml CFW.manifest
 #       alt   /mnt/hbuser/*/ro/Plugins/CFW (si existe) : CFW.xml CFW.manifest
+#       entradas por plugin: Plugins/R00..R03 en la sección BMW de su plugin.ini
+#       (menu=), para las apps instaladas en el HDD y las de USB plugins/;
+#       routes.ini en el HDD asocia cada entrada a su ID.
 #     Antes de cambiar la flash guarda la versión anterior en el USB (CFWBACKUP/).
 #  3. Con CFW/uninstall en el USB: desinstala (flash, alt y runtime; las apps de
 #     /mnt/hbdebug/cicfw/apps se conservan salvo que exista CFW/uninstall_apps).
@@ -17,7 +20,7 @@
 # Informe solo en el USB: CFWINSTALL.TXT. No toca AAP ni ningún otro plugin.
 # Progreso en pantalla con CFW/cfwsplash (cicfw-gfx --progress, LVGL sobre el
 # layermanager, como aapsplash): lee /tmp/cfw_progress y se cierra solo.
-# Los plugins (USB /plugins/<id>) se instalan después desde el menú Apps.
+# Los plugins (USB /plugins/<id>) se instalan después desde Ajustes > Ajustes CFW.
 PATH=/bin:/usr/bin:/sbin:/usr/sbin:/opt/bin:/mnt/EFS_RO/opt/bin:/mnt/EFS_RO/bin:/proc/boot
 export PATH
 umask 022
@@ -35,6 +38,7 @@ SPL=/tmp/cfwsplash
 SPLOWN=/tmp/cfwsplash.owner
 SPLPID=
 MIN_FREE_KB=64
+SLOTS="R00 R01 R02 R03"
 [ -d "$PAY" ] || exit 0
 echo "CFW installer @VERSION@" > "$LOG" || exit 80
 exec >> "$LOG" 2>&1
@@ -130,6 +134,20 @@ inst() {
 rw() { mount -uw "$EFS" || mount -u -w /dev/fs0p3 "$EFS"; }
 ro() { flush; mount -ur "$EFS" || mount -u -r /dev/fs0p3 "$EFS"; flush; }
 
+# efs_free: FREE = KiB libres en la flash (vacío si df no se puede leer).
+efs_free() {
+ FREE=
+ df -k "$EFS" > /tmp/cfw_df 2>/dev/null
+ while read A B C D E; do
+  case "$D" in
+   *[!0-9]*|"") ;;
+   *) FREE=$D;;
+  esac
+ done < /tmp/cfw_df
+ rm -f /tmp/cfw_df
+ echo "EFS_FREE_KB ${FREE:-?}"
+}
+
 # backup: copia la carpeta CFW actual de la flash al USB (CFWBACKUP/<n>/) una vez
 # por estado: si la última copia es idéntica no repite.
 backup() {
@@ -166,13 +184,22 @@ if [ -f "$PAY/uninstall" ]; then
   ro
   CHANGED=1
  fi
- for ALT in "$HBUSER"/*/ro/Plugins; do
-  [ -d "$ALT/CFW" ] || continue
-  rm -f "$ALT/CFW"/CFW.* && rmdir "$ALT/CFW" && echo "ALT_REMOVED $ALT/CFW"
+ for R in $SLOTS; do
+  [ -d "$PLUG/$R" ] || continue
+  rw || { echo REMOUNT_RW_FAIL; break; }
+  rm -f "$PLUG/$R"/* && rmdir "$PLUG/$R" && echo "SLOT_REMOVED $R" || echo "SLOT_REMOVE_FAILED $R"
+  ro
   CHANGED=1
  done
+ for ALT in "$HBUSER"/*/ro/Plugins; do
+  for R in CFW $SLOTS; do
+   [ -d "$ALT/$R" ] || continue
+   rm -f "$ALT/$R"/* && rmdir "$ALT/$R" && echo "ALT_REMOVED $ALT/$R"
+   CHANGED=1
+  done
+ done
  if [ -d "$DIR" ]; then
-  rm -f "$DIR/runtime.so" "$DIR/libcicfw-gfx.so" "$DIR/libcicfw-lvgl8.so.1" "$DIR/libcicfw-ui.so.1" "$DIR/LVGL-LICENCE.txt" "$DIR/pkg.sh" "$DIR/pkg.lock" "$DIR/pkg.status" "$DIR/autostart.fail" && echo "RUNTIME_REMOVED"
+  rm -f "$DIR/runtime.so" "$DIR/libcicfw-gfx.so" "$DIR/libcicfw-lvgl8.so.1" "$DIR/libcicfw-ui.so.1" "$DIR/LVGL-LICENCE.txt" "$DIR/pkg.sh" "$DIR/pkg.lock" "$DIR/pkg.status" "$DIR/autostart.fail" "$DIR/routes.ini" && echo "RUNTIME_REMOVED"
   if [ -f "$PAY/uninstall_apps" ]; then
    rm -rf "$DIR" && echo "APPS_REMOVED"
   else
@@ -213,16 +240,7 @@ for S in so xml manifest; do "$V" verify "$TARGET/CFW.$S" "$PAY/CFW.$S" || PCHG=
 if [ "$PCHG" = 1 ]; then
  # Espacio: la flash del CIC suele ir al 99 %. Sin df legible se sigue con aviso.
  # Sin case dentro de $( ): el pdksh del CIC no lo parsea (syntax error `;;').
- FREE=
- df -k "$EFS" > /tmp/cfw_df 2>/dev/null
- while read A B C D E; do
-  case "$D" in
-   *[!0-9]*|"") ;;
-   *) FREE=$D;;
-  esac
- done < /tmp/cfw_df
- rm -f /tmp/cfw_df
- echo "EFS_FREE_KB ${FREE:-?}"
+ efs_free
  if [ -n "$FREE" ] && [ "$FREE" -lt "$MIN_FREE_KB" ]; then
   echo "EFS_FULL_NO_CHANGE (necesita $MIN_FREE_KB KiB)"; flush; exit 87
  fi
@@ -249,12 +267,108 @@ else
  echo PLUGIN_SAME
 fi
 
+# ---- 2d. entradas por plugin (R00..R03) ----
+# Una entrada BMW por app, en la sección de su plugin.ini (menu=; Apps o vacío =
+# Multimedia). Fuentes: apps del HDD y USB plugins/. Sin sed en el CIC: cfwtool tmpl.
+prog "70 ENTRADAS DE APPS"
+WANT=/tmp/cfwslots
+rm -rf "$WANT"; mkdir "$WANT" || { echo NO_TMP_SLOTS; flush; exit 88; }
+: > "$WANT/routes.ini"
+SEEN=" "
+NSLOT=0
+add_slot() {
+ PID=; PNAME=; PMENU=
+ while IFS='=' read K VAL; do
+  case "$K" in
+   id) PID=$VAL;;
+   name) PNAME=$VAL;;
+   menu) PMENU=$VAL;;
+  esac
+ done < "$1"
+ PID=${PID%%[!a-z0-9-]*}
+ [ -n "$PID" ] && [ -n "$PNAME" ] || { echo "SLOT_SKIP_BAD_INI $1"; return 0; }
+ case "$SEEN" in *" $PID "*) return 0;; esac
+ case "$PMENU" in
+  VehicleInformation*) PMENU=VehicleInformation;;
+  Settings*) PMENU=Settings;;
+  Navigation*) PMENU=Navigation;;
+  Radio*) PMENU=Radio;;
+  Phone*) PMENU=Phone;;
+  OnlineServices*) PMENU=OnlineServices;;
+  Addressbook*) PMENU=Addressbook;;
+  *) PMENU=Multimedia;;
+ esac
+ if [ "$NSLOT" -ge 4 ]; then echo "SLOT_LIMIT $PID (max 4 entradas; abrir desde Ajustes CFW)"; return 0; fi
+ R=R0$NSLOT
+ NSLOT=$((NSLOT + 1))
+ SEEN="$SEEN$PID "
+ mkdir "$WANT/$R" &&
+ cp "$PAY/$R.so" "$WANT/$R/$R.so" &&
+ "$V" tmpl "$PAY/slot.xml" "$WANT/$R/$R.xml" "$PMENU" "$PNAME" "$R" &&
+ "$V" tmpl "$PAY/slot.manifest" "$WANT/$R/$R.manifest" "$PMENU" "$PNAME" "$R" || {
+  echo "SLOT_BUILD_FAIL $PID"; flush; exit 88; }
+ echo "$R=$PID" >> "$WANT/routes.ini"
+ echo "SLOT $R $PMENU $PID"
+}
+for A in "$DIR"/apps/*/active; do
+ [ -f "$A" ] || continue
+ read VER < "$A"
+ VER=${VER%%[!A-Za-z0-9._-]*}
+ [ -f "${A%/active}/$VER/plugin.ini" ] && add_slot "${A%/active}/$VER/plugin.ini"
+done
+for I in "$USB"/plugins/*/plugin.ini; do
+ [ -f "$I" ] && add_slot "$I"
+done
+SCHG=0
+for R in $SLOTS; do
+ if [ -d "$WANT/$R" ]; then
+  for S in so xml manifest; do "$V" verify "$PLUG/$R/$R.$S" "$WANT/$R/$R.$S" || SCHG=1; done
+ elif [ -d "$PLUG/$R" ]; then
+  SCHG=1
+ fi
+done
+if [ "$SCHG" = 1 ]; then
+ efs_free
+ if [ -n "$FREE" ] && [ "$FREE" -lt $((MIN_FREE_KB + 12 * NSLOT)) ]; then
+  echo "EFS_FULL_NO_SLOTS (apps solo desde Ajustes CFW)"
+ elif rw; then
+  OK=1
+  for R in $SLOTS; do
+   if [ -d "$WANT/$R" ]; then
+    mkdir -p "$PLUG/$R" || OK=0
+    for S in so xml manifest; do
+     [ "$OK" = 1 ] || break
+     cp "$WANT/$R/$R.$S" "$PLUG/$R/.$R.$S.new" && chmod 555 "$PLUG/$R/.$R.$S.new" &&
+     mv -f "$PLUG/$R/.$R.$S.new" "$PLUG/$R/$R.$S" && "$V" verify "$PLUG/$R/$R.$S" "$WANT/$R/$R.$S" || OK=0
+    done
+   elif [ -d "$PLUG/$R" ]; then
+    rm -f "$PLUG/$R"/* && rmdir "$PLUG/$R" && echo "SLOT_REMOVED $R" || OK=0
+   fi
+  done
+  ro
+  if [ "$OK" = 1 ]; then echo SLOTS_INSTALLED; else echo "SLOTS_WRITE_FAILED"; ls -l "$PLUG"; fi
+  CHANGED=1
+ else
+  echo "REMOUNT_RW_FAIL_NO_SLOTS"
+ fi
+else
+ echo SLOTS_SAME
+fi
+inst "$WANT/routes.ini" "$DIR/routes.ini" 644 || echo ROUTES_WRITE_FAILED
+
 prog "85 COMPROBANDO"
 # ---- 2c. HmiMain alternativo en /mnt/hbuser (lee manifiestos de su propio ro) ----
 for ALT in "$HBUSER"/*/ro/Plugins; do
  [ -d "$ALT" ] || continue
  mkdir -p "$ALT/CFW" || { echo "ALT_DIR_FAIL $ALT"; continue; }
  for S in xml manifest; do inst "$PAY/CFW.$S" "$ALT/CFW/CFW.$S" 644; done
+ for R in $SLOTS; do
+  if [ -d "$WANT/$R" ]; then
+   mkdir -p "$ALT/$R" && for S in xml manifest; do inst "$WANT/$R/$R.$S" "$ALT/$R/$R.$S" 644; done
+  elif [ -d "$ALT/$R" ]; then
+   rm -f "$ALT/$R"/* && rmdir "$ALT/$R" && echo "ALT_REMOVED $ALT/$R"; CHANGED=1
+  fi
+ done
  ls -l "$ALT/CFW"
 done
 ls -l "$TARGET" "$DIR"

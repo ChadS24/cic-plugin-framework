@@ -55,7 +55,7 @@ def build(work, entries):
 
     def compile_c(src):
         obj = work / (Path(src).stem + '.o')
-        t.run('ntosh-gcc-3.3.5', CFLAGS + ['-DCF_ROUTE_LAB', '-c', ROOT / src, '-o', obj])
+        t.run('ntosh-gcc-3.3.5', CFLAGS + ['-DCF_ROUTES', '-c', ROOT / src, '-o', obj])
         return obj
 
     rt = link(t, work / 'routes.so', 'routes.so', [compile_c(s) for s in RUNTIME_SOURCES], [])
@@ -67,8 +67,9 @@ def build(work, entries):
     for name, menu, title, target in entries:
         obj = work / (name + '.o')
         config = work / (name + '.h')
-        config.write_text('#define CF_TARGET "' + target + '"\n', encoding='ascii')
-        t.run('ntosh-g++-3.3.5', CXXFLAGS + ['-DCF_ROUTE_LAB', '-include', config,
+        config.write_text('#define CF_TARGET "' + target + '"\n'
+                          '#define CF_RUNTIME_PATH "' + HDD + '/routes.so"\n', encoding='ascii')
+        t.run('ntosh-g++-3.3.5', CXXFLAGS + ['-DCF_ROUTES', '-include', config,
               '-c', ROOT / 'src/bootstrap/bootstrap.cpp', '-o', obj])
         so = link(t, work / (name + '.so'), name + '.so', [obj] + common, libs)
         errors.extend(check_elf.check_bootstrap(so, PROVIDERS))

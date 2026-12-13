@@ -25,7 +25,7 @@ void cf_mod_set_env(const CfModEnv *env)
     g_startup_pending=1;
 }
 
-#ifdef CF_ROUTE_LAB
+#ifdef CF_ROUTES
 void cf_mod_bind_app(void *app)
 {
     int i;

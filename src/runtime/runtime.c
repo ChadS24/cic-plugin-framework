@@ -34,7 +34,7 @@ int spawnl(int mode, const char *path, const char *arg0, ...);
 #define CF_AUTO_MAX       2u      /* tantos seguidos -> autostart desactivado */
 #define CF_AUTO_STABLE_MS 120000u /* 2 min sin reinicio = arranque estable */
 #define CF_FRAMEWORK_ABI 4u /* 4: shared plugin logging and child capture */
-#define CF_VERSION_TEXT "CFW 0.8.5"
+#define CF_VERSION_TEXT "CFW 0.8.6"
 
 static const char *const kUsbRoots[] = { "/fs/usb0/plugins", "/fs/usb1/plugins" };
 /* Archivo vacío en la raíz del USB: no arrancar módulos native al encender. */
@@ -46,11 +46,41 @@ static CfEntry g_inst[CF_MAX_ENTRIES];
 static CfEntry g_usb[CF_MAX_ENTRIES];
 static char g_usb_root[CF_PATH_MAX];
 static CfMenu g_menu;
-#ifdef CF_ROUTE_LAB
-#include "bootstrap/route_lab.h"
+#ifdef CF_ROUTES
+#include "bootstrap/routes.h"
 void cf_hmi_bind(void *);
 static CfRoute *active_route;
 static unsigned route_count;
+
+/* Installer slots (R00..R03) name a line "R01=plugin-id" in routes.ini. Read on every
+ * focus: the HDD may not be mounted yet when HmiMain creates the BMW instance. */
+static const char *route_target(const char *slot)
+{
+    static char id[CF_ID_MAX];
+    char buf[512];
+    size_t n = strlen(slot);
+    int fd, len;
+    char *line;
+    if (slot[0] != 'R' || n < 2 || n > 4) return slot;
+    fd = open(CF_ROOT "/routes.ini", O_RDONLY);
+    if (fd < 0) return slot;
+    len = (int)read(fd, buf, sizeof buf - 1);
+    close(fd);
+    if (len <= 0) return slot;
+    buf[len] = 0;
+    for (line = buf; line && *line; line = strchr(line, '\n') ? strchr(line, '\n') + 1 : 0) {
+        size_t k = 0;
+        if (strncmp(line, slot, n) || line[n] != '=') continue;
+        line += n + 1;
+        while (line[k] && line[k] != '\n' && line[k] != '\r' && k < sizeof id - 1) {
+            id[k] = line[k];
+            ++k;
+        }
+        id[k] = 0;
+        return k ? id : slot;
+    }
+    return slot;
+}
 #endif
 
 /* Natives instalados al arrancar HmiMain (attach): id + versión. Uno nuevo o con otra
@@ -307,7 +337,7 @@ static void render(void)
     /* Etiqueta vacía salvo mensaje de la última acción. */
     label[0] = 0;
     strncat(label, g_msg, sizeof label - 1);
-#ifdef CF_ROUTE_LAB
+#ifdef CF_ROUTES
     if (!label[0] && g_menu.target && !strcmp(g_menu.target, "@settings"))
         strcpy(label, g_menu.nusb < 0 ? "Sin USB de aplicaciones" : "USB de aplicaciones detectado");
 #endif
@@ -382,7 +412,7 @@ static void open_app(const CfEntry *e)
             g_run[i].pid = pid;
             break;
         }
-#ifdef CF_ROUTE_LAB
+#ifdef CF_ROUTES
     msg("Lanzamiento solicitado: ", e->p.name);
 #else
     g_msg[0] = 0;
@@ -583,7 +613,7 @@ static void requests_poll(void)
 static CicFwStatus rt_attach(void *context, void *native_app)
 {
     (void)context;
-#ifdef CF_ROUTE_LAB
+#ifdef CF_ROUTES
     if (route_count) {
         ++route_count;
         return CICFW_OK;
@@ -620,7 +650,7 @@ static CicFwStatus rt_attach(void *context, void *native_app)
             cf_requests_stop();
         cf_mod_set_env(&env);
     }
-#ifdef CF_ROUTE_LAB
+#ifdef CF_ROUTES
     route_count = 1;
     active_route = (CfRoute *)context;
 #endif
@@ -633,7 +663,7 @@ static CicFwStatus rt_open(void *context)
 {
     (void)context;
     rt_lock();
-#ifdef CF_ROUTE_LAB
+#ifdef CF_ROUTES
     if (active_route != context) {
         if (g_full >= 0) {
             cf_mod_event(g_full, CICFW_MOD_EV_VISIBILITY, 0, 0);
@@ -646,7 +676,7 @@ static CicFwStatus rt_open(void *context)
         g_native_cap = (active_route->caps & CICFW_HOST_CAP_HMI_PAGE) != 0;
         cf_mod_set_capabilities(active_route->caps);
     }
-    g_menu.target = active_route->target;
+    g_menu.target = route_target(active_route->target);
     rlog("route focus", *g_menu.target ? g_menu.target : "Apps");
 #endif
     if (g_entering && g_full >= 0) {
@@ -674,7 +704,7 @@ static CicFwStatus rt_open(void *context)
     if (g_auto_blocked && !g_msg[0])
         msg(CF_AUTO_BLOCKED_TEXT, 0);
     scan();
-#ifdef CF_ROUTE_LAB
+#ifdef CF_ROUTES
     if (g_menu.page == CF_PAGE_APPS && *g_menu.target && *g_menu.target != '@') {
         CfCmd cmd = cf_menu_select(&g_menu, 0);
         if (cmd.kind == CF_CMD_NEEDS_FW ||
@@ -690,7 +720,7 @@ static CicFwStatus rt_open(void *context)
 static void rt_shutdown(void *context)
 {
     (void)context;
-#ifdef CF_ROUTE_LAB
+#ifdef CF_ROUTES
     if (active_route == context) {
         active_route = 0;
         g_menu.target = 0;
@@ -707,7 +737,7 @@ static void rt_shutdown(void *context)
 static int32_t rt_dispatch(void *context, uint32_t kind, uint32_t id, const void *parcel)
 {
     (void)context;
-#ifdef CF_ROUTE_LAB
+#ifdef CF_ROUTES
     if (kind == CICFW_EV_CAPABILITIES)
         ((CfRoute *)context)->caps = id;
     if (active_route != context) return 0;
@@ -770,7 +800,7 @@ static int32_t rt_dispatch(void *context, uint32_t kind, uint32_t id, const void
         /* Seleccionar contra el estado que se pintó; después volver a leer. */
         int was_busy = g_menu.busy;
         CfCmd c = cf_menu_select(&g_menu, cf_hmi_parcel_row(parcel));
-#ifdef CF_ROUTE_LAB
+#ifdef CF_ROUTES
         if (c.kind == CF_CMD_INSTALL || c.kind == CF_CMD_REMOVE)
             rlog(c.kind == CF_CMD_INSTALL ? "settings install" : "settings remove",
                  c.kind == CF_CMD_INSTALL ? g_usb[c.index].p.id : g_inst[c.index].p.id);

@@ -36,7 +36,7 @@ def main() -> int:
         exe = OUT / (name + ".exe")
         extra = ["-std=gnu99"] if name in ("test_gfx_qnx", "test_gfx_sdk") else []
         if name == "test_routes":
-            extra = ["-DCF_ROUTE_LAB"]
+            extra = ["-DCF_ROUTES"]
         if name == "test_plugins":
             extra = ["-Wno-pedantic"]  # cic_hmi.c convierte dlsym a punteros a función
         cmd = ["gcc", *FLAGS, *extra, *[str(ROOT / s) for s in srcs], "-o", str(exe)]

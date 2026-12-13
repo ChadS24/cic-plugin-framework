@@ -29,6 +29,7 @@ These changes in `feature/native-hmi` do not change the USB package version or t
 | 0.8.3 | 3 | `5121f6f` | Rectangle presentation and reuse of the preparation buffer per VFB |
 | 0.8.4 | 4 | `00ee040` | Centralized logging of the framework, plugins and child processes |
 | 0.8.5 | 4 | `1512d58`, `36d3f91` | Shared BMW page, demo and analysis of local and remote resources |
+| 0.8.6 | 4 | (this change) | Per-section entries in the normal USB package: Ajustes CFW in Settings, installer-generated R00..R03 slots from `menu=`, `routes.ini` |
 
 Intermediate values 0.8.1 or 0.8.2 do not appear in the consulted history of the constant. To reproduce the comparison from the root use `git log --reverse -p -G "CF_VERSION_TEXT|CF_FRAMEWORK_ABI " -- src/runtime/runtime.c` and `git show <commit>`.
 

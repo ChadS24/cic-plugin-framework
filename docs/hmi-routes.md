@@ -1,6 +1,6 @@
 # Installations from Settings and per-plugin BMW entries
 
-Experimental variant of the [native HMI](hmi-native.md) for a disposable IDEmu copy. The normal installer and the public ABI of CFW 0.8.5 keep their behavior. The lab package replaces the CFW bootstrap of the test image. Do not mix it with another CFW version or copy it to the vehicle.
+Lab variant of the [native HMI](hmi-native.md) for a disposable IDEmu copy. Since 0.8.6 the normal installer uses the same mode; see [Normal USB package](#normal-usb-package-cfw-086). The lab package replaces the CFW bootstrap of the test image. Do not mix it with another CFW version or copy it to the vehicle.
 
 ## Intended navigation
 
@@ -15,6 +15,19 @@ Each plugin sits directly at the root of its BMW section. The Apps container is 
 Inside Ajustes CFW, choose **Instalar y gestionar apps** (Install and manage apps). New ones from the USB carry a +, those installed with another version available carry a dot. A new one starts installation when selected. An installed one opens options with Abrir (Open), update if applicable, delete and back. Borrar (Delete) runs the operation when the row is pressed. The Volver (Back) button of the management list returns to the root of Ajustes CFW. Reiniciar (Reboot) asks for a second selection. Abrir also makes it possible to use a new installation before its entry is generated or if BMW disables its destination.
 
 The catalog keeps using `apps` on the HDD and `plugins` on usb0 or usb1. `pkg.sh` runs the operation outside the HMI thread. The runtime keeps the package lock and queries the result. Search for `route focus`, `settings install`, `settings remove` and `poll` in the CFW logs. A request message on its own does not prove a correct copy. Cross-check `pkg.status`, the files and the version rediscovered on the HDD.
+
+## Normal USB package (CFW 0.8.6)
+
+Since 0.8.6 the normal package (`tools/build.py` -> `CFW-<v>-usb.zip`) uses the same routes mode (`CF_ROUTES`) instead of Apps:
+
+- The flash `CFW` entry becomes **Ajustes CFW** in Settings (target `@settings`) and loads `runtime.so`.
+- The payload carries four generic slot bootstraps `R00.so`..`R03.so` (same code, distinct soname so each BMW instance has its own state) plus the templates `slot.xml` and `slot.manifest`.
+- On every USB insertion the installer reads `plugin.ini` of the apps installed on the HDD and of `plugins/` on the USB (HDD first, duplicates ignored), maps `menu=` (empty or `Apps` = Multimedia) and writes `Plugins/Rnn/Rnn.{so,xml,manifest}` with `cfwtool tmpl` (the CIC has no sed). `routes.ini` on the HDD stores `Rnn=<plugin id>`; the runtime reads it on each focus, so the entry works as soon as the app is installed from Ajustes CFW.
+- Stale slots are removed; a changed slot set reboots the CIC. Each slot costs about 12 KiB of flash; if `df` reports too little space the slots are skipped (`EFS_FULL_NO_SLOTS`) and the apps stay reachable from Ajustes CFW. More than four apps: `SLOT_LIMIT`, same fallback.
+- A new app installed from Ajustes CFW gets its entry the next time the USB is inserted (the entry for a USB plugin is created before installing it and shows a warning until it is installed).
+- Uninstall (`CFW/uninstall`) removes the slots, their hbuser copies and `routes.ini`.
+
+Status: host installer tests (`tests/host/test_installer.py`) and SH4 build only. The multi-instance path was verified in IDEmu with the lab ZIP; the installer-generated slots are **not yet tested in IDEmu or the car**.
 
 ## Choosing a location
 
@@ -57,7 +70,7 @@ To prepare other entries pass the files as arguments, for example `python tools/
 
 ## How the runtime is shared
 
-Each bootstrap has a private `CfRoute` context and the same contract of models, actions and states of CFW.xml. Only CFS (Ajustes CFW) schedules the background start when creating its BMW instance, even without entering Settings. The autostart=1 option remains exclusive to native plugins. It is not changed from the menu. All three load `routes.so` from the HDD. The first attach initializes the catalog and the module environment. The following ones share that state. When focus changes, `cf_hmi_bind` directs the models to the active BMW object and their capabilities are restored. The dispatcher ignores the actions of the other instances. The last close releases the modules. This path is isolated by `CF_ROUTE_LAB`.
+Each bootstrap has a private `CfRoute` context and the same contract of models, actions and states of CFW.xml. Only CFS (Ajustes CFW) schedules the background start when creating its BMW instance, even without entering Settings. The autostart=1 option remains exclusive to native plugins. It is not changed from the menu. All three load `routes.so` from the HDD. The first attach initializes the catalog and the module environment. The following ones share that state. When focus changes, `cf_hmi_bind` directs the models to the active BMW object and their capabilities are restored. The dispatcher ignores the actions of the other instances. The last close releases the modules. This path is enabled by `CF_ROUTES` (normal build and lab).
 
 Navigation shares a single active page. The plugin ID is resolved at each opening and the minimum framework version is verified. No application is registered hot nor are the SDK's public BMW objects changed. Still to be validated: the focus change during a package operation, the return from full screen and the close with pending callbacks.
 

@@ -3,6 +3,8 @@
  * dspload en el instalador de AA: el CIC no trae cmp ni una orden de reinicio limpio.
  *   cfwtool verify A B   -> 0 si A y B existen y son iguales byte a byte
  *   cfwtool sysreboot    -> sync + sysmgr_reboot() (reinicio limpio del CIC)
+ *   cfwtool tmpl IN OUT MENU TITLE NAME -> copia IN a OUT sustituyendo @MENU@,
+ *                         @TITLE@ y @NAME@ (entradas por plugin; el CIC no trae sed)
  * C89, sin dependencias fuera de libc.
  */
 #include <stdio.h>
@@ -31,8 +33,60 @@ static int verify(const char *a, const char *b)
     return same ? 0 : 1;
 }
 
+/* TITLE is escaped for an XML attribute; MENU and NAME are checked by the installer. */
+static int tmpl(const char *in, const char *out, const char *menu, const char *title,
+                const char *name)
+{
+    static char buf[16384];
+    FILE *f = fopen(in, "rb");
+    size_t n, i;
+    if (!f)
+        return 1;
+    n = fread(buf, 1, sizeof buf - 1, f);
+    fclose(f);
+    if (n == sizeof buf - 1)
+        return 1;
+    buf[n] = 0;
+    f = fopen(out, "wb");
+    if (!f)
+        return 1;
+    for (i = 0; i < n; ++i) {
+        const char *v = 0;
+        size_t k = 0;
+        if (!strncmp(buf + i, "@MENU@", 6)) { v = menu; k = 6; }
+        else if (!strncmp(buf + i, "@NAME@", 6)) { v = name; k = 6; }
+        else if (!strncmp(buf + i, "@TITLE@", 7)) {
+            const char *t;
+            for (t = title; *t; ++t) {
+                if (*t == '&') fputs("&amp;", f);
+                else if (*t == '<') fputs("&lt;", f);
+                else if (*t == '>') fputs("&gt;", f);
+                else if (*t == '"') fputs("&quot;", f);
+                else fputc(*t, f);
+            }
+            i += 6;
+            continue;
+        }
+        if (v) {
+            fputs(v, f);
+            i += k - 1;
+        } else
+            fputc(buf[i], f);
+    }
+    return fclose(f) == 0 ? 0 : 1;
+}
+
 int main(int argc, char **argv)
 {
+    if (argc == 7 && strcmp(argv[1], "tmpl") == 0) {
+        int a;
+        for (a = 4; a < 7; ++a) { /* plugin.ini con CRLF */
+            size_t n = strlen(argv[a]);
+            if (n && argv[a][n - 1] == '\r')
+                argv[a][n - 1] = 0;
+        }
+        return tmpl(argv[2], argv[3], argv[4], argv[5], argv[6]);
+    }
     if (argc == 4 && strcmp(argv[1], "verify") == 0)
         return verify(argv[2], argv[3]);
     if (argc == 2 && strcmp(argv[1], "sysreboot") == 0) {
@@ -46,6 +100,6 @@ int main(int argc, char **argv)
         return 0;
 #endif
     }
-    fprintf(stderr, "uso: cfwtool verify A B | sysreboot\n");
+    fprintf(stderr, "uso: cfwtool verify A B | sysreboot | tmpl IN OUT MENU TITLE NAME\n");
     return 2;
 }

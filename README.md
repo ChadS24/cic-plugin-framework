@@ -20,11 +20,11 @@ A small, stable installation in flash (`CFW`) connects the original HMI with a
 runtime updatable from the HDD. Applications and services reside on the HDD.
 It requires no phone, PC or external server during operation.
 
-## Menus of the feature/native-hmi branch
+## BMW menus
 
 [Guide to the variant without Apps](docs/hmi-routes.md) · [Tests and limits](docs/validation.md) · [History](docs/history.md)
 
-Each plugin has an entry in its BMW section. The target profile places management in Settings. In IDEmu, both plugin classes were verified with the control profile in Multimedia. To reproduce it, use `tools/build_routes_lab.py`. The normal USB package of 0.8.5 keeps Apps. The lab ZIPs are prepared separately and require a clean image.
+Each plugin has an entry in its BMW section and management lives in Settings (Ajustes CFW). In IDEmu, both plugin classes were verified with the lab ZIP (`tools/build_routes_lab.py`). Since 0.8.6 the normal USB package works the same way: the installer creates the entries from `menu=` in each `plugin.ini` (max. 4). Not yet tested in IDEmu or the car.
 
 ## CFW 0.8.5 guide
 
@@ -40,7 +40,7 @@ Each plugin has an entry in its BMW section. The target profile places managemen
 
 | Part | Status |
 |---|---|
-| [Menu layout](docs/hmi-routes.md) | SH4 lab without Apps. Native and exec entries in their BMW section, management in Settings and Multimedia by default |
+| [Menu layout](docs/hmi-routes.md) | 0.8.6 normal USB package: Apps removed; Ajustes CFW in Settings; the USB installer creates up to 4 entries (R00..R03) in each plugin's BMW section (`menu=`). Host installer tests and SH4 build; IDEmu and car **pending** |
 | [Icons](docs/cic-resources.md) and [BMW components](docs/cic-components.md) | Local gallery, 2,821 IDs and 45 generation rules |
 | [Lab player](docs/player-lab.md) | Separate build for IDEmu. BMW controls and simulated tracks |
 | HLA and HLB lab | Independent loading and actions in IDEmu with external XML in RAM. Separate build only |

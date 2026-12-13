@@ -99,7 +99,7 @@ int cf_menu_rows(const CfMenu *m, char rows[][CF_ROW_MAX], int max)
         return 0;
     if (m->page == CF_PAGE_OPTIONS && m->app >= 0 && m->app < m->ninstalled) {
         int u = cf_menu_update_for(m, m->app);
-#ifdef CF_ROUTE_LAB
+#ifdef CF_ROUTES
         if (max < 4) return 0;
         set(rows[n++], "Abrir ", m->installed[m->app].p.name);
 #endif
@@ -126,7 +126,7 @@ int cf_menu_rows(const CfMenu *m, char rows[][CF_ROW_MAX], int max)
         set(rows[n++], CF_BACK_TEXT, 0);
         return n;
     }
-#ifdef CF_ROUTE_LAB
+#ifdef CF_ROUTES
     if (m->target && *m->target) {
         if (strcmp(m->target, "@settings") == 0) {
             set(rows[n++], "Instalar y gestionar apps", 0);
@@ -150,7 +150,7 @@ int cf_menu_rows(const CfMenu *m, char rows[][CF_ROW_MAX], int max)
             needs_text(need, m->installed[i].p.min_framework);
         set(rows[n++], m->installed[i].p.name, need);
     }
-#ifdef CF_ROUTE_LAB
+#ifdef CF_ROUTES
     if (!n) set(rows[n++], "Ver Ajustes CFW", 0);
 #else
     if (m->restart)
@@ -167,14 +167,14 @@ CfCmd cf_menu_select(CfMenu *m, int row)
     c.kind = CF_CMD_NONE;
     c.index = -1;
     cf_menu_fix(m);
-#ifdef CF_ROUTE_LAB
+#ifdef CF_ROUTES
     if ((m->busy && m->page == CF_PAGE_RESTART) || (m->page != CF_PAGE_APPS &&
         (!m->target || strcmp(m->target, "@settings")))) return c;
 #endif
     if (row < 0)
         return c;
     if (m->page == CF_PAGE_APPS) {
-#ifdef CF_ROUTE_LAB
+#ifdef CF_ROUTES
         if (m->target && *m->target) {
             int i;
             if (!strcmp(m->target, "@settings")) {
@@ -221,7 +221,7 @@ CfCmd cf_menu_select(CfMenu *m, int row)
     /* Opciones: [Actualizar] Borrar; tras elegir se vuelve a Gestionar. */
     {
         int u = cf_menu_update_for(m, m->app);
-#ifdef CF_ROUTE_LAB
+#ifdef CF_ROUTES
         if (row == 0) {
             if (!m->busy) {
                 c.kind = cf_menu_needs_fw(m, m->app) ? CF_CMD_NEEDS_FW : CF_CMD_OPEN;

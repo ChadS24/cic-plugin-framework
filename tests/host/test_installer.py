@@ -57,6 +57,7 @@ class InstallerTests(unittest.TestCase):
         script = script.replace('EFS=/mnt/EFS_RO', 'EFS="%s"' % self.efs.as_posix())
         script = script.replace('HBUSER=/mnt/hbuser', 'HBUSER="%s/hbuser"' % t.as_posix())
         script = script.replace('V=/tmp/cfwtool', 'V="%s/cfwtool"' % t.as_posix())
+        script = script.replace('WANT=/tmp/cfwslots', 'WANT="%s/slots"' % t.as_posix())
         script = script.replace('PROG=/tmp/cfw_progress', 'PROG="%s/progress"' % t.as_posix())
         script = script.replace('SPL=/tmp/cfwsplash', 'SPL="%s/cfwsplash"' % t.as_posix())
         script = script.replace('SPLOWN=/tmp/cfwsplash.owner', 'SPLOWN="%s/splash.owner"' % t.as_posix())
@@ -95,6 +96,66 @@ class InstallerTests(unittest.TestCase):
         self.assertIn('PLUGIN_SAME', log)
         self.assertIn('UP_TO_DATE_NO_REBOOT', log)
         self.assertNotIn('sysreboot', log)
+
+    def slot_payload(self):
+        pay = self.usb / 'CFW'
+        for n in ('R00', 'R01', 'R02', 'R03'):
+            (pay / (n + '.so')).write_bytes(n.encode())
+        (pay / 'slot.xml').write_bytes(b'<p applicationType="@MENU@" text="@TITLE@"/>')
+        (pay / 'slot.manifest').write_bytes(b'<name>@NAME@</name><file>Plugins/@NAME@/@NAME@.so</file>')
+
+    def test_slots_follow_plugin_menu(self):
+        self.slot_payload()
+        app = self.hdd / 'apps/n57-monitor'
+        (app / '0.2.13').mkdir(parents=True)
+        (app / 'active').write_bytes(b'0.2.13\n')
+        (app / '0.2.13/plugin.ini').write_bytes(
+            b'[plugin]\r\nid=n57-monitor\r\nname=N57 & Co\r\nmenu=VehicleInformation\r\n')
+        usb = self.usb / 'plugins/lvgl-demo'
+        usb.mkdir(parents=True)
+        (usb / 'plugin.ini').write_bytes(b'[plugin]\nid=lvgl-demo\nname=LVGL demo\n')
+        dup = self.usb / 'plugins/n57-monitor'
+        dup.mkdir(parents=True)
+        (dup / 'plugin.ini').write_bytes(b'[plugin]\nid=n57-monitor\nname=Other\nmenu=Radio\n')
+        rc, log = self.run_installer()
+        self.assertEqual(rc, 0, log)
+        self.assertIn('SLOTS_INSTALLED', log)
+        plug = self.efs / 'Hmi/data/ro/Plugins'
+        self.assertEqual((plug / 'R00/R00.xml').read_bytes(),
+                         b'<p applicationType="VehicleInformation" text="N57 &amp; Co"/>')
+        self.assertEqual((plug / 'R01/R01.xml').read_bytes(),
+                         b'<p applicationType="Multimedia" text="LVGL demo"/>')
+        self.assertEqual((plug / 'R01/R01.so').read_bytes(), b'R01')
+        self.assertIn(b'Plugins/R01/R01.so', (plug / 'R01/R01.manifest').read_bytes())
+        self.assertFalse((plug / 'R02').exists())
+        self.assertEqual((self.hdd / 'routes.ini').read_bytes(), b'R00=n57-monitor\nR01=lvgl-demo\n')
+        self.assertTrue((self.alt / 'R00/R00.xml').is_file())
+        self.assertFalse((self.alt / 'R00/R00.so').exists())
+        rc, log = self.run_installer()
+        self.assertIn('SLOTS_SAME', log)
+        self.assertIn('UP_TO_DATE_NO_REBOOT', log)
+        shutil.rmtree(usb)
+        rc, log = self.run_installer()
+        self.assertEqual(rc, 0, log)
+        self.assertIn('SLOT_REMOVED R01', log)
+        self.assertFalse((plug / 'R01').exists())
+        self.assertFalse((self.alt / 'R01').exists())
+        self.assertEqual((self.hdd / 'routes.ini').read_bytes(), b'R00=n57-monitor\n')
+        (self.usb / 'CFW/uninstall').write_bytes(b'')
+        rc, log = self.run_installer()
+        self.assertIn('SLOT_REMOVED R00', log)
+        self.assertFalse((plug / 'R00').exists())
+
+    def test_slots_skipped_when_flash_full(self):
+        self.slot_payload()
+        usb = self.usb / 'plugins/lvgl-demo'
+        usb.mkdir(parents=True)
+        (usb / 'plugin.ini').write_bytes(b'[plugin]\nid=lvgl-demo\nname=LVGL demo\n')
+        rc, log = self.run_installer(DF_FREE='70')
+        self.assertEqual(rc, 0, log)
+        self.assertIn('EFS_FULL_NO_SLOTS', log)
+        self.assertFalse((self.efs / 'Hmi/data/ro/Plugins/R00').exists())
+        self.assertIn('PLUGIN_INSTALLED', log)
 
     def test_update_backs_up_old_flash(self):
         self.run_installer()

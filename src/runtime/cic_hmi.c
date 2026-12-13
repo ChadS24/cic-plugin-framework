@@ -69,7 +69,7 @@ unsigned cf_utf8_to_utf16(const char *s, unsigned short *out, unsigned cap)
     return n;
 }
 
-#ifdef CF_ROUTE_LAB
+#ifdef CF_ROUTES
 void cf_hmi_bind(void *app)
 {
     H.app = app;
