@@ -1,5 +1,7 @@
 # Validation and operation of CFW 0.8.5
 
+> Written for 0.8.5. From 0.8.6 replace "Apps" with the app's own entry (its `menu=` section) or **Ajustes > Ajustes CFW > Instalar y gestionar apps**, and use `out/CFW-0.8.6-usb.zip`. Entry checks: [hmi-routes](hmi-routes.md#normal-usb-package-cfw-086).
+
 ## What has been checked
 
 | Evidence | Scope |

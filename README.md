@@ -47,9 +47,9 @@ Each plugin has an entry in its BMW section and management lives in Settings (Aj
 | Design, contracts, plan | written; see "Reading" |
 | Bootstrap -> runtime contract (`include/cicfw/runtime.h`) | implemented, not frozen |
 | Portable loader (`src/bootstrap/loader.c`) | host tests and retry/native loading in emulated QNX OK; car pending |
-| Bootstrap `CFW.so` + `CFW.xml` + `CFW.manifest` | ELF/XML checks OK; Apps screen with only list + label; runtime loaded on entering Apps (focus) in emulator |
+| Bootstrap `CFW.so` + `CFW.xml` + `CFW.manifest` | ELF/XML checks OK; 0.8.6: Ajustes CFW in Settings plus generic app entries `R00`..`R03.so` (target from manifest name); up to 0.8.5 the Apps screen loaded the runtime on focus in emulator |
 | Trampolines of reserved IDs (actions 110-117, data 230-243) | compiles; no car test |
-| Runtime `runtime.so` (CFW 0.8.5, framework ABI 4) | Apps / Gestionar (Manage) / Opciones (Options) menu; SDK4 centralizes the framework's and each plugin's log |
+| Runtime `runtime.so` (CFW 0.8.6, framework ABI 4) | Ajustes CFW / Gestionar (Manage) / Opciones (Options) menu and one entry per app (`routes.ini`); SDK4 centralizes the framework's and each plugin's log |
 | Plugins from USB (`plugin.ini`, `pkg.sh`) | install, repaint when finished and open the LVGL demo in emulator; robust deletion and `« Volver` host only; see [plugins](docs/plugins.md) |
 | [Shared BMW page](docs/plugins.md#bmw-hmi-085) | 0.8.5 experimental, API and SH4 demo, host simulation, CIC pending |
 | Native modules (`include/cicfw/module.h`) | V1 contract, `examples/native-demo`, "Reiniciar CIC" (Reboot CIC) row, autostart at power-on (`autostart=1`, bootstrap background loading); host tests and build only |

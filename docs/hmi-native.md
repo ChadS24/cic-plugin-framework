@@ -1,6 +1,6 @@
 # CFW 0.8.5 BMW screens
 
-> **Branch feature/native-hmi.** The [direct entries guide](hmi-routes.md) describes the variant without Apps. Mentions of Apps correspond to the standard package or to earlier tests. In the current lab CFS starts loading in the background and plugins are managed from Ajustes CFW (CFW Settings).
+> **CFW 0.8.6:** the normal package has no Apps container; see [hmi-routes](hmi-routes.md#normal-usb-package-cfw-086). Mentions of Apps correspond to 0.8.5 or earlier tests. In the current lab CFS starts loading in the background and plugins are managed from Ajustes CFW (CFW Settings).
 
 Version [1512d58](https://github.com/josemalm32/cic-plugin-framework/commit/1512d586138ce329c145ba8294c77f9f5fe0ea59) lets the active module publish a shared BMW screen. The firmware interprets a fixed XML structure. The modules change the values at runtime. The research into [an independent description per module](abi/hmi-plugin-resources.md) continues.
 

@@ -58,7 +58,7 @@ There is no menu SDK inside the bootstrap. The runtime's own descriptor is not
 pluginAppInfo and does not use its opaque words for versioning.
 
 Background loading: the bootstrap calls `attach` without `open` (`cicfw_loader_attach`)
-from a `PluginApp::post` on the HMI thread; the first `open` arrives on entering Apps.
+from a `PluginApp::post` on the HMI thread; the first `open` arrives on focusing Ajustes CFW or the app's entry (Apps up to 0.8.5).
 The runtime must not assume that `open` follows `attach` immediately.
 
 ## Runtime -> module
@@ -78,7 +78,7 @@ native_app}` as a prefix. It is followed by capabilities, gfx_library, request_l
   same file. It is invoked from a worker and returns an awaitable PID.
   The worker may keep the function and its context until it finishes
   cleaning up its children. The field is checked by `struct_size`.
-- `exec` plugins opened from Apps also write to their file.
+- `exec` plugins opened from their entry or from Ajustes CFW also write to their file.
   The runtime writes to `/mnt/hbdebug/cicfw/logs/framework.log`.
 - The installer keeps the structure in `CFWLOGS/` on the USB. With
   `CFW/logs_only`, inserting only does that copy. A second copy updates

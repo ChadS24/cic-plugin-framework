@@ -1,6 +1,6 @@
 # Two BMW applications with independent XML
 
-> **Branch feature/native-hmi.** The [direct entries guide](hmi-routes.md) describes the variant without Apps. Mentions of Apps correspond to the standard package or to earlier tests. In the current laboratory CFS starts loading in the background and plugins are managed from Ajustes CFW (CFW Settings).
+> **CFW 0.8.6:** the normal package has no Apps container; see [hmi-routes](hmi-routes.md#normal-usb-package-cfw-086). Mentions of Apps correspond to 0.8.5 or earlier tests. In the current laboratory CFS starts loading in the background and plugins are managed from Ajustes CFW (CFW Settings).
 
 IDEmu CIC HIGH result, 13 December 2026. **Two applications registered by the BMW manager at startup coexisted in CD/Multimedia**. One read an XML from outside the plugins directory. There was no need to merge the controls into CFW.xml. It is still necessary to test registration from CFW after HmiMain starts.
 

@@ -1,6 +1,6 @@
 # CFW plugins: format, catalog and installation from USB
 
-> **Branch feature/native-hmi.** The [direct entries guide](hmi-routes.md) describes the variant without Apps. Mentions of Apps correspond to the standard package or to earlier tests. In the current laboratory CFS starts loading in the background and plugins are managed from Ajustes CFW (CFW Settings).
+> **CFW 0.8.6:** the Apps container is gone. Plugins are managed from **Ajustes > Ajustes CFW** and each plugin gets its own entry in the BMW section named by `menu=` (see [Menu](#menu-cfw-086) and [hmi-routes](hmi-routes.md#normal-usb-package-cfw-086)). Mentions of Apps below describe 0.8.5 and earlier.
 
 Status: specification v1 (2026-12-03). None of this is tested in a car.
 
@@ -29,6 +29,9 @@ exec=run.sh 15        ; type=exec: command relative to the plugin folder
 lib=module.so         ; type=native: library relative to the plugin folder
 min_framework=1       ; optional. Minimum ABI of the CFW runtime (integer)
 autostart=1           ; optional, native only. Load at power-on (0 by default)
+menu=VehicleInformation ; optional (0.8.6). BMW section of the app's entry: Multimedia (default,
+                      ; also for empty or Apps), VehicleInformation, Settings, Navigation, Radio,
+                      ; Phone, OnlineServices, Addressbook. Unknown values = Multimedia
 ```
 
 Rules: `key=value` lines; `;` or `#` start a comment; spaces around
@@ -91,7 +94,7 @@ creates a thread in factory that waits 10 s and uses `PluginApp::post` to reques
 load without `open` on the HMI thread; if the HDD is missing it retries every 5 s (up to 36 retries). After the first capabilities notice
 from the bootstrap, even if it is zero, the runtime tries to open the native modules
 compatible with `autostart=1`. Opening one that has already started again reuses the instance.
-Without `post` the load depends on entering Apps.
+Without `post` the load depends on entering the menu (Apps up to 0.8.5; Ajustes CFW starts it in the background since 0.8.6).
 
 Safeguards against a restart loop caused by a broken module:
 
@@ -152,7 +155,18 @@ next update of the list.
 USB: first `/fs/usb0/plugins`, then `/fs/usb1/plugins` (pending confirmation of real
 mounts in the car).
 
-## Menu (a single list, runtime pages)
+## Menu (CFW 0.8.6)
+
+| Where | Rows | On press |
+|---|---|---|
+| Ajustes > Ajustes CFW | `Instalar y gestionar apps` (Install and manage apps); `Reiniciar CIC (aplicar cambios)` only if a native is new or updated since boot | go to Manage / Restart |
+| Gestionar (Manage) | `+ Nombre` for USB plugins not installed, then the installed ones (`• ` if the USB brings another version), `« Volver` | `+`: install; installed: Options |
+| Opciones (Options) | `Abrir <nombre>` (Open), `Actualizar a <versión>` (only with another USB version), `Borrar <nombre>`, `« Volver` | open, update, delete; back to Manage |
+| App entry (R00..R03, in its `menu=` section) | `Abrir <nombre>`, or `No instalada. Ver Ajustes CFW` (Not installed. See CFW Settings) | open; a `native` opens directly on focus |
+
+Entries are created by the USB installer, not by `pkg.sh`: after installing a new app from Ajustes CFW, insert the CFW USB again to create its entry (the CIC reboots). Max. 4 entries; further apps, or a full flash, are opened from Options > Abrir.
+
+## Menu up to 0.8.5 (a single list, runtime pages)
 
 User design (2026-12-03). The flash Apps screen only has the list
 and a message label (empty except on error; progress goes in the row `Operación en curso...` (Operation in progress...)); no buttons.
