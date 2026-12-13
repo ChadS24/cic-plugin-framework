@@ -39,6 +39,6 @@ No aparecen valores intermedios 0.8.1 o 0.8.2 en el historial consultado de la c
 | Gráficos | [Pruebas históricas de LVGL](gfx-lvgl.md), [SDK gráfico](../tests/host/test_gfx_sdk.c) | La demo autónoma en IDEmu no valida todos los renderers ni su recuperación física |
 | iDrive y foco | [Entrada](../tests/host/test_input.c), [mapas](../tests/host/test_input_map.c), [solicitudes](../tests/host/test_requests.c) | Orden de foco y teclas en el vehículo |
 | Kit y UI | [Exportación](../tests/host/test_sdk_export.py), [ciclo de vida](../tests/host/test_agent_sdk_lifecycle.py), [UI](../tests/host/test_ui.c) | Un proyecto empaquetado puede seguir requiriendo prueba en QNX |
-| Alta de una app por plugin | [Análisis del conector local](abi/hmi-plugin-resources.md) | Instancias independientes, lectura desde HDD y baja sin reinicio |
+| Alta de una app por plugin | [Análisis del conector local](abi/hmi-plugin-resources.md) | [Dos instancias en IDEmu](hmi-lab.md). Pendientes HDD físico, alta y baja sin reinicio |
 
 Los documentos de `docs/superpowers/` conservan propuestas y tareas de su época. Para determinar qué está implementado, contrastar las cabeceras públicas, el XML y el instalador de la revisión elegida. Los tamaños de flash, pruebas y resultados históricos solo corresponden a su build.

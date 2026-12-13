@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<pluginApps>
+  <pluginApp applicationType="Multimedia" applicationWeight="0" text="HLA">
+    <actions>
+      <raAction id="113" />
+      <raAction id="114" />
+    </actions>
+    <models><raDataModel id="102" /></models>
+    <hmiStates>
+      <hmiState id="10" text="HLA">
+        <components>
+          <label id="11" text="HLA XML" />
+          <button id="12" action="113" text="Probar HLA" />
+          <button id="13" action="114" text="Restablecer" />
+          <label id="14" model="102" text="" />
+        </components>
+      </hmiState>
+    </hmiStates>
+    <events />
+  </pluginApp>
+</pluginApps>

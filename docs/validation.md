@@ -1,5 +1,7 @@
 # Matriz de validación
 
+[Laboratorio de XML independientes en IDEmu](hmi-lab.md). Dos instancias BMW verificadas al arranque. Alta en caliente pendiente.
+
 [Recibo, límites de las pruebas y protocolo de aceptación de 0.8.5](hmi-validation.md). Las fechas de la tabla identifican builds anteriores.
 
 Ninguna puerta de coche pasada. Columna Estado: evidencia de build, host y las

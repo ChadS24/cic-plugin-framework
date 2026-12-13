@@ -1,6 +1,8 @@
 # XML por plugin en CIC HIGH
 
-Análisis estático del firmware local, 13 de diciembre de 2026. Sin prueba de carga.
+[Laboratorio de XML independientes en IDEmu](../hmi-lab.md). Dos instancias BMW verificadas al arranque. Alta en caliente pendiente.
+
+Análisis estático del firmware local, 13 de diciembre de 2026. Análisis inicial previo al ensayo de carga descrito arriba.
 Las direcciones corresponden a esta extracción SH4 little endian.
 
 ## Ruta local

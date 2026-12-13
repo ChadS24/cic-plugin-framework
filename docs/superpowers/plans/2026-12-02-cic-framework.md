@@ -232,3 +232,6 @@ publica las capacidades genéricas; no incorpora diagnosis ni parámetros de mot
 
 - [x] 0.8.5 Página BMW compartida con modelos de texto, lista, radio y acciones.
 - [ ] Validar en CIC el XML, foco, iconos y retorno de la demo.
+
+- [x] IDEmu. Dos aplicaciones BMW independientes, XML externo en RAM, mismos IDs y acciones aisladas.
+- [ ] Alta desde runtime tras el arranque, baja y reapertura sin reiniciar HmiMain.

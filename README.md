@@ -8,6 +8,8 @@ No requiere teléfono, PC ni servidor externo durante su funcionamiento.
 
 ## Guía de CFW 0.8.5
 
+[Laboratorio de XML independientes en IDEmu](docs/hmi-lab.md). Dos instancias BMW verificadas al arranque. Alta en caliente pendiente.
+
 [Historial de versiones, migración y pruebas por subsistema](docs/historial.md)
 
 - [Arquitectura, recorrido de una acción, API, ejemplo y compatibilidad](docs/hmi-native.md)
@@ -18,6 +20,7 @@ No requiere teléfono, PC ni servidor externo durante su funcionamiento.
 
 | Parte | Estado |
 |---|---|
+| Laboratorio HLA y HLB | Carga y acciones independientes en IDEmu con XML externo en RAM. Solo build separado |
 | Diseño, contratos, plan | escritos; ver "Lectura" |
 | Contrato bootstrap -> runtime (`include/cicfw/runtime.h`) | implementado, no congelado |
 | Loader portable (`src/bootstrap/loader.c`) | tests host y reintento/carga nativa en QNX emulado OK; coche pendiente |
