@@ -19,8 +19,7 @@ MENUS = {'Apps', 'Settings', 'Multimedia', 'VehicleInformation', 'Navigation',
 
 
 def routes(paths):
-    result = [('CFW', 'Multimedia', 'Apps', ''),
-              ('CFS', 'Settings', 'Ajustes CFW', '@settings')]
+    result = [('CFS', 'Settings', 'Ajustes CFW', '@settings')]
     seen = set()
     for path in paths:
         ini = configparser.ConfigParser(interpolation=None)
@@ -33,8 +32,9 @@ def routes(paths):
         seen.add(key)
         if menu not in MENUS or not 1 <= len(title.encode()) <= 31 or not title.isprintable():
             raise ValueError(f'Invalid menu or name in {path}')
-        if menu != 'Apps':
-            result.append((f'R{len(result)-2:02d}', menu, title, key))
+        if menu == 'Apps':
+            menu = 'Multimedia'
+        result.append((f'R{len(result)-1:02d}', menu, title, key))
     return result
 
 
@@ -92,7 +92,9 @@ def main():
                         help='Expose the same handlers in Multimedia for restricted emulators')
     parser.add_argument('ini', type=Path, nargs='*', help='plugin.ini files for direct entries')
     args = parser.parse_args()
-    entries = routes(args.ini or [ROOT / 'examples/hmi-lab/routes/plugin.ini'])
+    samples = ROOT / 'examples/hmi-lab/routes'
+    executable = samples / 'exec-demo'
+    entries = routes(args.ini or [samples / 'plugin.ini', executable / 'plugin.ini'])
     if args.control:
         entries = [(name, 'Multimedia', title, key) for name, _, title, key in entries]
     out = ROOT / 'out/hmi-lab'
@@ -110,6 +112,14 @@ def main():
             base = folder + '1.1.0/'
             files[base + 'native_demo.so'] = so.read_bytes()
             files[base + 'plugin.ini'] = (ROOT / 'examples/hmi-lab/routes/plugin.ini').read_bytes()
+            tool = Tool()
+            binary = work / 'demo'
+            tool.run('ntosh-gcc-3.3.5', ['-m4', '-ml', '-Os', executable / 'demo.c', '-o', binary])
+            tool.run('ntosh-strip', [binary])
+            folder = HDD + '/apps/exec-demo/'
+            files[folder + 'active'] = b'1\n'
+            files[folder + '1/plugin.ini'] = (executable / 'plugin.ini').read_bytes()
+            files[folder + '1/demo'] = binary.read_bytes()
     receipt = {key: hashlib.sha256(value).hexdigest() for key, value in files.items()}
     archive = out / ('routes-control.zip' if args.control else 'routes.zip')
     with zipfile.ZipFile(archive, 'w', zipfile.ZIP_DEFLATED) as z:

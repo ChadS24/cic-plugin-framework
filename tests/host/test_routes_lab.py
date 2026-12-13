@@ -21,7 +21,9 @@ class Routes(unittest.TestCase):
             path = Path(tmp) / 'plugin.ini'
             body = '[plugin]\nid=a\nname=Test & check\n'
             path.write_text(body)
-            self.assertEqual(len(routes([path])), 2)
+            self.assertEqual(routes([path])[-1], ('R00', 'Multimedia', 'Test & check', 'a'))
+            path.write_text(body + 'menu=Apps\n')
+            self.assertEqual(routes([path])[-1][1], 'Multimedia')
             path.write_text(body + 'menu=Radio\n')
             self.assertEqual(routes([path])[-1], ('R00', 'Radio', 'Test & check', 'a'))
             self.assertRaises(ValueError, routes, [path, path])
@@ -78,7 +80,10 @@ class Routes(unittest.TestCase):
                 self.assertTrue(z.read(directory + 'native_demo.so').startswith(b'\x7fELF'))
                 entries = json.loads(z.read('routes.json'))
                 self.assertEqual([x[1] for x in entries], ['Multimedia'] * 3 if suffix else
-                                 ['Multimedia', 'Settings', 'VehicleInformation'])
+                                 ['Settings', 'VehicleInformation', 'Multimedia'])
+                self.assertEqual([x[3] for x in entries], ['@settings', 'native-demo', 'exec-demo'])
+                self.assertNotIn('Apps', [x[2] for x in entries])
+                self.assertTrue(z.read('rootfs/mnt/hbdebug/cicfw/apps/exec-demo/1/demo').startswith(b'\x7fELF'))
                 for name, menu, title, key in entries:
                     base = f'rootfs/usr/Hmi/data/ro/Plugins/{name}/{name}'
                     manifest = ET.fromstring(z.read(base + '.manifest'))

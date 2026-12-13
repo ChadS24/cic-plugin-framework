@@ -242,7 +242,7 @@ extern "C" void *cf_create(bmw::IDispatcher &dispatcher, const char *name,
     register_trampolines(app);
     register_input(app);
 #ifdef CF_ROUTE_LAB
-    if (!route.target[0])
+    if (route.target[0] == '@')
 #endif
     start_background(app);
     return app;

@@ -74,10 +74,16 @@ en el log del plugin. Una llamada enviada no acredita el resultado visual.
 
 En Chrome local sin interfaz se verificaron búsqueda por ID, paginación, filtro del reproductor y salto de regla a icono. Para revisar a mano busca 57025, confirma el dibujo de reproducción y abre la entrada activa de Multimedia en la tabla de componentes. Debe resolver 56974. Esta validación cubre el catálogo local. Para resultados del HMI consulta [Sonora](player-lab.md).
 
-## Menús por plugin y gestión de instalaciones
+## Menús por plugin y gestión de instalaciones (primera variante con Apps)
 
 Procedimiento en [rutas HMI](rutas-hmi.md). Los dos ZIP SH4 pasaron los controles ELF. La suite host incluye `test_routes.c` para selección por ID, versión mínima, aislamiento de gestión, bloqueo de operaciones, actualización, borrado y reinicio. `test_routes_lab.py` verifica destinos, atributos XML, manifiestos, hashes y la versión activa del módulo. En un directorio temporal del PC ejecuta además el pkg.sh extraído del ZIP con dos versiones consecutivas y una eliminación. Se comprobaron contenido, puntero active, retirada de la versión antigua, estado y liberación del bloqueo.
 
 En IDEmu con REMOTE_HMI activo, CFS.so, CFW.so y R00.so quedaron mapeados con una única routes.so. Los destinos BMW Ajustes e Info vehículo permanecieron grises. El control Multimedia sí mostró Ajustes CFW, Apps y Demo native. Desde Ajustes CFW se abrió Instalar y gestionar apps y se seleccionó Demo native hasta ver Borrar y Volver. Se mostró Sin USB de aplicaciones. Si el foco cae en la etiqueta de estado, girar una posición hacia arriba para seleccionar la lista. La prueba usó alias de lectura sobre EFS_RO. No se pulsó Borrar en el HMI ni se validó escritura en disco QNX o vehículo.
 
 Al cambiar de Ajustes CFW a la entrada independiente Demo native en el control Multimedia, la página del módulo apareció directamente. Se giró el selector hasta Sumar 1 y el contador pasó de 0 a 1. Tras la primera interacción apareció también Probar HMI BMW. La disponibilidad de esa acción depende de las capacidades notificadas por el bootstrap tras la apertura.
+
+## Menús por plugin sin Apps
+
+El perfil de control generado con `python tools/build_routes_lab.py --control` mostró Ajustes CFW, Demo native y Demo exec como entradas hermanas en CD/Multimedia, sin Apps. En el arranque en frío de IDEmu se comprobaron CFS.so, R00.so, R01.so y una sola routes.so cargadas antes de entrar en Ajustes. Se confirmó la ausencia inicial de `/tmp/cfw-exec-demo.ok`. Tras seleccionar Demo exec, girar una posición hacia arriba y pulsar Abrir Demo exec, apareció Lanzamiento solicitado y `cat /tmp/cfw-exec-demo.ok` devolvió `Demo exec OK`. Este último paso demuestra ejecución del binario SH4. La etiqueta de lanzamiento por sí sola solo indica que el shell aceptó la solicitud.
+
+La suite host pasó con el acceso Abrir en las opciones de la app instalada, incluyendo validación de versión mínima. Los cuatro tests del generador pasaron con ambos ZIP, el mapeo de Apps a Multimedia y las dos clases de plugin. Esta imagen no prueba la creación de nuevas entradas BMW en caliente ni el arranque de un módulo con autostart=1.

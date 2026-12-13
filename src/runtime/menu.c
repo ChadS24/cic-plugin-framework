@@ -99,6 +99,10 @@ int cf_menu_rows(const CfMenu *m, char rows[][CF_ROW_MAX], int max)
         return 0;
     if (m->page == CF_PAGE_OPTIONS && m->app >= 0 && m->app < m->ninstalled) {
         int u = cf_menu_update_for(m, m->app);
+#ifdef CF_ROUTE_LAB
+        if (max < 4) return 0;
+        set(rows[n++], "Abrir ", m->installed[m->app].p.name);
+#endif
         if (u >= 0)
             set(rows[n++], "Actualizar a ", m->usb[u].p.version);
         set(rows[n++], "Borrar ", m->installed[m->app].p.name);
@@ -147,8 +151,7 @@ int cf_menu_rows(const CfMenu *m, char rows[][CF_ROW_MAX], int max)
         set(rows[n++], m->installed[i].p.name, need);
     }
 #ifdef CF_ROUTE_LAB
-    if (!n)
-        set(rows[n++], "Sin apps. Ver Ajustes CFW", 0);
+    if (!n) set(rows[n++], "Ver Ajustes CFW", 0);
 #else
     if (m->restart)
         set(rows[n++], CF_RESTART_TEXT, 0);
@@ -218,6 +221,16 @@ CfCmd cf_menu_select(CfMenu *m, int row)
     /* Opciones: [Actualizar] Borrar; tras elegir se vuelve a Gestionar. */
     {
         int u = cf_menu_update_for(m, m->app);
+#ifdef CF_ROUTE_LAB
+        if (row == 0) {
+            if (!m->busy) {
+                c.kind = cf_menu_needs_fw(m, m->app) ? CF_CMD_NEEDS_FW : CF_CMD_OPEN;
+                c.index = m->app;
+            }
+            return c;
+        }
+        --row;
+#endif
         if (u < 0)
             ++row; /* sin "Actualizar": la fila 0 es Borrar */
         if (!m->busy && row == 0) {

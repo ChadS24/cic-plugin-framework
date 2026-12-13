@@ -357,7 +357,11 @@ static void open_app(const CfEntry *e)
             g_run[i].pid = pid;
             break;
         }
+#ifdef CF_ROUTE_LAB
+    msg("Lanzamiento solicitado: ", e->p.name);
+#else
     g_msg[0] = 0;
+#endif
 }
 
 static void pkg(const char *op, const char *a, const char *b, const char *c)

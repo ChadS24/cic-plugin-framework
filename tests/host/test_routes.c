@@ -42,10 +42,13 @@ int main(void)
     assert(c.kind == CF_CMD_INSTALL && c.index == 0);
     cf_menu_select(&m, 2);
     assert(m.page == CF_PAGE_OPTIONS);
-    c = cf_menu_select(&m, 0);
+    assert(cf_menu_select(&m, 0).kind == CF_CMD_NEEDS_FW);
+    inst[1].p.min_framework = 0;
+    assert(cf_menu_select(&m, 0).kind == CF_CMD_OPEN);
+    c = cf_menu_select(&m, 1);
     assert(c.kind == CF_CMD_INSTALL && c.index == 1);
     cf_menu_select(&m, 2);
-    c = cf_menu_select(&m, 1);
+    c = cf_menu_select(&m, 2);
     assert(c.kind == CF_CMD_REMOVE && c.index == 1);
     m.busy = 1;
     assert(cf_menu_select(&m, 1).kind == CF_CMD_NONE);
