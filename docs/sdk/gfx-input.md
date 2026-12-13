@@ -1,6 +1,6 @@
 # SDK3: external graphical applications
 
-Historical baseline of CFW 0.7, framework ABI 3 and module V1. See the [history](../historial.md) for the extensions from 0.8.3 to 0.8.5.
+Historical baseline of CFW 0.7, framework ABI 3 and module V1. See the [history](../history.md) for the extensions from 0.8.3 to 0.8.5.
 Status: host tests and SH4 build; no emulator/vehicle test of these new features.
 
 ## Consumption and ownership

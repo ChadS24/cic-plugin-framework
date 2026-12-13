@@ -1,6 +1,6 @@
 # CFW plugins: format, catalog and installation from USB
 
-> **Branch feature/native-hmi.** The [direct entries guide](rutas-hmi.md) describes the variant without Apps. Mentions of Apps correspond to the standard package or to earlier tests. In the current laboratory CFS starts loading in the background and plugins are managed from Ajustes CFW (CFW Settings).
+> **Branch feature/native-hmi.** The [direct entries guide](hmi-routes.md) describes the variant without Apps. Mentions of Apps correspond to the standard package or to earlier tests. In the current laboratory CFS starts loading in the background and plugins are managed from Ajustes CFW (CFW Settings).
 
 Status: specification v1 (2026-12-03). None of this is tested in a car.
 
@@ -59,7 +59,7 @@ will be added as new keys when a real case exists.
 The `native` module exports `cicfw_module_query` and returns `CicFwModuleV1`.
 The V1 contract appears in framework ABI 2. ABI 3 adds graphics and
 input, 4 centralizes logs and child processes. The BMW page arrived in 0.8.5
-without changing the ABI number. See [compatibility](historial.md) and check
+without changing the ABI number. See [compatibility](history.md) and check
 the size and capabilities of the host before using extensions.
 
 | Function | When |
@@ -197,6 +197,6 @@ Date. Types, image transport and schemas remain to be validated before exposing 
 The demo simulates tracks and state changes without playing audio.
 
 
-To choose the location of a plugin in the laboratory see [menus and management from Settings](rutas-hmi.md).
+To choose the location of a plugin in the laboratory see [menus and management from Settings](hmi-routes.md).
 
-See [the native components and their variants](componentes-cic.md) and [the guide to preinstalled icons](recursos-cic.md).
+See [the native components and their variants](cic-components.md) and [the guide to preinstalled icons](cic-resources.md).

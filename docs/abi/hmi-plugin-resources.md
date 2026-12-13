@@ -79,7 +79,7 @@ The MOST declaration with ID 0 in the [CFW manifest](../../packaging/flash/CFW.m
 | Resource or control | Current evidence | What is missing before offering it |
 |---|---|---|
 | `toolbarHmiState`, `button`, `radiobutton`, `separator`, `list`, `label` | PIM examples and [CFW XML](../../packaging/flash/CFW.xml) | Test of the set on the CIC |
-| `imageIdModel` | References to preinstalled icons | [Local catalog and XML uses](../recursos-cic.md). Verify appearance with focus |
+| `imageIdModel` | References to preinstalled icons | [Local catalog and XML uses](../cic-resources.md). Verify appearance with focus |
 | `image`, `raImageModel` | Labels and class `CRemoteAppImageModel` | 160 × 160 and 40 × 40 PNG in [IDEmu](../player-lab.md). Limits and destruction pending |
 | `gauge`, `raGaugeModel` | PIM defines a model of type Date | Progress 0 to 100 with simulated advance in Sonora. Periodic update still to validate |
 | `input`, `checkbox`, `chart`, `locationInput` | Parser vocabulary | Find out schema, models, properties and events per control |

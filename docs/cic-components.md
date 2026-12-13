@@ -1,6 +1,6 @@
 # Native components and entry points
 
-[Full index by line of HmiGen_GenerationRules.xml](componentes.csv) · [Gallery and references](recursos-cic.md) · [CFW API](hmi-native.md) · [Player tests](player-lab.md)
+[Full index by line of HmiGen_GenerationRules.xml](componentes.csv) · [Gallery and references](cic-resources.md) · [CFW API](hmi-native.md) · [Player tests](player-lab.md)
 
 ## What we can use today
 
@@ -69,7 +69,7 @@ PIM provides examples of `raListModel` with lines and cells, `raBoolModel`, date
 
 1. If texts or images are missing, check property 3. With false they stayed hidden in Sonora and with true they appeared.
 2. If they overlap, check 20 and 21 for relative X and Y position. Properties 9 and 10 reserve control dimensions. A 160-pixel cover kept measuring 160 in a 240 gap. Prepare the image at the desired size.
-3. If the wrong icon appears, check the local model and its imageId in [the resources guide](recursos-cic.md). Focus can change the mask contrast.
+3. If the wrong icon appears, check the local model and its imageId in [the resources guide](cic-resources.md). Focus can change the mask contrast.
 4. If the button does not respond, check that its action exists in the XML and that the library processes that number. Independent updates of several models can leave an intermediate state visible.
 5. PIM uses properties 1, 2, 3, 6, 7, 17, 35 and 37. TerminalUIApp uses 1, 2, 22 and 26. The function of 35 remains to be isolated. Compare HLA with HLC keeping the same resources and record geometry and focus before generalizing.
 

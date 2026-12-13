@@ -9,9 +9,9 @@ These changes in `feature/native-hmi` do not change the USB package version or t
 | Commit | Scope |
 |---|---|
 | [83259b0](https://github.com/josemalm32/cic-plugin-framework/commit/83259b0) | [Sonora player](player-lab.md) with simulated data and BMW controls |
-| [653bf5a](https://github.com/josemalm32/cic-plugin-framework/commit/653bf5a) | [Image index](recursos-cic.md) and [component rules](componentes-cic.md) |
+| [653bf5a](https://github.com/josemalm32/cic-plugin-framework/commit/653bf5a) | [Image index](cic-resources.md) and [component rules](cic-components.md) |
 | [fdabed6](https://github.com/josemalm32/cic-plugin-framework/commit/fdabed6) | First CFS manager with Apps and shared runtime |
-| [72da0a4](https://github.com/josemalm32/cic-plugin-framework/commit/72da0a4) | [Direct entries](rutas-hmi.md), startup moved to CFS and exec example |
+| [72da0a4](https://github.com/josemalm32/cic-plugin-framework/commit/72da0a4) | [Direct entries](hmi-routes.md), startup moved to CFS and exec example |
 
 ## Verified chronology
 

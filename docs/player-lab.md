@@ -42,4 +42,4 @@ The central icon change on pressing play was observed, as was the Pausa label an
 The cover is common to the three tracks. This demonstrates PNG presentation and icon substitution in the experimental BMW application. It does not demonstrate playback, hot registration, integration into the public CFW API or operation in a vehicle.
 
 
-See [the native components and their variants](componentes-cic.md) and [the guide to preinstalled icons](recursos-cic.md).
+See [the native components and their variants](cic-components.md) and [the guide to preinstalled icons](cic-resources.md).

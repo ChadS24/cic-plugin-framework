@@ -1,6 +1,6 @@
 # CIC HIGH icons and graphics
 
-To find a drawing by appearance, generate the local gallery. To look up a number from the repository, open [iconos.csv](iconos.csv). To choose where to use it, see [components and menus](componentes-cic.md).
+To find a drawing by appearance, generate the local gallery. To look up a number from the repository, open [iconos.csv](iconos.csv). To choose where to use it, see [components and menus](cic-components.md).
 
 ## Offline gallery
 

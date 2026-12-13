@@ -8,7 +8,7 @@ It requires no phone, PC or external server during operation.
 
 ## Menus of the feature/native-hmi branch
 
-[Guide to the variant without Apps](docs/rutas-hmi.md) · [Tests and limits](docs/validation.md) · [History](docs/historial.md)
+[Guide to the variant without Apps](docs/hmi-routes.md) · [Tests and limits](docs/validation.md) · [History](docs/history.md)
 
 Each plugin has an entry in its BMW section. The target profile places management in Settings. In IDEmu, both plugin classes were verified with the control profile in Multimedia. To reproduce it, use `tools/build_routes_lab.py`. The normal USB package of 0.8.5 keeps Apps. The lab ZIPs are prepared separately and require a clean image.
 
@@ -16,7 +16,7 @@ Each plugin has an entry in its BMW section. The target profile places managemen
 
 [Lab of independent XMLs in IDEmu](docs/hmi-lab.md). Two BMW instances verified at boot. Hot registration pending.
 
-[Version history, migration and tests per subsystem](docs/historial.md)
+[Version history, migration and tests per subsystem](docs/history.md)
 
 - [Architecture, walkthrough of an action, API, example and compatibility](docs/hmi-native.md)
 - [SH4 evidence and plan for an independent XML per plugin](docs/abi/hmi-plugin-resources.md)
@@ -26,8 +26,8 @@ Each plugin has an entry in its BMW section. The target profile places managemen
 
 | Part | Status |
 |---|---|
-| [Menu layout](docs/rutas-hmi.md) | SH4 lab without Apps. Native and exec entries in their BMW section, management in Settings and Multimedia by default |
-| [Icons](docs/recursos-cic.md) and [BMW components](docs/componentes-cic.md) | Local gallery, 2,821 IDs and 45 generation rules |
+| [Menu layout](docs/hmi-routes.md) | SH4 lab without Apps. Native and exec entries in their BMW section, management in Settings and Multimedia by default |
+| [Icons](docs/cic-resources.md) and [BMW components](docs/cic-components.md) | Local gallery, 2,821 IDs and 45 generation rules |
 | [Lab player](docs/player-lab.md) | Separate build for IDEmu. BMW controls and simulated tracks |
 | HLA and HLB lab | Independent loading and actions in IDEmu with external XML in RAM. Separate build only |
 | Design, contracts, plan | written; see "Reading" |

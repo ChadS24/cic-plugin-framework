@@ -1,6 +1,6 @@
 # CFW installation and recovery
 
-See the [0.8.5 operations guide](hmi-validation.md) and the [history](historial.md) before using an old package.
+See the [0.8.5 operations guide](hmi-validation.md) and the [history](history.md) before using an old package.
 
 ## Coding for the HMI integration
 

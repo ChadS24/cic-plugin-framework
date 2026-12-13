@@ -239,8 +239,8 @@ publishes the generic capabilities; it does not incorporate diagnosis or engine 
 - [x] Generator of media player variants for IDEmu.
 - [ ] Validate the player with real audio and HDD.
 
-- [x] Inventory ResDB.bitmap, cross-reference the XML uses and document the native component rules. See [catalog](../../recursos-cic.md) and [components](../../componentes-cic.md).
+- [x] Inventory ResDB.bitmap, cross-reference the XML uses and document the native component rules. See [catalog](../../cic-resources.md) and [components](../../cic-components.md).
 
-- [x] Generate [BMW routes](../../rutas-hmi.md) with Apps, installation manager in Settings and entries by ID sharing the runtime. Check navigation and commands on host.
+- [x] Generate [BMW routes](../../hmi-routes.md) with Apps, installation manager in Settings and entries by ID sharing the runtime. Check navigation and commands on host.
 - [x] Replace Apps in the laboratory with direct native and exec entries. Keep autostart through CFS and alternative access in management.
 - [ ] Validate access from the enabled Settings and VehicleInformation destinations and write operations with a test HDD.

@@ -31,7 +31,7 @@ min_framework=2
 menu=VehicleInformation
 ```
 
-Without `menu`, or with `menu=Apps`, the plugin appears directly in Multimedia. Destinations in `Multimedia`, `VehicleInformation`, `Settings`, `Navigation`, `Radio`, `Phone`, `OnlineServices` and `Addressbook` are supported. See the [BMW rules and their icons](componentes-cic.md). The entry graphic depends on the menu rule. The generator rejects unknown destinations and duplicate IDs.
+Without `menu`, or with `menu=Apps`, the plugin appears directly in Multimedia. Destinations in `Multimedia`, `VehicleInformation`, `Settings`, `Navigation`, `Radio`, `Phone`, `OnlineServices` and `Addressbook` are supported. See the [BMW rules and their icons](cic-components.md). The entry graphic depends on the menu rule. The generator rejects unknown destinations and duplicate IDs.
 
 The choice is materialized **when the lab image is generated**. The BMW manager enumerates the manifests at boot. Installing from USB updates the Ajustes CFW catalog. Creating, moving or removing the BMW entry requires regenerating the set and booting into a clean image without old aliases. An entry that loses its plugin shows a warning. It is not assigned to the next item in the list. For an executable, Abrir must be selected explicitly, to prevent regaining focus from creating a process.
 

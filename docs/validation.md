@@ -1,6 +1,6 @@
 # Validation matrix
 
-> **Branch feature/native-hmi.** The [direct entries guide](rutas-hmi.md) describes the variant without Apps. Mentions of Apps correspond to the standard package or to earlier tests. In the current lab CFS starts the load in the background and plugins are managed from Ajustes CFW (CFW Settings).
+> **Branch feature/native-hmi.** The [direct entries guide](hmi-routes.md) describes the variant without Apps. Mentions of Apps correspond to the standard package or to earlier tests. In the current lab CFS starts the load in the background and plugins are managed from Ajustes CFW (CFW Settings).
 
 [Standalone XML lab in IDEmu](hmi-lab.md). Two BMW instances verified at startup. Hot registration pending.
 
@@ -72,13 +72,13 @@ in the plugin log. A sent call does not prove the visual result.
 
 ## CIC HIGH catalog on host
 
-`python tests/host/test_cic_resources.py` with Pillow passed both decoding and integrity tests. Without Pillow the decoding is skipped. To repeat the [extraction](recursos-cic.md) on the same firmware, compare both CSVs in out/cic-catalog with their counterparts in docs. The 2,821 IDs, 2,707 unique combinations, 60 explicit uses and 45 rules must match. No explicit ID was left without an image.
+`python tests/host/test_cic_resources.py` with Pillow passed both decoding and integrity tests. Without Pillow the decoding is skipped. To repeat the [extraction](cic-resources.md) on the same firmware, compare both CSVs in out/cic-catalog with their counterparts in docs. The 2,821 IDs, 2,707 unique combinations, 60 explicit uses and 45 rules must match. No explicit ID was left without an image.
 
 In local headless Chrome, search by ID, pagination, player filter and jump from rule to icon were verified. To review by hand search for 57025, confirm the play drawing and open the active Multimedia entry in the component table. It must resolve to 56974. This validation covers the local catalog. For HMI results see [Sonora](player-lab.md).
 
 ## Per-plugin menus and installation management (first variant with Apps)
 
-Procedure in [HMI routes](rutas-hmi.md). Both SH4 ZIPs passed the ELF checks. The host suite includes `test_routes.c` for selection by ID, minimum version, management isolation, operation locking, update, deletion and restart. `test_routes_lab.py` verifies destinations, XML attributes, manifests, hashes and the active module version. In a temporary directory on the PC it also runs the pkg.sh extracted from the ZIP with two consecutive versions and one removal. Content, the active pointer, removal of the old version, state and lock release were checked.
+Procedure in [HMI routes](hmi-routes.md). Both SH4 ZIPs passed the ELF checks. The host suite includes `test_routes.c` for selection by ID, minimum version, management isolation, operation locking, update, deletion and restart. `test_routes_lab.py` verifies destinations, XML attributes, manifests, hashes and the active module version. In a temporary directory on the PC it also runs the pkg.sh extracted from the ZIP with two consecutive versions and one removal. Content, the active pointer, removal of the old version, state and lock release were checked.
 
 In IDEmu with REMOTE_HMI active, CFS.so, CFW.so and R00.so were mapped with a single routes.so. The BMW destinations Ajustes (Settings) and Info vehículo (Vehicle info) remained greyed out. The Multimedia control did show Ajustes CFW, Apps and Demo native. From Ajustes CFW, Instalar y gestionar apps (Install and manage apps) was opened and Demo native was selected until Borrar (Delete) and Volver were visible. Sin USB de aplicaciones (No apps USB) was shown. If focus lands on the status label, turn one position up to select the list. The test used read aliases over EFS_RO. Borrar was not pressed in the HMI nor was writing to QNX disk or vehicle validated.
 
