@@ -41,7 +41,8 @@ The public structure is `CicFwKeyEventV1`, with `struct_size`, `key`, `steps` an
 - A modal has priority and starts on Cancelar. PUSH confirms or cancels the
   selected option. BACK cancels the modal.
 - After the modal, BACK closes the secondary view and emits `CICFW_UI_BACK`.
-  With nothing to close it emits `CICFW_UI_EXIT` to return to Apps.
+  With nothing to close it emits `CICFW_UI_EXIT` to return to the app's BMW entry (Apps up to
+  CFW 0.8.5).
 
 The renderer allows `app_key` for specific keys before the common
 navigation, but BACK always reaches the latter. Do not consume all keys to

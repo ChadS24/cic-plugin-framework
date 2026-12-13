@@ -51,7 +51,8 @@ If it already exists, keep its changes and use another output to generate a base
 
 Open the project's `AGENTS.md`. Keep its `sdk.lock.json`; edit `app.c` and
 `app.h` to create the interface, and `plugin.ini` for its metadata. The template
-already supplies the native adapter, renderer, transport and recovery.
+already supplies the native adapter, renderer, transport and recovery. Set `menu=` in
+`plugin.ini` to choose the BMW section of the app's entry (see `AGENTS.md`).
 
 The example uses demo data and teaches frame/status, menu, tabs, confirmation,
 card and gauge. Start by modifying its texts and data; review the

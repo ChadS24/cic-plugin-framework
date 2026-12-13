@@ -40,6 +40,14 @@ renderer, transport and recoverer are infrastructure supplied by the SDK:
 keep their coordination of processes, focus and exit. A change to that
 infrastructure requires an explicit task and its lifecycle tests.
 
+`plugin.ini` keys: `id`, `name` (entry title, max. 31 UTF-8 bytes), `version`,
+`type=native`, `lib=module.so`, `min_framework`, optional `autostart` and `menu`.
+`menu` is the BMW section where CFW 0.8.6 creates the app's own entry:
+`Multimedia` (default), `VehicleInformation`, `Settings`, `Navigation`, `Radio`, `Phone`,
+`OnlineServices` or `Addressbook`. The entry is created by the CFW USB installer (max. 4
+apps per car); without it the app is opened from Ajustes > Ajustes CFW. Older CFW
+versions ignore `menu` and list the app under Apps.
+
 `sdk.json` inventories and verifies all distributed files except itself;
 `sdk.lock.json` in each project pins the SHA256 of that manifest. Keep the
 exact SDK used to build. `lvgl-sdk.json` additionally describes the inventory

@@ -37,7 +37,7 @@ Keep the results of this matrix and add app-specific cases:
 | PUSH on each option | CONFIRM/CANCEL with different effects |
 | BACK with modal | Cancels; does not exit the app |
 | BACK with secondary view | Returns to the main content |
-| BACK on main | Requests exit to Apps |
+| BACK on main | Requests exit to the app's entry (Apps up to CFW 0.8.5) |
 | Invalid/expired data | Explicit absence, without appearing as a measured zero |
 
 The compiled example is in [app.c](../templates/graphical/app.c). Library cases

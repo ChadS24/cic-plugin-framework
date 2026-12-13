@@ -48,8 +48,11 @@ class AgentSdkTests(unittest.TestCase):
             original=(project/'plugin.ini').read_text()
             (project/'plugin.ini').write_text(original.replace('min_framework=3','min_framework=4'))
             self.assertEqual(self.sdk.validate_project(kit,project),'demo')
+            (project/'plugin.ini').write_text(original+'menu=VehicleInformation\n')
+            self.assertEqual(self.sdk.validate_project(kit,project),'demo')
             for old,new in (('name=Demo','name='+'x'*32),('version=1.0.0','version=bad/value'),
-                            ('min_framework=3','min_framework=2')):
+                            ('min_framework=3','min_framework=2'),
+                            ('min_framework=3','min_framework=3\nmenu=Garage')):
                 (project/'plugin.ini').write_text(original.replace(old,new))
                 with self.assertRaisesRegex(ValueError,'metadata'):self.sdk.validate_project(kit,project)
 

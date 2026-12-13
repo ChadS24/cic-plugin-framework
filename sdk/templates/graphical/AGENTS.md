@@ -14,7 +14,8 @@ private sources, firmware, PRG or the LVGL sources to develop here.
 
 - `app.c`: screens, data, callbacks and specific actions.
 - `app.h`: application declarations, keeping the callback signatures.
-- `plugin.ini`: plugin identity and metadata according to its schema.
+- `plugin.ini`: plugin identity and metadata according to its schema; `menu=` picks the
+  BMW section of the app's entry (Multimedia by default; e.g. `VehicleInformation`).
 
 `adapter.c`, `renderer.c`, `transport.h` and `recovery.c` are the native adapter,
 renderer, transport and recoverer, respectively. That code is
