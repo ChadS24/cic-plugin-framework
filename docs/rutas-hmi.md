@@ -66,3 +66,80 @@ La navegación comparte una sola página activa. El ID del plugin se resuelve en
 En el [registro de validación](validation.md) se distingue el perfil de destino del perfil de control. En esta imagen los menús principales Ajustes e Info vehículo quedaron deshabilitados. En el control anterior con Apps, desde Multimedia se comprobó la lista de gestión, el aviso de USB ausente, las opciones de la demo instalada, el cambio de aplicación y una acción del módulo abierto directamente. Las escrituras del gestor de paquetes se probaron en host.
 
 En la versión sin Apps, el control Multimedia mostró las dos demos directamente. Tras pulsar Abrir en la de tipo exec se verificó el fichero de ejecución dentro de QNX. Al cambiar a Demo native apareció la página del contador sin pasar por otro lanzador. Para repetir la comprobación usa una imagen nueva y confirma que falta el fichero de prueba antes de abrir el ejecutable.
+
+## Pasar de un plugin a su entrada BMW
+
+Para generar el mismo conjunto sin incluir los binarios de ejemplo ejecuta desde la raíz del repositorio
+
+```powershell
+python tools/build_routes_lab.py examples/hmi-lab/routes/plugin.ini examples/hmi-lab/routes/exec-demo/plugin.ini
+```
+
+El orden de argumentos determina los alias R00, R01 y siguientes. Conserva el orden si vas a comparar dos imágenes. Esta orden sustituye `routes.zip`. Para recuperar las demos empaquetadas ejecuta de nuevo el generador sin argumentos. Comprueba siempre `routes.json` antes de copiar una prueba.
+
+| Campo | Quién lo utiliza | Efecto |
+|---|---|---|
+| `id` | Generador y catálogo | Clave estable de la carpeta, del acceso y del registro. De 1 a 31 letras minúsculas ASCII, dígitos o guiones |
+| `name` | Generador y catálogo | Título de la entrada, hasta 31 bytes. Para cambiar el título BMW hay que regenerar el XML |
+| `menu` | Generador | Determina `applicationType`. Se distingue entre mayúsculas y minúsculas |
+| `type`, `lib`, `exec` | Runtime | El tipo de la versión activa elige entre cargar el módulo y ofrecer la ejecución del proceso |
+| `min_framework` | Runtime | Impide abrir una versión que exige una ABI superior |
+| `autostart` | Runtime | Opción del desarrollador para módulos native. Omitirla en exec. No altera el destino del menú |
+
+El generador comprueba identidad, nombre y destino. La lectura completa del descriptor corresponde al [analizador de CFW](../src/runtime/plugin_ini.c). Una compilación correcta del acceso no acredita que el plugin esté instalado.
+
+### Archivos que deben coincidir
+
+En la imagen de ejemplo, `R00.manifest` apunta a `R00.so` y `R00.xml` en `/usr/Hmi/data/ro/Plugins/R00/`. El bootstrap conserva el ID `native-demo`. El [catálogo](../src/runtime/catalog.c) busca la versión activa en el HDD.
+
+```text
+/mnt/hbdebug/cicfw/
+    routes.so
+    pkg.sh
+    apps/
+        native-demo/
+            active                    contiene 1.1.0
+            1.1.0/
+                plugin.ini
+                native_demo.so
+        exec-demo/
+            active                    contiene 1
+            1/
+                plugin.ini
+                demo
+```
+
+El nombre de carpeta tiene que coincidir con `id` y la versión de `active` con `version`. El ejecutable debe tener permiso de ejecución. Si el catálogo descarta una instalación incoherente, el acceso conserva su ID. La actualización del mismo ID y el alta de un nuevo destino son operaciones distintas.
+
+### Arranque y foco
+
+El [bootstrap](../src/bootstrap/bootstrap.cpp) de CFS espera 10 segundos para solicitar la carga en el hilo HMI mediante `PluginApp::post`. Si el cargador sigue vacío y el runtime no está disponible, programa hasta 36 reintentos separados por 5 segundos. Abrir una entrada también puede iniciar la carga antes. El primer attach prepara el entorno compartido y la notificación de capacidades activa el inicio de módulos. El mecanismo de recuperación de autoarranque se describe en [plugins](plugins.md).
+
+El [runtime](../src/runtime/runtime.c) elige el destino al recibir el foco. El estado 10 y la acción de lista 111 se reutilizan dentro de cada instancia. `cf_hmi_bind` y `cf_mod_bind_app` actualizan el receptor de los modelos y el objeto de los módulos. El [menú](../src/runtime/menu.c) resuelve el ID sobre el catálogo actual. El proceso exec se solicita al pulsar Abrir y se comprueba si ya está en marcha. El mensaje de solicitud confirma el lanzamiento del shell. Para confirmar que el programa llegó a ejecutarse hay que comprobar una salida propia del proceso.
+
+## Prueba de aceptación y diagnóstico
+
+Usa el perfil de control en una imagen limpia. Desde la consola del emulador comprueba antes de abrir cualquier entrada
+
+```sh
+pidin -p HmiMain mem | grep -E "CFW|CFS|R00|R01|routes"
+ls -l /mnt/hbdebug/cicfw/apps/exec-demo/1
+ls /tmp/cfw-exec-demo.ok
+```
+
+1. Espera al arranque. Deben aparecer CFS, R00, R01 y una sola routes.so. El fichero de confirmación de la demo debe estar ausente.
+2. En CD/Multimedia localiza Ajustes CFW, Demo native y Demo exec. Abre Demo exec. Si el foco está en la etiqueta inferior, sube una posición hasta Abrir Demo exec.
+3. Pulsa Abrir y ejecuta `cat /tmp/cfw-exec-demo.ok`. El resultado esperado es `Demo exec OK`. Este fichero pertenece exclusivamente al [ejemplo](../examples/hmi-lab/routes/exec-demo/demo.c).
+4. Vuelve a la columna izquierda y elige Demo native. El contador y las acciones deben aparecer directamente. Entra en Ajustes CFW para revisar las instalaciones. Comprueba el nombre de la fila antes de pulsar, especialmente en imágenes anteriores donde Borrar podía ocupar el primer puesto.
+
+| Síntoma | Qué comprobar |
+|---|---|
+| Aparece Apps | Imagen anterior o manifiesto de CFW conservado. Repetir con una copia limpia |
+| Ajustes y las demos aparecen juntos | Consultar `routes.json`. El perfil de control los reúne en Multimedia |
+| Ajustes o Info vehículo están en gris | Probar el control y registrar por separado la disponibilidad del menú original |
+| Runtime no disponible | Verificar el montaje, la ruta de `routes.so` y las bibliotecas mapeadas. El paquete USB normal usa `runtime.so` |
+| La app no figura en gestión | Revisar carpeta, `active`, nombre de versión, descriptor y permisos |
+| Se ve Lanzamiento solicitado sin efecto | Revisar el ejecutable, sus dependencias, el log del plugin y el efecto observable del proceso |
+| El USB no aparece | Revisar `plugins` en usb0 o usb1 y el formato de cada descriptor. Una versión diferente puede ser anterior a la instalada |
+
+Para volver al estado inicial, apaga la copia de prueba y restaura la instantánea limpia completa. Evita mezclar los manifiestos de una compilación con bibliotecas o descripciones de otra. Conserva los recibos y los resultados de la [matriz de validación](validation.md).

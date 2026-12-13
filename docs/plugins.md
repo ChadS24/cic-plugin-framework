@@ -1,5 +1,7 @@
 # Plugins CFW: formato, catálogo e instalación desde USB
 
+> **Rama feature/native-hmi.** La [guía de entradas directas](rutas-hmi.md) describe la variante sin Apps. Las menciones a Apps corresponden al paquete estándar o a pruebas anteriores. En el laboratorio actual CFS inicia la carga en segundo plano y los plugins se gestionan desde Ajustes CFW.
+
 Estado: especificación v1 (2026-12-03). Nada de esto está probado en coche.
 
 ## Decisiones del usuario (2026-12-03)

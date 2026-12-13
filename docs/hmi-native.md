@@ -1,5 +1,7 @@
 # Pantallas BMW de CFW 0.8.5
 
+> **Rama feature/native-hmi.** La [guía de entradas directas](rutas-hmi.md) describe la variante sin Apps. Las menciones a Apps corresponden al paquete estándar o a pruebas anteriores. En el laboratorio actual CFS inicia la carga en segundo plano y los plugins se gestionan desde Ajustes CFW.
+
 La versión [1512d58](https://github.com/josemalm32/cic-plugin-framework/commit/1512d586138ce329c145ba8294c77f9f5fe0ea59) permite que el módulo activo publique una pantalla BMW compartida. El firmware interpreta una estructura XML fija. Los módulos cambian los valores en ejecución. La investigación de [una descripción independiente por módulo](abi/hmi-plugin-resources.md) continúa.
 
 ## Qué interfaz elegir

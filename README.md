@@ -6,6 +6,12 @@ Una instalación pequeña y estable en flash (`CFW`) conecta el HMI original con
 runtime actualizable desde el HDD. Las aplicaciones y servicios residen en HDD.
 No requiere teléfono, PC ni servidor externo durante su funcionamiento.
 
+## Menús de la rama feature/native-hmi
+
+[Guía de la variante sin Apps](docs/rutas-hmi.md) · [Pruebas y límites](docs/validation.md) · [Historial](docs/historial.md)
+
+Cada plugin tiene una entrada en su sección BMW. El perfil de destino sitúa la gestión en Ajustes. En IDEmu se verificaron las dos clases de plugin con el perfil de control en Multimedia. Para reproducirlo, usa `tools/build_routes_lab.py`. El paquete USB normal de 0.8.5 conserva Apps. Los ZIP de laboratorio se preparan por separado y requieren una imagen limpia.
+
 ## Guía de CFW 0.8.5
 
 [Laboratorio de XML independientes en IDEmu](docs/hmi-lab.md). Dos instancias BMW verificadas al arranque. Alta en caliente pendiente.

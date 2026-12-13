@@ -1,5 +1,7 @@
 # Matriz de validación
 
+> **Rama feature/native-hmi.** La [guía de entradas directas](rutas-hmi.md) describe la variante sin Apps. Las menciones a Apps corresponden al paquete estándar o a pruebas anteriores. En el laboratorio actual CFS inicia la carga en segundo plano y los plugins se gestionan desde Ajustes CFW.
+
 [Laboratorio de XML independientes en IDEmu](hmi-lab.md). Dos instancias BMW verificadas al arranque. Alta en caliente pendiente.
 
 [Recibo, límites de las pruebas y protocolo de aceptación de 0.8.5](hmi-validation.md). Las fechas de la tabla identifican builds anteriores.

@@ -2,6 +2,17 @@
 
 La versión procede de `CF_VERSION_TEXT` en [runtime.c](../src/runtime/runtime.c). La ABI mínima de `plugin.ini` usa `CF_FRAMEWORK_ABI`. Son independientes de las ABI mayores del [runtime](../include/cicfw/runtime.h) y del [módulo](../include/cicfw/module.h), ambas V1 en 0.8.5. Los commits identifican cambios de código y no acreditan publicaciones, instalación ni pruebas en un vehículo.
 
+## Evolución experimental de los menús BMW
+
+Estos cambios de `feature/native-hmi` no modifican la versión del paquete USB ni la ABI pública. El orden permite distinguir los resultados de imágenes de prueba diferentes.
+
+| Commit | Alcance |
+|---|---|
+| [83259b0](https://github.com/josemalm32/cic-plugin-framework/commit/83259b0) | [Reproductor Sonora](player-lab.md) con datos simulados y controles BMW |
+| [653bf5a](https://github.com/josemalm32/cic-plugin-framework/commit/653bf5a) | [Índice de imágenes](recursos-cic.md) y [reglas de componentes](componentes-cic.md) |
+| [fdabed6](https://github.com/josemalm32/cic-plugin-framework/commit/fdabed6) | Primer gestor CFS con Apps y runtime compartido |
+| [72da0a4](https://github.com/josemalm32/cic-plugin-framework/commit/72da0a4) | [Entradas directas](rutas-hmi.md), traslado del arranque a CFS y ejemplo exec |
+
 ## Cronología verificada
 
 | Versión | ABI de framework | Commit | Qué cambió |

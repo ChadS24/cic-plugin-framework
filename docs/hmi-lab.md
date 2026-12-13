@@ -1,5 +1,7 @@
 # Dos aplicaciones BMW con XML independiente
 
+> **Rama feature/native-hmi.** La [guía de entradas directas](rutas-hmi.md) describe la variante sin Apps. Las menciones a Apps corresponden al paquete estándar o a pruebas anteriores. En el laboratorio actual CFS inicia la carga en segundo plano y los plugins se gestionan desde Ajustes CFW.
+
 Resultado de IDEmu CIC HIGH, 13 de diciembre de 2026. **Dos aplicaciones registradas por el gestor BMW al arrancar convivieron en CD/Multimedia**. Una leyó un XML fuera del directorio de plugins. No hubo que fusionar los controles en CFW.xml. Todavía hace falta probar el registro desde CFW después de arrancar HmiMain.
 
 ## Reproducir el experimento
