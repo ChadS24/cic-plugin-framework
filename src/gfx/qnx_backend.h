@@ -9,6 +9,8 @@ typedef struct {
     unsigned char *pixels[CF_GFX_MAX_BUFFERS + 1];
     int widths[CF_GFX_MAX_BUFFERS + 1], heights[CF_GFX_MAX_BUFFERS + 1];
     int sid[CF_GFX_MAX_BUFFERS + 1];
+    unsigned char *dvaddr[CF_GFX_MAX_BUFFERS + 1];
+    unsigned dstride[CF_GFX_MAX_BUFFERS + 1];
     /* One staging image shared by every VFB source: written once per change. */
     unsigned char *master;
     int master_w, master_h;

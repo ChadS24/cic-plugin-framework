@@ -22,16 +22,28 @@ static CicFwUi *ui;
 static lv_disp_draw_buf_t draw_buffer;
 static lv_disp_drv_t driver;
 static lv_color_t *draw_pixels;
+/* Area changed since the last presentation (inclusive bounds). */
+static int dirty, dirty_x1, dirty_y1, dirty_x2, dirty_y2;
+/* LV_COLOR_DEPTH 32: lv_color_t is already B,G,R,A in memory, so rows are
+ * copied word by word; only alpha is forced opaque for the overlay. */
 static void flush(lv_disp_drv_t *drv, const lv_area_t *area, lv_color_t *colors)
 {
-    int x, y;
-    for (y = area->y1; y <= area->y2; ++y) {
-        for (x = area->x1; x <= area->x2; ++x) {
-            lv_color32_t c; unsigned char *p;
-            c.full = lv_color_to32(*colors++);
-            if (x < 0 || y < 0 || x >= display_width || y >= display_height) continue;
-            p = pixels + (y * display_width + x) * 4;
-            p[0] = c.ch.blue; p[1] = c.ch.green; p[2] = c.ch.red; p[3] = 255;
+    int x1 = area->x1 < 0 ? 0 : area->x1, y1 = area->y1 < 0 ? 0 : area->y1;
+    int x2 = area->x2 >= display_width ? display_width - 1 : area->x2;
+    int y2 = area->y2 >= display_height ? display_height - 1 : area->y2;
+    int span = area->x2 - area->x1 + 1, w = x2 - x1 + 1, x, y;
+    if (x1 <= x2 && y1 <= y2) {
+        const lv_color_t *src = colors + (size_t)(y1 - area->y1) * span + (x1 - area->x1);
+        for (y = y1; y <= y2; ++y, src += span) {
+            uint32_t *dst = (uint32_t *)(pixels + ((size_t)y * display_width + x1) * 4);
+            for (x = 0; x < w; ++x) dst[x] = src[x].full | 0xFF000000u;
+        }
+        if (!dirty) { dirty = 1; dirty_x1 = x1; dirty_y1 = y1; dirty_x2 = x2; dirty_y2 = y2; }
+        else {
+            if (x1 < dirty_x1) dirty_x1 = x1;
+            if (y1 < dirty_y1) dirty_y1 = y1;
+            if (x2 > dirty_x2) dirty_x2 = x2;
+            if (y2 > dirty_y2) dirty_y2 = y2;
         }
     }
     lv_disp_flush_ready(drv);
@@ -153,12 +165,16 @@ int main(int argc, char **argv)
     int fd, visible = 0, width = 800, height = 480, exit_code = 0, recovery_needed = 0;
     pid_t parent, guardian; void *overlay = 0;
     const CicFwGfxV1 *gfx;
+    int (*present_rect)(void *, const unsigned char *, unsigned, int, int, int, int) = 0;
+    int need_full = 1;
     CfwMessage message;
     if (argc != 4 || (fd = atoi(argv[1])) < 0 || (parent = (pid_t)atol(argv[2])) <= 1) return 2;
     signal(SIGTERM, stop_signal); signal(SIGINT, stop_signal);
     gfx = cicfw_gfx_query();
     if (!gfx || gfx->abi_major != CICFW_GFX_ABI_MAJOR || gfx->struct_size < CICFW_GFX_BASE_SIZE ||
         !gfx->open || !gfx->close || !gfx->present) return 3;
+    /* CFW 0.8.0-0.8.2 have no present_rect: full frames, only when something changed. */
+    if (gfx->struct_size >= CICFW_GFX_RECT_SIZE) present_rect = gfx->present_rect;
     guardian = watchdog(argv[3], fd);
     if (guardian <= 0) return 3;
     /* No overlay allocation before actual visible transport arrives. */
@@ -194,12 +210,23 @@ int main(int argc, char **argv)
                     if (gfx->close(overlay)) { overlay = 0; recovery_needed = 1; exit_code = 4; running = 0; break; }
                     overlay = 0;
                 }
+                if (next && !visible) need_full = 1;
                 visible = next;
             } else if (message.kind == CFW_MSG_KEY && visible) dispatch(&message.key);
         }
         if (visible && running) {
+            int rc = 0;
             frame();
-            if (gfx->present(overlay, pixels, (unsigned)width * 4)) { exit_code = 4; running = 0; }
+            /* The first presentation after open must cover the whole overlay;
+             * afterwards only the area LVGL redrew, and nothing when idle. */
+            if (need_full || (dirty && !present_rect))
+                rc = gfx->present(overlay, pixels, (unsigned)width * 4);
+            else if (dirty)
+                rc = present_rect(overlay, pixels + ((size_t)dirty_y1 * width + dirty_x1) * 4,
+                    (unsigned)width * 4, dirty_x1, dirty_y1,
+                    dirty_x2 - dirty_x1 + 1, dirty_y2 - dirty_y1 + 1);
+            need_full = 0; dirty = 0;
+            if (rc) { exit_code = 4; running = 0; }
         }
         usleep(20000);
     }

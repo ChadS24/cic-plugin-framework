@@ -49,10 +49,17 @@ copy_log() {
  echo "LOG_COPY_FAIL $3"
  return 1
 }
+# usbdir: crea un directorio bajo $USB nivel a nivel. "mkdir -p" del CIC intenta
+# crear /fs y falla con "Function not implemented" (car 2026-12-13: backup abortado).
+usbdir() {
+ [ -d "$1" ] && return 0
+ usbdir "${1%/*}" || return 1
+ mkdir "$1" 2>/dev/null || [ -d "$1" ]
+}
 export_logs() {
  [ -d "$DIR" ] || return 0
  DEST="$USB/CFWLOGS"
- mkdir -p "$DEST" || return 1
+ usbdir "$DEST" || return 1
  LOG_RESULT=0
  for B in pkg.status autostart.fail; do
   [ -f "$DIR/$B" ] || continue
@@ -67,7 +74,7 @@ export_logs() {
   [ -f "$F" ] || continue
   PLUGIN_DIR=${F%/plugin.log}
   PLUGIN_ID=${PLUGIN_DIR##*/}
-  if mkdir -p "$DEST/$PLUGIN_ID"; then
+  if usbdir "$DEST/$PLUGIN_ID"; then
    copy_log "$F" "$DEST/$PLUGIN_ID/plugin.log" "$PLUGIN_ID/plugin.log" || LOG_RESULT=1
   else
    echo "LOG_COPY_FAIL $PLUGIN_ID/plugin.log"
@@ -135,7 +142,7 @@ backup() {
   for S in so xml manifest; do "$V" verify "$USB/CFWBACKUP/$L/CFW.$S" "$TARGET/CFW.$S" || SAMEB=0; done
   [ "$SAMEB" = 1 ] && { echo "BACKUP_EXISTS CFWBACKUP/$L"; return 0; }
  fi
- mkdir -p "$USB/CFWBACKUP/$N" || return 1
+ usbdir "$USB/CFWBACKUP/$N" || return 1
  cp "$TARGET"/CFW.* "$USB/CFWBACKUP/$N/" || return 1
  for S in so xml manifest; do
   [ -f "$TARGET/CFW.$S" ] || continue
@@ -185,6 +192,13 @@ fi
 # ---- 2a. HDD ----
 prog "20 INSTALANDO RUNTIME"
 mkdir -p "$DIR" "$DIR/data" "$DIR/logs" || { echo NO_HDD_DIR; flush; exit 82; }
+# pkg.lock de un pkg.sh cortado (reinicio/apagado a mitad): el menu queda "ocupado"
+# para siempre y no ofrece instalar (car 2026-12-13: lock del 10-12). El instalador
+# USB corre al insertar, fuera de Gestionar apps: se considera huerfano.
+if [ -f "$DIR/pkg.lock" ]; then
+ ls -l "$DIR/pkg.lock"
+ rm -f "$DIR/pkg.lock" && echo "STALE_PKG_LOCK_REMOVED" || echo "STALE_PKG_LOCK_REMOVE_FAILED"
+fi
 inst "$PAY/runtime.so" "$DIR/runtime.so" 644 || { flush; exit 82; }
 inst "$PAY/libcicfw-gfx.so" "$DIR/libcicfw-gfx.so" 644 || { flush; exit 82; }
 inst "$PAY/libcicfw-lvgl8.so.1" "$DIR/libcicfw-lvgl8.so.1" 644 || { flush; exit 82; }

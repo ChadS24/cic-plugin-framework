@@ -15,6 +15,7 @@
 #include <dlfcn.h>
 #include <sys/sysmgr.h>
 
+#include <errno.h>
 #include <fcntl.h>
 #include <pthread.h>
 #include <signal.h>
@@ -254,6 +255,18 @@ static void restart_cic(void)
     sysmgr_reboot();
 }
 
+/* pkg.sh lanzado por este HmiMain (0 = ninguno). Solo él puede tener pkg.lock
+ * legítimo: pkg.sh no se lanza desde ningún otro sitio. */
+static int g_pkg_pid;
+
+static int pkg_alive(void)
+{
+    if (g_pkg_pid > 0 && (kill(g_pkg_pid, 0) == 0 || errno == EPERM))
+        return 1;
+    g_pkg_pid = 0;
+    return 0;
+}
+
 static void scan(void)
 {
     unsigned i;
@@ -269,6 +282,18 @@ static void scan(void)
         }
     }
     g_menu.busy = exists(CF_LOCK);
+    /* Lock sin pkg.sh vivo = operación cortada (reinicio/apagado a mitad, car
+     * 2026-12-13: lock de 3 días y menú "en curso" para siempre). Se limpia y se
+     * avisa; la operación se puede repetir. */
+    if (g_menu.busy && !pkg_alive()) {
+        if (unlink(CF_LOCK) == 0 || !exists(CF_LOCK)) {
+            rlog("pkg", "stale lock removed");
+            msg("Operaci\xc3\xb3n anterior interrumpida: vuelve a intentarlo", 0);
+            g_menu.busy = 0;
+        } else {
+            rlog("pkg", "stale lock remove failed");
+        }
+    }
     g_menu.restart = native_changed();
     cf_menu_fix(&g_menu);
 }
@@ -372,6 +397,7 @@ static void pkg(const char *op, const char *a, const char *b, const char *c)
         pid = spawnl(CF_P_NOWAITO, "/bin/sh", "sh", CF_PKG, op, a, b, c, (char *)0);
     else
         pid = spawnl(CF_P_NOWAITO, "/bin/sh", "sh", CF_PKG, op, a, (char *)0);
+    g_pkg_pid = pid > 0 ? pid : 0;
     if (pid <= 0)
         msg("no se pudo lanzar pkg.sh", 0);
 }
