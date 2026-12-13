@@ -75,3 +75,6 @@ int mostrar_pista(const CicFwHostV1 *h, const char *titulo, int pausa)
 - Las operaciones lentas van fuera de HmiMain. El contrato de registro y procesos hijos figura en [SDK](sdk/contracts.md). No conservar un Parcel pasado a un callback.
 
 Ver [demo completa](../examples/native-demo/native_demo.c), [prueba con host simulado](../tests/host/test_modules.c) y [procedimiento de validación](hmi-validation.md).
+
+
+Consulta [los componentes nativos y sus variantes](componentes-cic.md) y [la guía de iconos preinstalados](recursos-cic.md).

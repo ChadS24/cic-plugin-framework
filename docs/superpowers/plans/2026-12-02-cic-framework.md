@@ -238,3 +238,5 @@ publica las capacidades genéricas; no incorpora diagnosis ni parámetros de mot
 
 - [x] Generador de variantes del reproductor multimedia para IDEmu.
 - [ ] Validar el reproductor con audio y HDD reales.
+
+- [x] Inventariar ResDB.bitmap, cruzar los usos XML y documentar las reglas de componentes nativos. Ver [catálogo](../../recursos-cic.md) y [componentes](../../componentes-cic.md).

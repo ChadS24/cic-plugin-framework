@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CIC HIGH · Recursos del HMI</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#10151c;color:#f0f3f6;font:15px system-ui}main,header{max-width:1550px;margin:auto;padding:20px 4%}header{padding-bottom:0}h1{font-size:clamp(24px,3vw,40px);margin:10px 0}small,p,footer{color:#aab8c7}small{letter-spacing:.12em}strong{color:#ffb369}nav,.bar{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0;align-items:center}button,input,select{background:#1b2532;color:inherit;border:1px solid #364557;border-radius:8px;padding:10px;font:inherit;max-width:100%}button,select{cursor:pointer}button:hover,button:focus-visible,button.on{border-color:#ff9c40;color:#ffbe7b}input{flex:1;min-width:180px}#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:10px}.tile{display:flex;flex-direction:column;text-align:left;gap:6px;min-height:180px}.box{background:#272c33;width:100%;height:90px;display:grid;place-items:center;border-radius:5px}.light .box{background:#ddd}img{max-width:100%;max-height:88px}b{font:600 17px monospace}em{font:13px system-ui;color:#b9c9d9}.tile span{font-size:13px}.table{overflow:auto}table{width:100%;border-collapse:collapse;text-align:left}th,td{padding:10px;border-bottom:1px solid #364557}td button{padding:4px 8px}dialog{border:1px solid #49617e;border-radius:14px;background:#182331;color:inherit;width:min(560px,94vw);padding:24px}dialog::backdrop{background:#030912cc}#preview{height:175px}#preview img{max-height:165px;transform:scale(1.45)}pre{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55;background:#10151c;padding:12px}#sources{overflow-wrap:anywhere;font-size:13px}footer{margin:25px 0;overflow-wrap:anywhere;font:12px monospace}[hidden]{display:none!important}
+</style>
+<header><small>BMW CIC HIGH　 /　 <strong>HMI</strong></small>
+<h1>Biblioteca de recursos nativos</h1>
+<p id="summary"></p>
+<nav><button id="icons" class="on">Imágenes</button><button id="rules">Reglas y componentes</button></nav>
+</header>
+<main>
+<div class="bar"><input id="q" type="search" aria-label="Buscar" placeholder="ID, nombre, 48x42, XML, ficha2015, control…"><select id="group" aria-label="Grupo"></select><button id="clear">Limpiar</button></div>
+<nav id="filters"><button id="media">Reproductor</button><button id="ref">Con referencia XML</button><button id="unique">Sin duplicados</button><button id="bg">Cambiar fondo</button></nav>
+<div class="bar"><strong id="total"></strong><button id="prev">←</button><span id="page"></span><button id="next">→</button></div>
+<section id="grid"></section><div class="table" id="table" hidden></div>
+<p>Los grupos son orientativos. Los nombres se han asignado por inspección visual. Las máscaras se muestran en blanco. La presencia de un recurso no garantiza que funcione en cada control.</p>
+<footer id="hash"></footer>
+</main>
+<dialog id="detail"><button id="close" style="float:right">Cerrar</button><h2 id="heading"></h2><div class="box" id="preview"></div><p id="meta"></p><pre id="snippet"></pre><button id="copy">Copiar XML</button><h3>Referencias en el firmware</h3><div id="sources"></div></dialog>
+<script>
+const data=/*DATA*/;
+const $=id=>document.getElementById(id), size=96;
+const music=[57015,57025,57024,57022,57020,57021,57026,56609,56610,57008,57009,57006,60508,60515,60517,60520,60521,60500,60503,60516,60501,60514,57013,57019,57004,57005];
+const norm=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+let tab='icons',page=0;
+function text(tag,str){let n=document.createElement(tag);n.textContent=str;return n}
+function picture(r){let im=new Image();im.src='data:image/png;base64,'+data.pics[r.primero];im.alt=r.nombre||String(r.imageId);return im}
+function show(r){
+ $('heading').textContent=r.imageId+' · '+(r.nombre||r.grupo);
+ $('preview').replaceChildren(picture(r));
+ $('meta').textContent=r.ancho+' × '+r.alto+' px · DM '+r.formato+' · Ficha '+r.ficha+' · '+r.handle+' · '+r.hex+(r.primero===r.imageId?'':' · Igual a '+r.primero);
+ $('snippet').textContent='<imageIdModel id="120" imageId="'+r.imageId+'" preinst="TRUE" />';
+ $('sources').replaceChildren(...(r.referencias?r.referencias.split(' | '):['Sin mención explícita en los XML analizados.']).map(s=>text('p',s)));
+ $('copy').textContent='Copiar XML';$('detail').showModal()
+}
+function render(){
+ const icons=tab==='icons', query=norm($('q').value.trim()).split(/\s+/);
+ let list=(icons?data.rows:data.rules).filter(r=>{
+ if($('group').value && (icons?r.grupo:r.tipo)!==$('group').value)return false;
+ if(icons&&(($('ref').classList.contains('on')&&!r.referencias)||($('unique').classList.contains('on')&&r.imageId!==r.primero)||($('media').classList.contains('on')&&!music.includes(r.imageId))))return false;
+ const s=norm(icons?[r.imageId,r.handle,r.hex,r.grupo,r.nombre,r.referencias,r.ancho+'x'+r.alto,'ficha'+r.ficha].join(' '):Object.values(r).join(' '));
+ return query.every(w=>s.includes(w))
+ });
+ if(icons&&$('media').classList.contains('on'))list.sort((a,b)=>music.indexOf(a.imageId)-music.indexOf(b.imageId));
+ const pages=Math.max(1,Math.ceil(list.length/size));page=Math.min(page,pages-1);
+ $('total').textContent=list.length+' resultados';$('page').textContent=(page+1)+' / '+pages;
+ $('prev').disabled=!page;$('next').disabled=page===pages-1;
+ $('filters').hidden=!icons;$('grid').hidden=!icons;$('table').hidden=icons;
+ $('grid').replaceChildren();$('table').replaceChildren();
+ if(icons)for(const r of list.slice(page*size,(page+1)*size)){
+ const n=text('button','');n.className='tile';const box=text('div','');box.className='box';box.append(picture(r));
+ n.append(box,text('b',r.imageId),text('span',r.nombre||r.grupo),text('em',r.ancho+' × '+r.alto+(r.referencias?' · XML':'')));n.onclick=()=>show(r);$('grid').append(n)
+ }else{
+ const t=text('table',''),head=t.insertRow();for(const k of ['Tipo','Variante','Clase','Peer','Lista','Activo','Inactivo','Línea XML'])head.append(text('th',k));
+ for(const r of list){let tr=t.insertRow();for(const [k,v] of Object.entries(r)){
+ const td=tr.insertCell();if(v&&['activo','inactivo'].includes(k)){let n=text('button',v);n.onclick=()=>show(data.rows.find(i=>i.imageId===v));td.append(n)}else td.textContent=v||'—'}}
+ $('table').append(t)}
+}
+function reset(){
+ page=0;$('q').value='';for(const k of ['ref','unique','media'])$(k).classList.remove('on');
+ const groups=new Set(tab==='icons'?data.rows.map(i=>i.grupo):data.rules.map(i=>i.tipo));
+ $('group').replaceChildren(new Option('Todos los grupos',''),...[...groups].sort().map(g=>new Option(g,g)));render()
+}
+for(const k of ['icons','rules'])$(k).onclick=()=>{$(tab).classList.remove('on');tab=k;$(k).classList.add('on');reset()};
+for(const k of ['ref','unique','media'])$(k).onclick=()=>{$(k).classList.toggle('on');page=0;render()};
+$('bg').onclick=()=>document.body.classList.toggle('light');$('clear').onclick=reset;
+$('prev').onclick=()=>{page--;render()};$('next').onclick=()=>{page++;render()};
+$('q').oninput=$('group').onchange=()=>{page=0;render()};
+$('close').onclick=()=>$('detail').close();
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('snippet').textContent);$('copy').textContent='Copiado'}catch{const sel=getSelection();sel.selectAllChildren($('snippet'));$('copy').textContent='Seleccionado · Ctrl+C'}};
+$('summary').textContent=data.rows.length+' imágenes · '+data.rules.length+' reglas · Selecciona una imagen para ver su ID y copiar el XML.';
+$('hash').textContent='ResDB.bitmap · SHA-256 '+data.sha;reset();
+</script></html>

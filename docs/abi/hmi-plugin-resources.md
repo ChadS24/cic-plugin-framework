@@ -79,9 +79,9 @@ La declaración MOST con ID 0 del [manifiesto CFW](../../packaging/flash/CFW.man
 | Recurso o control | Evidencia actual | Qué falta antes de ofrecerlo |
 |---|---|---|
 | `toolbarHmiState`, `button`, `radiobutton`, `separator`, `list`, `label` | Ejemplos PIM y [XML de CFW](../../packaging/flash/CFW.xml) | Prueba del conjunto en el CIC |
-| `imageIdModel` | Referencias a iconos preinstalados | Confirmar catálogo y aspecto de cada ID |
-| `image`, `raImageModel` | Etiquetas y clase `CRemoteAppImageModel` | Identificar formato, dimensiones admitidas, contexto local y propiedad de los datos |
-| `gauge`, `raGaugeModel` | PIM define un modelo de tipo Date | Verificar un modelo numérico, límites y actualización periódica antes de prometer progreso |
+| `imageIdModel` | Referencias a iconos preinstalados | [Catálogo local y usos XML](../recursos-cic.md). Verificar aspecto con foco |
+| `image`, `raImageModel` | Etiquetas y clase `CRemoteAppImageModel` | PNG de 160 × 160 y 40 × 40 en [IDEmu](../player-lab.md). Pendientes límites y destrucción |
+| `gauge`, `raGaugeModel` | PIM define un modelo de tipo Date | Progress 0 a 100 con avance simulado en Sonora. Falta validar actualización periódica |
 | `input`, `checkbox`, `chart`, `locationInput` | Vocabulario del parser | Averiguar esquema, modelos, propiedades y eventos por control |
 | `popupHmiState`, `doubleHmiState`, `toolbarGauge` | Nombres presentes en HmiMain | Comprobar qué perfiles de descripción los admiten |
 | `multimediaConnectionEvent`, `multimediaInfoEvent` | Eventos descritos por el firmware | Identificar proveedor y suscripción. Su presencia no implica audio ni integración de fuente |

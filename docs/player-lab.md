@@ -2,27 +2,27 @@
 
 El [generador](../tools/build_player_lab.py) crea `out/hmi-lab/player.zip` con manifiestos, bibliotecas SH4, XML y sumas SHA-256. Ejecutar `python tools/build_player_lab.py` desde la ra√≠z y aplicar el procedimiento de [laboratorio](hmi-lab.md) en una imagen limpia. No mezclar con mixed.zip porque se reutilizan HLA y HLB. El ZIP no contiene instalador de veh√≠culo.
 
-El XML base usa toolbarHmiState, una barra de tres acciones y modelos de tÌtulo, artista y ·lbum. Las reglas de generaciÛn del CIC definen CHmiGauge de tipo Progress entre 0 y 100. El cÛdigo usa updateModel(unsigned,int) para la posiciÛn y bmw::Image para la ilustraciÛn PNG. Las acciones 113, 114, 115 y 116 corresponden a anterior, reproducciÛn simulada, siguiente y avance manual. La 117 replica reproducciÛn en el cuerpo de la pantalla.
+El XML base usa toolbarHmiState, una barra de tres acciones y modelos de t√≠tulo, artista y √°lbum. Las reglas de generaci√≥n del CIC definen CHmiGauge de tipo Progress entre 0 y 100. El c√≥digo usa updateModel(unsigned,int) para la posici√≥n y bmw::Image para la ilustraci√≥n PNG. Las acciones 113, 114, 115 y 116 corresponden a anterior, reproducci√≥n simulada, siguiente y avance manual. La 117 replica reproducci√≥n en el cuerpo de la pantalla.
 
-| Nombre | DistribuciÛn solicitada | Iconos |
+| Nombre | Distribuci√≥n solicitada | Iconos |
 |---|---|---|
-| HLA / Sonora | PosiciÛn y tamaÒo explÌcitos | PNG propios |
+| HLA / Sonora | Posici√≥n y tama√±o expl√≠citos | PNG propios |
 | HLB / Portada | Igual, XML externo | Preinstalados de PIM |
-| HLC / Estudio | PosiciÛn y tamaÒo, propiedad 35 activa | PNG propios |
-| HLD / Disco | PosiciÛn y tamaÒo, propiedad 35 activa | Preinstalados de PIM |
+| HLC / Estudio | Posici√≥n y tama√±o, propiedad 35 activa | PNG propios |
+| HLD / Disco | Posici√≥n y tama√±o, propiedad 35 activa | Preinstalados de PIM |
 | HLE / Artista | Flujo vertical, portada primero | PNG propios |
 | HLF / Radio | Flujo vertical, portada primero | Preinstalados de PIM |
 
-Los pares aÌslan el origen de los iconos. HLB es la ˙nica descripciÛn externa y usa el mismo alias de RAM que la prueba mixta. El resto de descripciones se leen junto a cada biblioteca.
+Los pares a√≠slan el origen de los iconos. HLB es la √∫nica descripci√≥n externa y usa el mismo alias de RAM que la prueba mixta. El resto de descripciones se leen junto a cada biblioteca.
 
 El nombre del manifiesto es independiente del t√≠tulo del men√∫. Cada ELF guarda estado de demostraci√≥n en su propia biblioteca. Las pistas y el avance son simulados. No hay reloj de reproducci√≥n ni conexi√≥n a un servicio de audio.
 
 
-## EvoluciÛn en IDEmu
+## Evoluci√≥n en IDEmu
 
-En la primera prueba se mapearon las bibliotecas pero faltaron las entradas en Multimedia. Al regenerar las descripciones con cabecera XML entre comillas dobles, una etiqueta por lÌnea y salto de lÌnea final aparecieron las entradas. TambiÈn se aÒadieron controles de comparaciÛn, por lo que queda sin aislar quÈ detalle de formato fue decisivo.
+En la primera prueba se mapearon las bibliotecas pero faltaron las entradas en Multimedia. Al regenerar las descripciones con cabecera XML entre comillas dobles, una etiqueta por l√≠nea y salto de l√≠nea final aparecieron las entradas. Tambi√©n se a√±adieron controles de comparaci√≥n, por lo que queda sin aislar qu√© detalle de formato fue decisivo.
 
-En la primera versiÛn visible de Portada, el HMI dibujÛ la barra, tres textos, progreso y un botÛn. La imagen al final del flujo quedÛ recortada. La selecciÛn central cambiÛ Reproducir a Pausa y la inferior cambiÛ Horizonte / Vega Norte / Costa azul a Kilometro cero / Nadia Sol / Asfalto. El indicador pasÛ de 32 a 0. La siguiente serie coloca primero la imagen.
+En la primera versi√≥n visible de Portada, el HMI dibuj√≥ la barra, tres textos, progreso y un bot√≥n. La imagen al final del flujo qued√≥ recortada. La selecci√≥n central cambi√≥ Reproducir a Pausa y la inferior cambi√≥ Horizonte / Vega Norte / Costa azul a Kilometro cero / Nadia Sol / Asfalto. El indicador pas√≥ de 32 a 0. La siguiente serie coloca primero la imagen.
 
 ## Recursos gr√°ficos y l√≠mites de la ABI
 
@@ -40,3 +40,6 @@ Los 18 ficheros de la imagen de prueba coincidieron con el recibo del ZIP. En So
 Se observ√≥ el cambio del icono central al pulsar reproducir, la etiqueta Pausa y, al pasar a la pista siguiente, Kilometro cero / Nadia Sol / Asfalto con el indicador vac√≠o. Las actualizaciones de modelos se dibujan por separado y pueden aparecer estados intermedios. El icono enfocado se ve oscuro sobre el fondo gris. En Portada se comprob√≥ tambi√©n la distribuci√≥n con el XML externo en RAM y los iconos de PIM. No se verific√≥ individualmente cada una de las otras cuatro variantes.
 
 La portada es com√∫n a las tres pistas. Esto demuestra presentaci√≥n de PNG y sustituci√≥n de iconos en la aplicaci√≥n BMW experimental. No demuestra reproducci√≥n, registro en caliente, integraci√≥n en la API p√∫blica de CFW ni funcionamiento en veh√≠culo.
+
+
+Consulta [los componentes nativos y sus variantes](componentes-cic.md) y [la gu√≠a de iconos preinstalados](recursos-cic.md).

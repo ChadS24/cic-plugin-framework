@@ -193,3 +193,6 @@ No se identificó un constructor público de controles en ejecución. HmiMain co
 también image, gauge, input, checkbox, chart y locationInput. El gauge de PIM es
 Date. Falta validar tipos, transporte de imágenes y esquemas antes de exponerlos.
 La demo simula pistas y cambios de estado sin reproducir audio.
+
+
+Consulta [los componentes nativos y sus variantes](componentes-cic.md) y [la guía de iconos preinstalados](recursos-cic.md).

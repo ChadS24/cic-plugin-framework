@@ -1,0 +1,226 @@
+# Primera columna = imageId. Nombres descriptivos asignados al inspeccionar la imagen.
+56202 Sol brillo
+56203 Contraste día noche
+56204 Casa inicio
+56207 Pantalla con líneas
+56208 Disquete guardar
+56209 Teclado teléfono
+56212 Lupa zoom
+56213 Teléfono flecha entrante
+56215 Bluetooth
+56216 Teléfono verde
+56217 Contactos grupo
+56218 Teléfono rojo
+56219 Teléfono colgar
+56221 Flecha arriba
+56222 Flecha arriba derecha
+56223 Flecha derecha
+56224 Flecha abajo derecha
+56225 Flecha abajo
+56226 Flecha abajo izquierda
+56227 Flecha izquierda
+56228 Flecha arriba izquierda
+56229 Voz hablar
+56230 Voz escuchar
+56243 Bluetooth
+56244 USB
+56245 USB 1
+56246 USB 2
+56253 Radio HD 6
+56254 Radio HD 7
+56255 Radio HD 8
+56257 Silencio mute
+56258 Señal puntos
+56259 Señal teléfono sin cobertura
+56260 Señal teléfono nivel 1
+56261 Señal teléfono nivel 2
+56262 Señal teléfono nivel 3
+56263 Señal teléfono nivel 4
+56264 Señal teléfono gris
+56265 Señal desconocida
+56266 Coche vista superior
+56267 Coche vista superior flecha
+56268 Coche vista superior
+56375 DEL borrar
+56379 Volver deshacer
+56381 Ventanas superpuestas
+56382 Ventanas superpuestas grandes
+56386 OK confirmar
+56391 Intro
+56394 Bluetooth
+56395 Teléfono verde
+56605 Ventanas
+56606 Alerta triangular
+56608 Triángulo
+56609 Pista anterior pequeña previous
+56610 Pista siguiente pequeña next
+56683 Correo abierto
+56684 Correo electrónico
+56685 Carta abierta información
+56686 Carta información
+56687 Sobre abierto
+56688 Mensaje cerrado
+56707 Agenda
+56708 Coche frontal
+56709 CD música multimedia
+56711 Navegación brújula
+56712 Radio antena
+56713 Internet globo
+56714 Ajustes engranaje
+56716 Teléfono
+56717 Contacto tarjeta
+56718 Agenda
+56719 AUX izquierda
+56720 AUX derecha
+56721 Vehículo frontal
+56722 Multimedia CD música
+56723 Navegación puntero
+56724 Radio antena
+56725 Internet globo
+56943 Motor testigo rojo
+56944 Batería azul
+56945 Agenda menú oscuro
+56947 Asiento oscuro
+56948 Vehículo menú oscuro
+56951 Multimedia CD música inactivo
+56954 Vehículo frontal
+56955 Vehículo agenda
+56956 Choque
+56957 Navegación menú verde
+56959 Persona contacto
+56960 Radio menú color
+56963 Internet menú color
+56965 Ajustes menú color
+56967 Rueda
+56968 Teléfono menú color
+56970 Agenda menú
+56971 Asiento
+56972 Vehículo menú
+56974 Multimedia CD música menú
+56975 Vehículo menú
+56976 Navegación menú
+56977 Radio menú
+56979 Internet menú
+56980 Ajustes menú
+56982 Teléfono menú
+56984 Auricular
+56985 Bandera de destino
+56986 Lupa menos
+56987 Libro información
+56988 Información
+56989 Cerrar cancelar
+56990 Libro abierto
+56991 Libro página siguiente
+56992 Libro página anterior
+56993 Ayuda interrogación
+57002 Conector jack
+57003 Conector jack
+57004 AUX izquierda
+57005 AUX derecha
+57006 Bluetooth
+57008 Música nota
+57009 USB
+57010 USB 1
+57011 USB 2
+57013 Auriculares
+57014 DVD audio
+57015 Pista anterior previous
+57017 Barras de color vídeo
+57019 DVD vídeo
+57020 Retroceso rápido rewind
+57021 Avance rápido fast forward
+57022 Pista siguiente next
+57023 Disco líneas
+57024 Pausa pause
+57025 Reproducir play
+57026 Detener stop
+57029 Ventilador
+57030 Calefacción
+57031 Aceptar marca
+57032 Casilla vacía
+57033 Casilla marcada
+57034 Confirmar gris
+57036 Advertencia
+57037 OK blanco
+57038 OK verde
+57317 Agenda oscura
+57318 Vehículo oscuro
+57319 Multimedia CD música color
+57320 Navegación color
+57321 Radio color
+57322 Internet color
+57323 Ajustes color
+57324 Teléfono color
+57325 Agenda
+57326 Vehículo
+57327 Casilla vacía
+57328 Casilla marcada
+57329 Multimedia CD música
+57330 Ventilación
+57331 Vehículo información
+57332 Colisión
+57333 Navegación
+57334 Favorito estrella
+57335 Contacto
+57336 Radio
+57337 Internet
+57338 Ajustes
+57339 Rueda
+57341 Teléfono activo
+57342 Menos
+57343 Bluetooth
+57344 Vehículo
+57345 Destino bandera coche
+57346 Destino bandera
+57347 Destino casa
+57348 Destino trabajo
+57349 Internet globo
+57350 Contacto persona
+60388 Exclamación
+60453 Retroceder pausa
+60457 Dispositivo flecha abajo
+60458 Dispositivo flecha abajo
+60459 Batería cargando
+60463 Cruz en círculo
+60464 Reproducción lista azul
+60465 Reproducción lista verde
+60466 Reproducción lista roja
+60467 Reproducción lista amarilla
+60468 Teléfono flecha
+60469 Teclado numérico
+60470 Teléfono pausa
+60500 Carpeta
+60501 Altavoz
+60502 Globo
+60503 Actualizar sincronizar
+60504 Música internet
+60505 Libro
+60506 Altavoz retroceder
+60507 Disco
+60508 Artista música
+60511 Información
+60512 Contacto información
+60513 Internet información
+60514 Altavoz lista
+60515 Música lista de reproducción playlist
+60516 Podcast
+60517 Música nota
+60518 Pantalla
+60519 Internet música
+60520 Buscar lupa
+60521 Disco música
+60522 Película vídeo
+60523 Portátil transferencia
+60524 Portátil gris
+60525 Distancia
+60526 Distancia
+60527 Alerta
+60528 Favorito estrella
+60529 Favorito marcado
+60532 Indicador rojo
+60533 Pantalla aviso
+60534 IN entrada
+60535 OUT salida
+60536 Internet flecha
+60537 IN entrada grande
+60538 IN favorito

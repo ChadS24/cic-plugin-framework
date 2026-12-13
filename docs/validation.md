@@ -67,3 +67,9 @@ en el log del plugin. Una llamada enviada no acredita el resultado visual.
 ## Reproductor de laboratorio
 
 [Variantes y resultados en IDEmu](player-lab.md). Los tests host comprueban referencias XML y generación del PNG. Registrar por separado aparición en el menú, imagen, posición, respuesta del botón y cambio de pista.
+
+## Catálogo de CIC HIGH en host
+
+`python tests/host/test_cic_resources.py` con Pillow pasó las dos pruebas de decodificación e integridad. Sin Pillow se omite la decodificación. Para repetir la [extracción](recursos-cic.md) sobre el mismo firmware, compara ambos CSV de out/cic-catalog con sus homólogos de docs. Deben coincidir los 2.821 IDs, 2.707 combinaciones únicas, 60 usos explícitos y 45 reglas. Ningún ID explícito quedó sin imagen.
+
+En Chrome local sin interfaz se verificaron búsqueda por ID, paginación, filtro del reproductor y salto de regla a icono. Para revisar a mano busca 57025, confirma el dibujo de reproducción y abre la entrada activa de Multimedia en la tabla de componentes. Debe resolver 56974. Esta validación cubre el catálogo local. Para resultados del HMI consulta [Sonora](player-lab.md).
