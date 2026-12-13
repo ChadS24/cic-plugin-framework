@@ -114,6 +114,9 @@ El XML de la flash solo se lee al arrancar HmiMain. Para no reflashear al migrar
 | `raAction` del terminalUI | 112 | teclas/giro hacia el runtime (trampolín ya registrado) |
 | `hmiAction` → 20 / → 10 | 21 / 22 | entrar en terminalUI / volver a Apps |
 | `actionEvent` | 23 / 24 | el runtime los dispara con `triggerEvent` para 21 / 22 |
+| Estado de barra / acción de navegación / evento | 30 / 31 / 32 | [Página compartida de 0.8.5](hmi-native.md) |
+| Acciones de página | 113–117 | botón, opción y tres herramientas |
+| Modelos de página | 150–160 | textos, booleano e iconos |
 
 ## Disposición en HDD
 

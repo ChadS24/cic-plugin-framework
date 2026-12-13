@@ -48,3 +48,49 @@ local automática (0x082a4874..0x082a4888). MOST en el manifiesto no identifica
 un transporte remoto en esta ruta. Hay que distinguir la clase compartida de
 una instancia concreta. Investigar un alta independiente por módulo antes de
 intentar compartir el conector de la aplicación principal.
+
+## Procedencia y alcance del análisis
+
+Extracción local HIGH_ECE_USA. Se conservan las huellas SHA-256 para contrastar variantes sin redistribuir firmware. Las notas de desensamblado citadas arriba pertenecen al espacio de investigación externo al repositorio.
+
+| Fichero | SHA-256 |
+|---|---|
+| `usr/Hmi/bin/HmiMain` | `DBEEF804385E0441190DDAA15BE84A99B068E82B6D3337FD287259A4CB1921AD` |
+| `lib/dll/libAppFramework.A.so` | `2DB40CD2CDE171D9FB1DF78585C0FE363BCAE8DDDC80A05E2EA075CA0F879EA1` |
+
+Las referencias del constructor son relativas a la biblioteca. Las direcciones del gestor son virtuales de HmiMain. Las cadenas de RHMI se citan por posición dentro del fichero. No mezclar estos tres sistemas ni trasladar offsets a otra versión.
+
+### Evidencias que distinguen las rutas
+
+| Punto de observación | Hallazgo | Pregunta abierta |
+|---|---|---|
+| `ManagedPluginApp` y gestor principal | Se solicita el conector antes de cargar la biblioteca. Hay diagnósticos separados para descriptor, conector y `pluginAppInfo` ausentes. El gestor usa `dlopen` para una biblioteca dinámica | ¿Hay una interfaz pública para pedir al gestor otra alta una vez arrancado? |
+| `CLocalPluginAppConnector` | Constructor en 0x08e5b90c. El adaptador local gestiona la comunicación con HmiGen. El registro con ID cero contempla asignación automática | ¿Es independiente el ciclo de vida de cada adaptador y cómo se cancela un alta parcial? |
+| `PluginApp::getResourceFile` | El selector 0, 1 o 2 devuelve referencias en +56, +60 o +64 en esta variante. Los nombres de las claves se ven en el constructor | Confirmar la asociación de cada selector a un recurso con una aplicación de prueba |
+| `CLocalCommAdapter` | Diagnósticos de descripción ausente, peticiones de texto e imagen por instancia y errores de integración | Verificar rutas admitidas, formatos y orden de respuesta |
+| `CRHMIApplication` y `CA4ARHMIAdapter` | La interfaz remota expone create, checkResource, setResource, initialize, setData, setProperty, setState y dispose. El firmware menciona caché por tamaño y hash | Los símbolos de transporte y serialización no establecen una API C local invocable desde el módulo |
+
+La declaración MOST con ID 0 del [manifiesto CFW](../../packaging/flash/CFW.manifest) se interpreta en el contexto de ese gestor. El manifiesto de A4AApp indica biblioteca estática y su propio XML inicial. Esto no implica que CFW herede la sesión remota de BMW Apps.
+
+### Componentes candidatos
+
+| Recurso o control | Evidencia actual | Qué falta antes de ofrecerlo |
+|---|---|---|
+| `toolbarHmiState`, `button`, `radiobutton`, `separator`, `list`, `label` | Ejemplos PIM y [XML de CFW](../../packaging/flash/CFW.xml) | Prueba del conjunto en el CIC |
+| `imageIdModel` | Referencias a iconos preinstalados | Confirmar catálogo y aspecto de cada ID |
+| `image`, `raImageModel` | Etiquetas y clase `CRemoteAppImageModel` | Identificar formato, dimensiones admitidas, contexto local y propiedad de los datos |
+| `gauge`, `raGaugeModel` | PIM define un modelo de tipo Date | Verificar un modelo numérico, límites y actualización periódica antes de prometer progreso |
+| `input`, `checkbox`, `chart`, `locationInput` | Vocabulario del parser | Averiguar esquema, modelos, propiedades y eventos por control |
+| `popupHmiState`, `doubleHmiState`, `toolbarGauge` | Nombres presentes en HmiMain | Comprobar qué perfiles de descripción los admiten |
+| `multimediaConnectionEvent`, `multimediaInfoEvent` | Eventos descritos por el firmware | Identificar proveedor y suscripción. Su presencia no implica audio ni integración de fuente |
+| `setProperty`, `setPropertyWithMap`, `invalidateComponent` | Símbolos de PluginApp | Determinar IDs y tipos de propiedades compatibles, invalidación y momento de aplicación |
+
+### Criterios para un diseño por plugin
+
+1. **Lectura independiente.** Verificar si el cargador abre la descripción del HDD antes de la fábrica y si la ruta está disponible en arranque frío. Registrar resultado con recurso presente, ausente e inválido.
+2. **Identidad.** Confirmar dos registros independientes con IDs automáticos, títulos distintos y el mismo ID interno de botón. Cada acción debe llegar una sola vez a su propietario.
+3. **Ciclo de vida.** Devolver el foco a Apps tras salir, retirar la segunda instancia sin callbacks tardíos y volver a abrirla. Mantener el ELF mapeado mientras pueda haber referencias.
+4. **Distribución.** Solo tras superar las pruebas, definir nombres y versión de recursos en el SDK, validación de rutas relativas, límites de tamaño y política de actualización. Hoy `plugin.ini` carece de clave de registro HMI. Copiar un `hmi.xml` al directorio del plugin no lo activa.
+5. **Compatibilidad.** Mantener el menú y la [página compartida](../hmi-native.md) disponibles cuando falle un recurso opcional. Probar primero en emulación antes de cambiar la integración de flash.
+
+La ruta de XML compuesto mencionada arriba es una alternativa de diseño. Tampoco está implementada. No se ha demostrado que sea necesario modificar flash por cada app ni que sea posible evitar ese paso en todas las variantes.

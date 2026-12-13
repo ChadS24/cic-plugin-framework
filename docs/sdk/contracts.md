@@ -1,7 +1,9 @@
 # Contratos propuestos V1
 
-Estado: bootstrap -> runtime implementado (Tarea 1, solo build y tests host); el resto
-es diseño. Nada está congelado hasta superar las puertas de coche.
+En 0.8.5 están implementados el cargador, el runtime y los módulos native.
+Los contratos C vigentes se encuentran en include/cicfw. Las propuestas de
+servicios más abajo no implican disponibilidad. Ver la [extensión de página
+BMW](../hmi-native.md) y sus [límites de validación](../hmi-validation.md).
 
 ## Bootstrap -> runtime
 
@@ -21,7 +23,9 @@ del runtime, válido hasta fin de proceso:
 | `dispatch(context, kind, id, parcel)` | int32 (1 = atendido) | obligatorio |
 
 Estados: `CICFW_OK` 0, `UNAVAILABLE` -1, `INCOMPATIBLE` -2, `INVALID` -3, `BUSY` -4,
-`INTERNAL` -5. Tipos de evento: `CICFW_EV_ACTION` 1, `CICFW_EV_DATA_UPDATE` 2.
+`INTERNAL` -5. Tipos de evento: `CICFW_EV_ACTION` 1, `CICFW_EV_DATA_UPDATE` 2,
+`CICFW_EV_KEY` 4, `CICFW_EV_VISIBILITY` 5 y `CICFW_EV_CAPABILITIES` 6.
+El foco 3 lo sintetiza el runtime para módulos al volver a su página.
 
 `attach(context, native_app)` recibe dos handles prestados, conservados hasta shutdown.
 Solo el adaptador runtime interpreta native_app como objeto BMW. context identifica
@@ -59,11 +63,11 @@ El runtime no debe suponer que `open` sigue a `attach` de inmediato.
 
 ## Runtime -> módulo
 
-Implementado como `include/cicfw/module.h` (V1, ABI de framework 2; solo tests host).
+Implementado en `include/cicfw/module.h` (V1 desde ABI de framework 2, ampliado hasta ABI 4).
 Símbolo C `cicfw_module_query` -> `CicFwModuleV1 {abi_major, struct_size, init,
 shutdown, rows, select, event}`. El runtime da `CicFwHostV1 {refresh,
 enter_fullscreen, leave_fullscreen, set_message, log, parcel_bytes, dir,
-native_app}`. Detalle y reglas en [plugins](../plugins.md), "Tipos".
+native_app}` como prefijo. Le siguen capabilities, gfx_library, request_leave_fullscreen, data_dir, spawn_logged y hmi_page. Verificar struct_size antes de leer cada extensión. Detalle y reglas en [plugins](../plugins.md), "Tipos".
 
 ### Logging (ABI de framework 4)
 

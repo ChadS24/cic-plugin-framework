@@ -6,7 +6,13 @@ Una instalación pequeña y estable en flash (`CFW`) conecta el HMI original con
 runtime actualizable desde el HDD. Las aplicaciones y servicios residen en HDD.
 No requiere teléfono, PC ni servidor externo durante su funcionamiento.
 
-## Estado (2026-12-04)
+## Guía de CFW 0.8.5
+
+- [Arquitectura, recorrido de una acción, API, ejemplo y compatibilidad](docs/hmi-native.md)
+- [Evidencia SH4 y plan para XML independiente por plugin](docs/abi/hmi-plugin-resources.md)
+- [Compilación, instalación, prueba, logs y recuperación](docs/hmi-validation.md)
+
+## Estado (2026-12-13)
 
 | Parte | Estado |
 |---|---|
@@ -15,7 +21,7 @@ No requiere teléfono, PC ni servidor externo durante su funcionamiento.
 | Loader portable (`src/bootstrap/loader.c`) | tests host y reintento/carga nativa en QNX emulado OK; coche pendiente |
 | Bootstrap `CFW.so` + `CFW.xml` + `CFW.manifest` | checks ELF/XML OK; pantalla Apps solo con lista + etiqueta; runtime cargado al entrar en Apps (foco) en emulador |
 | Trampolines de IDs reservados (acciones 110-117, datos 230-243) | compila; sin prueba de coche |
-| Runtime `runtime.so` (CFW 0.8.4, ABI de framework 4) | menú Apps / Gestionar / Opciones; SDK4 centraliza el log del framework y de cada plugin |
+| Runtime `runtime.so` (CFW 0.8.5, ABI de framework 4) | menú Apps / Gestionar / Opciones; SDK4 centraliza el log del framework y de cada plugin |
 | Plugins desde USB (`plugin.ini`, `pkg.sh`) | instalar, repintado al acabar y abrir demo LVGL en emulador; borrado robusto y `« Volver` solo host; ver [plugins](docs/plugins.md) |
 | [Página BMW compartida](docs/plugins.md#hmi-bmw-085) | 0.8.5 experimental, API y demo SH4, simulación host, pendiente de CIC |
 | Módulos native (`include/cicfw/module.h`) | contrato V1, `examples/native-demo`, fila "Reiniciar CIC", autoarranque al encender (`autostart=1`, carga en segundo plano del bootstrap); solo tests host y build |
@@ -27,7 +33,7 @@ No requiere teléfono, PC ni servidor externo durante su funcionamiento.
 | Prueba en coche | **pendiente** |
 | Android Auto como módulo native | pendiente (no se toca `cic-aa-plugin`) |
 
-**Nada se ha probado en vehículo.** Un build o un test host no demuestran
+**La página nativa de 0.8.5 sigue pendiente de prueba en vehículo.** Un build o un test host no demuestran
 compatibilidad (ver [validación](docs/validation.md)).
 
 Recibo anterior (CFW 0.5): flash **8753 / 16384 B** (CFW.so stripped 6164 B,
@@ -74,9 +80,10 @@ docs/                          diseño, ABI, contratos, despliegue, validación,
 
 ## Uso
 
-Tests host (cualquier gcc; C89 estricto con `-Werror`):
+Tests host con GCC. Preparar las bibliotecas de UI antes de la suite completa.
 
 ```powershell
+python tools/build_ui.py --host
 python tools/run_host_tests.py
 ```
 

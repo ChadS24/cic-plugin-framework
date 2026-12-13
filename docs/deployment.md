@@ -1,5 +1,7 @@
 # Instalación y recuperación propuestas
 
+Para el paquete 0.8.5 seguir la [guía operativa](hmi-validation.md). Las tareas iniciales que siguen documentan fases anteriores.
+
 ## Coding para la integración HMI
 
 Comprobar `REMOTE_HMI=aktiv` antes de diagnosticar la ausencia de `Apps`.
