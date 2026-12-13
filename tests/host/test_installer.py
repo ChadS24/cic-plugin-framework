@@ -57,7 +57,7 @@ class InstallerTests(unittest.TestCase):
         script = script.replace('EFS=/mnt/EFS_RO', 'EFS="%s"' % self.efs.as_posix())
         script = script.replace('HBUSER=/mnt/hbuser', 'HBUSER="%s/hbuser"' % t.as_posix())
         script = script.replace('V=/tmp/cfwtool', 'V="%s/cfwtool"' % t.as_posix())
-        script = script.replace('WANT=/tmp/cfwslots', 'WANT="%s/slots"' % t.as_posix())
+        script = script.replace('WANT="$DIR/.slots"', 'WANT="%s/slots"' % t.as_posix())
         script = script.replace('PROG=/tmp/cfw_progress', 'PROG="%s/progress"' % t.as_posix())
         script = script.replace('SPL=/tmp/cfwsplash', 'SPL="%s/cfwsplash"' % t.as_posix())
         script = script.replace('SPLOWN=/tmp/cfwsplash.owner', 'SPLOWN="%s/splash.owner"' % t.as_posix())
@@ -96,6 +96,12 @@ class InstallerTests(unittest.TestCase):
         self.assertIn('PLUGIN_SAME', log)
         self.assertIn('UP_TO_DATE_NO_REBOOT', log)
         self.assertNotIn('sysreboot', log)
+
+    def test_no_directories_under_tmp(self):
+        # Car 2026-12-13: "mkdir: /tmp/cfwslots: Function not implemented".
+        import re
+        script = (ROOT / 'packaging/installer/copie_scr.plain.sh').read_text(encoding='utf-8')
+        self.assertFalse(re.search(r'(mkdir|WANT=)[^\n]*/tmp/', script))
 
     def slot_payload(self):
         pay = self.usb / 'CFW'

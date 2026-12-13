@@ -271,7 +271,7 @@ fi
 # Una entrada BMW por app, en la sección de su plugin.ini (menu=; Apps o vacío =
 # Multimedia). Fuentes: apps del HDD y USB plugins/. Sin sed en el CIC: cfwtool tmpl.
 prog "70 ENTRADAS DE APPS"
-WANT=/tmp/cfwslots
+WANT="$DIR/.slots"  # /tmp has no directories on the CIC (mkdir: Function not implemented)
 rm -rf "$WANT"; mkdir "$WANT" || { echo NO_TMP_SLOTS; flush; exit 88; }
 : > "$WANT/routes.ini"
 SEEN=" "

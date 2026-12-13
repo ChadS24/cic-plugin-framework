@@ -51,6 +51,14 @@ static CfMenu g_menu;
 void cf_hmi_bind(void *);
 static CfRoute *active_route;
 static unsigned route_count;
+/* Pre-0.8.6 bootstrap still in flash (e.g. installer stopped after the HDD step):
+ * its context is not a CfRoute. Use a plain list without reading it. */
+static CfRoute legacy_route = {CF_ROUTE_MAGIC, 0, "", 0};
+static CfRoute *route_of(void *context)
+{
+    CfRoute *r = (CfRoute *)context;
+    return r && r->magic == CF_ROUTE_MAGIC ? r : &legacy_route;
+}
 
 /* Installer slots (R00..R03) name a line "R01=plugin-id" in routes.ini. Read on every
  * focus: the HDD may not be mounted yet when HmiMain creates the BMW instance. */
@@ -652,7 +660,11 @@ static CicFwStatus rt_attach(void *context, void *native_app)
     }
 #ifdef CF_ROUTES
     route_count = 1;
-    active_route = (CfRoute *)context;
+    active_route = route_of(context);
+    if (active_route == &legacy_route) {
+        legacy_route.app = native_app;
+        rlog("attach", "old bootstrap: reinstall CFW from USB");
+    }
 #endif
     boot_snapshot();
     rlog("attach", CF_VERSION_TEXT);
@@ -664,13 +676,13 @@ static CicFwStatus rt_open(void *context)
     (void)context;
     rt_lock();
 #ifdef CF_ROUTES
-    if (active_route != context) {
+    if (active_route != route_of(context)) {
         if (g_full >= 0) {
             cf_mod_event(g_full, CICFW_MOD_EV_VISIBILITY, 0, 0);
             g_full = -1;
             g_entering = g_native_page = 0;
         }
-        active_route = (CfRoute *)context;
+        active_route = route_of(context);
         cf_hmi_bind(active_route->app);
         cf_mod_bind_app(active_route->app);
         g_native_cap = (active_route->caps & CICFW_HOST_CAP_HMI_PAGE) != 0;
@@ -703,6 +715,10 @@ static CicFwStatus rt_open(void *context)
     read_status();
     if (g_auto_blocked && !g_msg[0])
         msg(CF_AUTO_BLOCKED_TEXT, 0);
+#ifdef CF_ROUTES
+    if (active_route == &legacy_route && !g_msg[0])
+        msg("Instalaci\xc3\xb3n de CFW incompleta: vuelve a insertar el USB", 0);
+#endif
     scan();
 #ifdef CF_ROUTES
     if (g_menu.page == CF_PAGE_APPS && *g_menu.target && *g_menu.target != '@') {
@@ -721,7 +737,7 @@ static void rt_shutdown(void *context)
 {
     (void)context;
 #ifdef CF_ROUTES
-    if (active_route == context) {
+    if (active_route == route_of(context)) {
         active_route = 0;
         g_menu.target = 0;
         cf_hmi_bind(0);
@@ -739,8 +755,8 @@ static int32_t rt_dispatch(void *context, uint32_t kind, uint32_t id, const void
     (void)context;
 #ifdef CF_ROUTES
     if (kind == CICFW_EV_CAPABILITIES)
-        ((CfRoute *)context)->caps = id;
-    if (active_route != context) return 0;
+        route_of(context)->caps = id;
+    if (active_route != route_of(context)) return 0;
 #endif
     if (kind == CICFW_EV_CAPABILITIES) {
         rt_lock();

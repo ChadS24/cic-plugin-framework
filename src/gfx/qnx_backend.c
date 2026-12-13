@@ -169,7 +169,9 @@ static int get_(void *u, int c, int v[3])
     return rc;
 }
 
-/* GFXDIAG (temporary, car white-background hunt). Timed phases from the first
+#ifdef CF_GFXDIAG
+/* GFXDIAG (temporary, car white-background hunt). Only in libcicfw-gfx.so builds
+ * with -DCF_GFXDIAG; never in the installer splash. Timed phases from the first
  * present, one per 10 s, logged to stderr:
  *  1 HWFILL : gf_draw_rect green on the VFB, no blit   -> tests GF hw draw path
  *  2 BLITBARS: staging = vertical bars R,G,B,W,K, blit2 -> tests attach+blit2
@@ -244,6 +246,9 @@ static int diag_present(CfQnxGfx *q)
     logged[ph - 1] = 1;
     return 1;
 }
+#else
+static int diag_present(CfQnxGfx *q) { (void)q; return 0; }
+#endif
 static int update_(void *u, int c)
 {
     CfQnxGfx *q = u;

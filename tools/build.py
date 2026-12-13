@@ -254,7 +254,9 @@ def main():
     gfx_objs=[]
     for name in ('sdk', 'qnx_backend', 'lmgr', 'pixels'):
         obj=b / ('sdk_' + name + '.o')
-        t.run('ntosh-gcc-3.3.5', CFLAGS + ['-std=gnu99', '-D_QNX_SOURCE',
+        # CF_GFXDIAG: temporary car diagnosis of the white LVGL screen (apps only,
+        # the installer splash from build_gfx.py is built without it).
+        t.run('ntosh-gcc-3.3.5', CFLAGS + ['-std=gnu99', '-D_QNX_SOURCE', '-DCF_GFXDIAG',
               '-c', ROOT / ('src/gfx/' + name + '.c'), '-o', obj])
         gfx_objs.append(obj)
     gfx_stubs=[stub_lib(t,stubs,name,symbols) for name,symbols in GFX_PROVIDERS.items()]
