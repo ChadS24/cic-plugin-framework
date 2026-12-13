@@ -77,6 +77,18 @@ static int manage_item(const CfMenu *m, int row, int *idx)
 }
 
 /* Filas de Gestionar: [aviso] + nuevas + instaladas + Volver. */
+#ifdef CF_ROUTES
+/* App entry whose plugin is not installed: USB copy that can be installed, or -1. */
+static int entry_usb(const CfMenu *m)
+{
+    int u;
+    for (u = 0; u < m->nusb; ++u)
+        if (!strcmp(m->usb[u].p.id, m->target) && usb_state(m, u) == CF_USB_NEW)
+            return u;
+    return -1;
+}
+#endif
+
 static int cf_menu_rows_count_manage(const CfMenu *m)
 {
     int u, n = m->busy ? 1 : 0;
@@ -138,7 +150,12 @@ int cf_menu_rows(const CfMenu *m, char rows[][CF_ROW_MAX], int max)
                     set(rows[n++], "Abrir ", m->installed[i].p.name);
                     return n;
                 }
-            set(rows[n++], "No instalada. Ver Ajustes CFW", 0);
+            if (m->busy)
+                set(rows[n++], "Operaci\xc3\xb3n en curso...", 0);
+            else if ((i = entry_usb(m)) >= 0)
+                set(rows[n++], "Instalar ", m->usb[i].p.name);
+            else
+                set(rows[n++], "No instalada. Ver Ajustes CFW", 0);
         }
         return n;
     }
@@ -185,6 +202,11 @@ CfCmd cf_menu_select(CfMenu *m, int row)
             if (row) return c;
             for (i = 0; i < m->ninstalled; ++i)
                 if (!strcmp(m->installed[i].p.id, m->target)) break;
+            if (i >= m->ninstalled && !m->busy && (c.index = entry_usb(m)) >= 0) {
+                c.kind = CF_CMD_INSTALL;
+                return c;
+            }
+            c.index = -1;
             row = i;
         }
         if (row >= m->ninstalled) return c;

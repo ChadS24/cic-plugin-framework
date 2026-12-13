@@ -162,7 +162,7 @@ mounts in the car).
 | Ajustes > Ajustes CFW | `Instalar y gestionar apps` (Install and manage apps); `Reiniciar CIC (aplicar cambios)` only if a native is new or updated since boot | go to Manage / Restart |
 | Gestionar (Manage) | `+ Nombre` for USB plugins not installed, then the installed ones (`• ` if the USB brings another version), `« Volver` | `+`: install; installed: Options |
 | Opciones (Options) | `Abrir <nombre>` (Open), `Actualizar a <versión>` (only with another USB version), `Borrar <nombre>`, `« Volver` | open, update, delete; back to Manage |
-| App entry (R00..R03, in its `menu=` section) | `Abrir <nombre>`, or `No instalada. Ver Ajustes CFW` (Not installed. See CFW Settings) | open; a `native` opens directly on focus |
+| App entry (R00..R03, in its `menu=` section) | `Abrir <nombre>`; if not installed, `Instalar <nombre>` (Install) when the USB carries it, else `No instalada. Ver Ajustes CFW` (Not installed. See CFW Settings); `Operación en curso...` while installing | open (a `native` opens directly on focus); install from the entry |
 
 Entries are created by the USB installer, not by `pkg.sh`: after installing a new app from Ajustes CFW, insert the CFW USB again to create its entry (the CIC reboots). Max. 4 entries; further apps, or a full flash, are opened from Options > Abrir.
 
