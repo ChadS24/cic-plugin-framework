@@ -1,70 +1,70 @@
-# Ciclo de vida, iDrive y foco
+# Lifecycle, iDrive and focus
 
-La plantilla suministra infraestructura de aplicación. Su separación de procesos
-es parte del comportamiento que debes conservar al editar `app.c` y `app.h`.
+The template supplies application infrastructure. Its process separation
+is part of the behavior you must preserve when editing `app.c` and `app.h`.
 
-| Responsable | Trabajo permitido | Límite |
+| Owner | Permitted work | Limit |
 |---|---|---|
-| Adaptador native en HmiMain | Callbacks del módulo, entrada normalizada, visibilidad y coordinación | Sin UI/LVGL, E/S bloqueante ni esperas de procesos |
-| Renderer | Contexto gráfico, LVGL, componentes y callbacks `app_*` | Un único hilo propietario de UI; no llamadas desde trabajadores |
-| Recuperador | Liberar/restaurar el overlay si muere el renderer | Debe funcionar sin cargar UI/LVGL |
-| Trabajo de datos específico | Lecturas o cálculo autorizados fuera de HmiMain/UI | Entregar copias acotadas; no compartir objetos LVGL ni punteros prestados |
+| Native adapter in HmiMain | Module callbacks, normalized input, visibility and coordination | No UI/LVGL, blocking I/O or process waits |
+| Renderer | Graphics context, LVGL, components and `app_*` callbacks | A single UI-owning thread; no calls from workers |
+| Recoverer | Release/restore the overlay if the renderer dies | Must work without loading UI/LVGL |
+| Specific data work | Authorized reads or computation outside HmiMain/UI | Deliver bounded copies; do not share LVGL objects or borrowed pointers |
 
-## Arranque y cierre
+## Startup and shutdown
 
-El runtime inicia el módulo y le presta servicios durante su vida. El adaptador
-coordina renderer y recuperación; el renderer crea el contexto y llama a
-`app_init`. Durante su ejecución despacha entrada y llama a `app_tick`. Al cerrar,
-`app_shutdown` termina trabajo propio y libera sus recursos antes de destruir UI.
-Conserva las rutas de error de inicialización y muerte de procesos.
+The runtime starts the module and lends it services during its life. The adapter
+coordinates renderer and recovery; the renderer creates the context and calls
+`app_init`. During its execution it dispatches input and calls `app_tick`. On closing,
+`app_shutdown` ends its own work and frees its resources before destroying the UI.
+Keep the error paths for initialization and process death.
 
-No retengas `parcel` ni el puntero de un evento después de un callback del módulo.
-Copia los campos necesarios a un mensaje de tamaño conocido. Respeta
-`struct_size`, capacidades y funciones opcionales en [module.h](../include/cicfw/module.h).
-No reconstruyas estructuras BMW ni transfieras propiedad de memoria entre procesos.
+Do not retain `parcel` nor the pointer of an event after a module callback.
+Copy the needed fields into a message of known size. Respect
+`struct_size`, capabilities and optional functions in [module.h](../include/cicfw/module.h).
+Do not reconstruct BMW structures nor transfer memory ownership between processes.
 
-Si añades un trabajador, define antes quién lo inicia, cómo recibe parada y quién
-lo espera fuera del hilo HMI. Revoca sus llamadas a servicios del host antes de
-terminar shutdown. No descargues bibliotecas mientras haya referencias vivas.
-Una cola debe tener límite y política de saturación; para telemetría es preferible
-la última instantánea válida a una cola creciente de lecturas obsoletas.
+If you add a worker, define beforehand who starts it, how it receives the stop and who
+waits for it outside the HMI thread. Revoke its calls to host services before
+finishing shutdown. Do not unload libraries while live references exist.
+A queue must have a limit and a saturation policy; for telemetry the latest valid
+snapshot is preferable to a growing queue of stale readings.
 
-## Entrada común
+## Common input
 
-La estructura pública es `CicFwKeyEventV1`, con `struct_size`, `key`, `steps` y
-`pressed`. No inventes códigos: usa `CICFW_KEY_*` de la cabecera.
+The public structure is `CicFwKeyEventV1`, with `struct_size`, `key`, `steps` and
+`pressed`. Do not invent codes: use `CICFW_KEY_*` from the header.
 
-- Releases (`pressed=0`) y giros de cero pasos no ejecutan acciones.
-- El trabajo por evento está acotado: el componente limita pasos a 32.
-- Giro cambia la selección; PUSH activa. Una lista vacía no activa ninguna fila;
-  los extremos no desbordan ni reinician la selección.
-- Un modal tiene prioridad y empieza en Cancelar. PUSH confirma o cancela la
-  opción seleccionada. BACK cancela el modal.
-- Después del modal, BACK cierra la vista secundaria y emite `CICFW_UI_BACK`.
-  Sin nada que cerrar emite `CICFW_UI_EXIT` para regresar a Apps.
+- Releases (`pressed=0`) and zero-step rotations do not execute actions.
+- The work per event is bounded: the component limits steps to 32.
+- Rotation changes the selection; PUSH activates. An empty list activates no row;
+  the ends neither overflow nor reset the selection.
+- A modal has priority and starts on Cancelar. PUSH confirms or cancels the
+  selected option. BACK cancels the modal.
+- After the modal, BACK closes the secondary view and emits `CICFW_UI_BACK`.
+  With nothing to close it emits `CICFW_UI_EXIT` to return to Apps.
 
-El renderer permite `app_key` para teclas específicas antes de la navegación
-común, pero BACK siempre llega a esta última. No consumas todas las teclas para
-implementar tu propia navegación; perderías estas garantías.
+The renderer allows `app_key` for specific keys before the common
+navigation, but BACK always reaches the latter. Do not consume all keys to
+implement your own navigation; you would lose these guarantees.
 
-## Visibilidad y foco
+## Visibility and focus
 
-La visibilidad viene del adaptador, no de una tecla MENU inventada. Respeta las
-notificaciones reales de ocultación/retorno al cambiar a otra pantalla, MENU o
-PDC. El renderer no debe reclamar repetidamente el overlay mientras está oculto.
-La app no modifica ese contrato desde `app_key`.
+Visibility comes from the adapter, not from an invented MENU key. Respect the
+real hide/return notifications when switching to another screen, MENU or
+PDC. The renderer must not repeatedly reclaim the overlay while hidden.
+The app does not modify that contract from `app_key`.
 
-Verifica pérdida/retorno de foco también durante arranque y cierre; matar un
-renderer no puede dejar el overlay retenido. El recuperador debe poder limpiar
-sin UI ni LVGL disponibles. No sustituyas esos casos por un cierre normal.
+Also verify focus loss/return during startup and shutdown; killing a
+renderer cannot leave the overlay held. The recoverer must be able to clean up
+without UI or LVGL available. Do not substitute those cases with a normal close.
 
-## Datos y evidencia
+## Data and evidence
 
-La plantilla usa datos locales/demo. Para datos reales define origen, permiso,
-frecuencia, timeout, validez/caducidad y parada antes de implementar. Una lectura
-ausente se representa como inválida mediante la API de componentes. No escribas
-en ECUs ni añadas diagnosis como consecuencia implícita de una pantalla.
+The template uses local/demo data. For real data define source, permission,
+frequency, timeout, validity/expiry and stop before implementing. A missing
+reading is represented as invalid through the components API. Do not write
+to ECUs nor add diagnostics as an implicit consequence of a screen.
 
-Las pruebas host verifican lógica y representación. La compilación SH4 verifica
-el destino y sus enlaces; ninguna prueba acredita foco, entrada, overlay o
-diagnóstico en vehículo real. Registra por separado cada entorno comprobado.
+Host tests verify logic and representation. The SH4 build verifies
+the target and its links; no test proves focus, input, overlay or
+diagnostics in a real vehicle. Record each verified environment separately.

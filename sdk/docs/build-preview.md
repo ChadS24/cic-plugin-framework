@@ -1,7 +1,7 @@
-# Build, pruebas y preview
+# Build, tests and preview
 
-Usa el SDK fijado por el proyecto. `SDK` y `PROJECT` representan las rutas que
-elegiste al [crear el proyecto](quickstart.md); entrecomíllalas si tienen espacios.
+Use the SDK pinned by the project. `SDK` and `PROJECT` represent the paths you
+chose when [creating the project](quickstart.md); quote them if they have spaces.
 
 ```text
 python SDK/cfw.py check --project PROJECT --target host
@@ -11,57 +11,57 @@ python SDK/cfw.py build --project PROJECT --target sh4
 python SDK/cfw.py package --project PROJECT
 ```
 
-`check` valida integridad, proyecto y herramientas del destino elegido. El SDK se
-localiza desde el script; ejecutarlo desde otro directorio no selecciona otro
-SDK. No cambies `sdk.lock.json` ni regeneres hashes para ocultar una discrepancia.
-Usa un SDK íntegro y compatible, o acuerda explícitamente su actualización.
+`check` validates integrity, project and tools for the chosen target. The SDK is
+located from the script; running it from another directory does not select another
+SDK. Do not change `sdk.lock.json` nor regenerate hashes to hide a discrepancy.
+Use an intact and compatible SDK, or explicitly agree on its update.
 
-## Host y preview
+## Host and preview
 
-`preview` ejecuta la interfaz real contra las bibliotecas host y produce capturas
-a 800×480 y 1280×480 con una secuencia reproducible de entrada. No necesita una
-ventana interactiva. Inspecciona ambas capturas: textos legibles, valores y unidades
-sin solaparse, selección/foco visibles y diálogo dentro de pantalla. Una captura
-correcta no prueba por sí sola el comportamiento de BACK o recuperación.
+`preview` runs the real interface against the host libraries and produces screenshots
+at 800×480 and 1280×480 with a reproducible input sequence. It does not need an
+interactive window. Inspect both screenshots: legible texts, values and units
+without overlapping, visible selection/focus and the dialog within the screen. A correct
+screenshot does not by itself prove the behavior of BACK or recovery.
 
-Conserva los resultados de esta matriz y añade casos específicos de la app:
+Keep the results of this matrix and add app-specific cases:
 
-| Caso | Resultado esperado |
+| Case | Expected result |
 |---|---|
-| Giro/PUSH | Selección visible; activación de la fila esperada |
-| Lista vacía y extremos | Sin activación ficticia ni selección fuera de rango |
-| Release y giro con 0 pasos | Sin acción |
-| Evento con muchos pasos | Trabajo acotado, sin bloqueo |
-| Izquierda/derecha | Pestaña o selección modal correctas |
-| Abrir confirmación | Foco inicial en Cancelar |
-| PUSH en cada opción | CONFIRM/CANCEL con efectos distintos |
-| BACK con modal | Cancela; no sale de la app |
-| BACK con vista secundaria | Vuelve al contenido principal |
-| BACK en principal | Solicita salida a Apps |
-| Dato inválido/caducado | Ausencia explícita, sin aparentar cero medido |
+| Rotation/PUSH | Visible selection; activation of the expected row |
+| Empty list and ends | No fictitious activation nor out-of-range selection |
+| Release and 0-step rotation | No action |
+| Event with many steps | Bounded work, no blocking |
+| Left/right | Correct tab or modal selection |
+| Open confirmation | Initial focus on Cancelar |
+| PUSH on each option | CONFIRM/CANCEL with different effects |
+| BACK with modal | Cancels; does not exit the app |
+| BACK with secondary view | Returns to the main content |
+| BACK on main | Requests exit to Apps |
+| Invalid/expired data | Explicit absence, without appearing as a measured zero |
 
-El ejemplo compilado está en [app.c](../templates/graphical/app.c). Los casos de
-la biblioteca que no exponga tu pantalla deben verificarse con un ensayo host
-específico; no afirmes haberlos probado solo porque exista un preview.
+The compiled example is in [app.c](../templates/graphical/app.c). Library cases
+that your screen does not expose must be verified with a specific host
+test; do not claim to have tested them just because a preview exists.
 
-## SH4 y límites de validación
+## SH4 and validation limits
 
-Configura `QNX_HOST` y `QNX_TARGET` para QNX 6.3 SH4. El build compila las fuentes
-del plugin; no compila de nuevo LVGL ni requiere fuentes privadas. Debe enlazar
-contra el conjunto coherente de cabeceras y bibliotecas del SDK.
+Set `QNX_HOST` and `QNX_TARGET` for QNX 6.3 SH4. The build compiles the plugin
+sources; it does not recompile LVGL nor require private sources. It must link
+against the coherent set of SDK headers and libraries.
 
-`package` verifica los binarios y contratos antes de emitir la entrega. Revisa
-arquitectura SH4 little-endian, dependencias y RPATH `/mnt/hbdebug/cicfw`.
-Solo el renderer depende de UI/LVGL; módulo y recuperador conservan su independencia.
-El SONAME de UI es `libcicfw-ui.so.1`. En Linux el SDK contiene la biblioteca
-compartida host; Windows usa `cicfw-ui.dll` y `libcicfw-ui.dll.a`.
+`package` verifies the binaries and contracts before issuing the delivery. Review
+SH4 little-endian architecture, dependencies and RPATH `/mnt/hbdebug/cicfw`.
+Only the renderer depends on UI/LVGL; module and recoverer keep their independence.
+The UI SONAME is `libcicfw-ui.so.1`. On Linux the SDK contains the host shared
+library; Windows uses `cicfw-ui.dll` and `libcicfw-ui.dll.a`.
 
-Antes de declarar completa una modificación de infraestructura, ensaya además
-pérdida/retorno de foco durante arranque/cierre y muerte del renderer, incluyendo
-recuperación sin UI/LVGL. Describe el entorno y el método usado; si no puedes
-ejecutar esa prueba con el SDK disponible, regístrala como pendiente.
+Before declaring an infrastructure modification complete, also rehearse
+focus loss/return during startup/shutdown and renderer death, including
+recovery without UI/LVGL. Describe the environment and method used; if you cannot
+run that test with the available SDK, record it as pending.
 
-La entrega indica comandos ejecutados, resultado, rutas de capturas/ZIP/recibo y
-limitaciones. Separa **host**, **build SH4**, **emulador** y **vehículo**. Solo marca
-un nivel si tienes evidencia de esa ejecución; construir SH4 no equivale a
-ejecutar el plugin en QNX ni en coche.
+The delivery states commands run, result, paths of screenshots/ZIP/receipt and
+limitations. Separate **host**, **SH4 build**, **emulator** and **vehicle**. Mark
+a level only if you have evidence of that execution; building SH4 is not equivalent to
+running the plugin on QNX or in the car.

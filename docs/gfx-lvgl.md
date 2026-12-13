@@ -1,155 +1,155 @@
-# Demo autónoma LVGL / CIC SH4
+# Standalone LVGL / CIC SH4 demo
 
-Estado: desarrollo local, con prueba en QNX emulado (2026-12-03).
-Ninguna prueba de vehículo del nuevo ejecutable.
-Sin menú CFW, entrada iDrive, diagnóstico ni instalación en flash. No ejecutar a
-la vez que el splash de AA ni otro overlay. La primera prueba requiere CIC parado.
+Status: local development, tested on emulated QNX (2026-12-03).
+No vehicle test of the new executable.
+No CFW menu, iDrive input, diagnostics or flash installation. Do not run at
+the same time as the AA splash or another overlay. The first test requires a stopped CIC.
 
-## Construcción reproducible
+## Reproducible build
 
-`python tools/build_gfx.py --host-test` compila LVGL real contra un framebuffer
-en memoria y ejecuta la prueba de dibujo, animación y error de presentación.
-`python tools/run_host_tests.py` comprueba límites de píxeles y ciclo de vida VFB.
-`python tools/build_gfx.py` genera el ejecutable SH4 y `out/cicfw-gfx-demo.zip`.
-El build original `python tools/build.py` sigue construyendo CFW por separado.
+`python tools/build_gfx.py --host-test` builds the real LVGL against an in-memory
+framebuffer and runs the drawing, animation and presentation error test.
+`python tools/run_host_tests.py` checks pixel limits and the VFB lifecycle.
+`python tools/build_gfx.py` generates the SH4 executable and `out/cicfw-gfx-demo.zip`.
+The original build `python tools/build.py` still builds CFW separately.
 
-Se descarga LVGL **8.3.11**, commit
-`74d0a816a440eea53e030c4f1af842a94f7ce3d3`, fijado en `tools/lvgl.lock.json`.
-SHA256 del tar upstream:
+LVGL **8.3.11** is downloaded, commit
+`74d0a816a440eea53e030c4f1af842a94f7ce3d3`, pinned in `tools/lvgl.lock.json`.
+SHA256 of the upstream tar:
 `9a28236db180e5634c32acaef10ffaf242f2b52c71ad63db82f238b8b76a1936`.
-La caché está en `out/deps`; se comprueba su hash antes de extraer cada build.
-El SDK QNX 6.3 usa `uintfast32_t`; la configuración del port añade el alias C99
-`uint_fast32_t` únicamente en QNX, sin modificar los fuentes upstream de LVGL.
-Se empaquetan licencia MIT y revisión. No se distribuye firmware ni bibliotecas BMW.
-Las bibliotecas de enlace son stubs exclusivamente de build, jamás de ejecución.
+The cache is in `out/deps`; its hash is checked before extracting on each build.
+The QNX 6.3 SDK uses `uintfast32_t`; the port configuration adds the C99 alias
+`uint_fast32_t` only on QNX, without modifying the upstream LVGL sources.
+The MIT license and revision are packaged. No firmware or BMW libraries are distributed.
+The link libraries are build-only stubs, never for execution.
 
-## Ejecutar y salir (manual)
+## Run and exit (manual)
 
-Descomprimir el zip y copiar su carpeta `CICFW_GFX` a USB o HDD. No hay autorun.
-Con consola CIC autorizada y el HMI ya cargado:
+Unzip and copy its `CICFW_GFX` folder to USB or HDD. There is no autorun.
+With an authorized CIC console and the HMI already loaded:
 
 ```sh
 sh /fs/usb0/CICFW_GFX/run.sh 15
 ```
 
-La demo muestra título, colores rojo/verde/azul y una barra animada. Duración
-predeterminada 15 s, rango 1–60 s. Log: `/tmp/cicfw-gfx.log`. No reconoce BACK/MENU;
-sale al cumplirse el tiempo o con SIGINT/SIGTERM. El launcher espera al renderizador
-y ejecuta otra instancia `--restore` si queda el recibo de propiedad de esa ejecución
-en `/tmp/cicfw-gfx.owner`. Se crea solo tras registrar cid 301 correctamente;
-el cierre normal lo retira. Una colisión de registro nunca autoriza retirar la
-capa de otro proceso. El rescatador rechaza recibos inválidos y PIDs aún vivos.
-Si se mata el launcher con SIGKILL, el hijo conserva su temporizador y su cierre,
-pero puede quedar el archivo de exclusión `/tmp/cicfw-gfx.lock`. Se crea con
-noclobber (`set -C`); no necesita directorios en shmem ni la utilidad `dirname`.
-Si se matan ambos, usar:
+The demo shows a title, red/green/blue colors and an animated bar. Default
+duration 15 s, range 1–60 s. Log: `/tmp/cicfw-gfx.log`. It does not recognize BACK/MENU;
+it exits when the time elapses or on SIGINT/SIGTERM. The launcher waits for the renderer
+and runs another `--restore` instance if the ownership receipt of that run remains
+in `/tmp/cicfw-gfx.owner`. It is created only after successfully registering cid 301;
+a normal shutdown removes it. A registration collision never authorizes removing the
+layer of another process. The rescuer rejects invalid receipts and PIDs that are still alive.
+If the launcher is killed with SIGKILL, the child keeps its timer and its shutdown,
+but the exclusion file `/tmp/cicfw-gfx.lock` may remain. It is created with
+noclobber (`set -C`); it needs neither directories in shmem nor the `dirname` utility.
+If both are killed, use:
 
 ```sh
 sh /fs/usb0/CICFW_GFX/restore.sh
 ```
 
-El rescate automático y `restore.sh` necesitan ese recibo; no fuerzan la retirada
-de una capa sin propiedad demostrada. Si falla el rescate, se conservan recibo y
-bloqueo. Existe una pequeña ventana entre registro nativo y escritura del recibo:
-una muerte justo ahí exige recuperación manual del CIC.
+The automatic rescue and `restore.sh` need that receipt; they do not force the removal
+of a layer without demonstrated ownership. If the rescue fails, the receipt and
+lock are kept. There is a small window between native registration and writing the receipt:
+a death right there requires manual recovery of the CIC.
 
-Solo tras confirmar que no queda ningún `cicfw-gfx` activo, retirar un bloqueo
-obsoleto con `rm /tmp/cicfw-gfx.lock`. No retirar el bloqueo de una demo activa.
-Si falla `--restore`, conservar log y recuperar mediante el procedimiento habitual
-del CIC. Las llamadas nativas pueden bloquear; el temporizador no interrumpe una
-llamada GF/lmgr bloqueada. No se ha medido ese comportamiento en vehículo.
+Only after confirming that no `cicfw-gfx` is active, remove a stale lock
+with `rm /tmp/cicfw-gfx.lock`. Do not remove the lock of an active demo.
+If `--restore` fails, keep the log and recover through the usual CIC
+procedure. Native calls can block; the timer does not interrupt a blocked
+GF/lmgr call. This behavior has not been measured in a vehicle.
 
-## Adaptador privado y procedencia
+## Private adapter and provenance
 
-Proceso aparte, displayable **301** (evita usar el cid 300 del splash). Conexión,
-registro, GetVfb, blit GF completo a todos los buffers conocidos, UpdateVfb, nueva
-consulta de VFB y presentación. Un buffer nuevo recibe la imagen completa antes
-de la siguiente actualización. Hasta cuatro buffers; rechazo si excede el límite.
-El **primer campo** del VFB es el SID principal. La implementación nativa de
-`lmgrGetVfb` VA 0x1f2c copia la respuesta y comprueba ese primer campo contra -1
-(0x1fc2–0x1fd4). El emulador devolvió `{66, -1, 10}`: SID 66 era 1280×480,
-mientras que 10 correspondía a otra superficie pequeña. Los otros dos campos no
-se interpretan como buffers de color. Las consultas tras UpdateVfb descubren los demás
-buffers de color. Un SID actual no accesible aborta aunque haya buffers antiguos
-en caché. Los formatos no soportados abortan sin mostrar la demo. La alternancia
-real y la propiedad efectiva de superficies deben confirmarse en coche.
+Separate process, displayable **301** (avoids using the splash's cid 300). Connection,
+registration, GetVfb, full GF blit to all known buffers, UpdateVfb, new
+VFB query and presentation. A new buffer receives the full image before
+the next update. Up to four buffers; rejected if the limit is exceeded.
+The **first field** of the VFB is the main SID. The native implementation of
+`lmgrGetVfb` VA 0x1f2c copies the response and checks that first field against -1
+(0x1fc2–0x1fd4). The emulator returned `{66, -1, 10}`: SID 66 was 1280×480,
+while 10 corresponded to another small surface. The other two fields are not
+interpreted as color buffers. Queries after UpdateVfb discover the other
+color buffers. A current SID that is not accessible aborts even if there are old buffers
+in cache. Unsupported formats abort without showing the demo. The real alternation
+and the effective ownership of surfaces must be confirmed in the car.
 
-Declaraciones mínimas GF propias, contrastadas con la biblioteca CIC local:
+Our own minimal GF declarations, cross-checked against the local CIC library:
 `01_extracted/HIGH_ECE_USA/usr/lib/libgf.so.1`, SHA256
 `d963af0f80995cded6a050275b9df06bd1e0f77c56f26bbe177bf7b37a10294a`.
 `gf_surface_get_info` VA 0x12d40: sid +0, width +4, height +8, format +12,
-stride +16, vaddr +20, paddr +24/+28, palette +32/+36 y flags +40.
-No se copia el layout de documentación QNX posterior. Aserciones de compilación
-exigen punteros SH4 de 32 bits y offsets vaddr/flags correctos.
+stride +16, vaddr +20, paddr +24/+28, palette +32/+36 and flags +40.
+The layout from later QNX documentation is not copied. Compile-time assertions
+require 32-bit SH4 pointers and correct vaddr/flags offsets.
 
 `_gf_get_format` VA 0xce80: driver 0x20000005 -> GF BGRA8888 **0x1420**;
-driver 0x10000003 -> GF RGB565 LE **0x1310**. Se aceptan esos destinos; otros
-formatos se descartan. No se escribe en su `vaddr` ni se interpreta un supuesto
-flag CPU: la superficie observada devolvió `flags=0x1028079`, sin el bit antes exigido.
-Cada destino tiene un staging BGRA8888 en memoria propia, envuelto mediante
-`gf_surface_attach` y transferido con `gf_context_set_surface`, `gf_draw_begin`,
-`gf_draw_blit2`, `gf_draw_flush` y `gf_draw_end`. GF gestiona el acceso al destino
-y la conversión de formato; no se presupone que su mapeo sea escribible por CPU.
-Se validan SID, formato y dimensiones; el núcleo exige el tamaño exacto de pantalla.
-Se liberan contexto, superficie de origen y memoria propia al retirar el destino.
-Coste adicional: una imagen BGRA8888 por buffer conocido (hasta cuatro).
-Canvas LVGL BGRA8888, buffer de dibujo parcial de 32 filas y reloj monotónico.
-Todas las llamadas LVGL se hacen en un único hilo. No hay APIs BMW en el SDK público.
+driver 0x10000003 -> GF RGB565 LE **0x1310**. Those targets are accepted; other
+formats are discarded. Its `vaddr` is not written to nor is a supposed CPU
+flag interpreted: the observed surface returned `flags=0x1028079`, without the bit previously required.
+Each target has a BGRA8888 staging image in its own memory, wrapped by means of
+`gf_surface_attach` and transferred with `gf_context_set_surface`, `gf_draw_begin`,
+`gf_draw_blit2`, `gf_draw_flush` and `gf_draw_end`. GF manages access to the target
+and the format conversion; its mapping is not presumed to be CPU-writable.
+SID, format and dimensions are validated; the core requires the exact screen size.
+The context, source surface and own memory are released when the target is removed.
+Additional cost: one BGRA8888 image per known buffer (up to four).
+LVGL canvas BGRA8888, partial drawing buffer of 32 rows and monotonic clock.
+All LVGL calls are made on a single thread. There are no BMW APIs in the public SDK.
 
-La secuencia lmgr toma como referencia técnica el splash local
-`cic-aa-sensors/src/aapsplash/aapsplash.c`; el adaptador se implementa en este repo,
-sin dependencia de enlace o ejecución de Android Auto. No se copia código de IDEmu.
+The lmgr sequence takes as technical reference the local splash
+`cic-aa-sensors/src/aapsplash/aapsplash.c`; the adapter is implemented in this repo,
+with no link or execution dependency on Android Auto. No IDEmu code is copied.
 
-## Pendiente de coche
+## Pending in the car
 
-- Confirmar ABI en el firmware instalado, dimensiones, formatos, stride y flags.
-- Colores patrón, coherencia CPU/GF y ausencia de franjas al alternar VFB.
-- Observar convivencia con HMI 60 s; no reafirmar periódicamente la capa por suposición.
-- Salida normal, SIGTERM y SIGKILL del hijo con launcher vivo; verificar retorno HMI.
-- Registrar FPS, CPU, RSS, logs y hashes. No hay rendimiento garantizado por el build.
-- Integración futura: terminalUI/iDrive, foco, BACK/MENU, supervisor runtime y módulos.
+- Confirm ABI on the installed firmware, dimensions, formats, stride and flags.
+- Pattern colors, CPU/GF coherence and absence of stripes when alternating VFB.
+- Observe coexistence with the HMI for 60 s; do not periodically reassert the layer on assumption.
+- Normal exit, SIGTERM and SIGKILL of the child with the launcher alive; verify HMI return.
+- Record FPS, CPU, RSS, logs and hashes. No performance is guaranteed by the build.
+- Future integration: terminalUI/iDrive, focus, BACK/MENU, runtime supervisor and modules.
 
-## Evidencia QNX emulada (2026-12-03)
+## Emulated QNX evidence (2026-12-03)
 
-IDEmu, QNX 6.3.2 / SH little-endian, pantalla 1280×480 y GF 0x1420.
-Se ejecutó en RAM el binario corregido (406844 B, SHA256
-`8f10a7bc522172773ab4da6804a0e5dd429b87cb24a6c956ce75decbaa8de241`).
-Se observó título, patrones rojo/verde/azul y barra de progreso animada. El backend
-adjuntó los SID principales 66 y 67, ambos 1280×480, stride 5120,
-flags 0x1028079, y transfirió la imagen mediante GF sin escribir sus vaddr.
+IDEmu, QNX 6.3.2 / SH little-endian, 1280×480 screen and GF 0x1420.
+The corrected binary (406844 B, SHA256
+`8f10a7bc522172773ab4da6804a0e5dd429b87cb24a6c956ce75decbaa8de241`) was run in RAM.
+Title, red/green/blue patterns and an animated progress bar were observed. The backend
+attached the main SIDs 66 and 67, both 1280×480, stride 5120,
+flags 0x1028079, and transferred the image through GF without writing their vaddr.
 
-La ejecución de tres segundos registró 12 presentaciones y `elapsed_ms=2994`;
-no es una medida de rendimiento de coche ni de tiempo de pared de la emulación.
-Una ejecución en primer plano terminó con código 0 y sin archivos lock/owner.
-Con otra demo activa, el segundo launcher salió con código 1. SIGTERM al launcher
-provocó el cierre del hijo, retorno al HMI y retirada de ambos archivos.
-La captura local de la demo está en `out/emulator-lvgl-fixed.png`; el log de comandos
-y resultados en `out/emulator-session.log` (artefactos locales ignorados por Git).
+The three-second run recorded 12 presentations and `elapsed_ms=2994`;
+it is not a measure of car performance nor of the emulation's wall-clock time.
+A foreground run ended with code 0 and with no lock/owner files.
+With another demo active, the second launcher exited with code 1. SIGTERM to the launcher
+caused the child to shut down, return to the HMI and removal of both files.
+The local capture of the demo is in `out/emulator-lvgl-fixed.png`; the command log
+and results in `out/emulator-session.log` (local artifacts ignored by Git).
 
-El menú nativo CFW, el runtime en HDD, la recuperación SIGKILL nativa y la
-compatibilidad en vehículo no quedan validados por esta prueba gráfica.
+The native CFW menu, the runtime on HDD, native SIGKILL recovery and
+in-vehicle compatibility are not validated by this graphics test.
 
-El host también verifica que los campos secundarios señuelo quedan intactos, que un SID actual
-inaccesible falla, y que el launcher recupera tras SIGKILL del hijo, respeta una
-colisión, conserva el bloqueo ante rescate fallido y maneja TERM entre spawn y `$!`.
-Una regresión reproduce `{SID, -1, metadata}` y otra ejercita el backend GF real
-con mocks de sus llamadas nativas: copia mediante blit, sin escritura directa al
-destino, propagación de error y liberación de recursos. El launcher se prueba sin
-`dirname`, `mkdir` ni `rmdir` disponibles.
-LVGL upstream emite un aviso al retirar su pantalla activa durante el cierre;
-no es una prueba de error en el HMI ni se ha modificado upstream para ocultarlo.
+The host also verifies that the decoy secondary fields remain intact, that an inaccessible
+current SID fails, and that the launcher recovers after SIGKILL of the child, respects a
+collision, keeps the lock after a failed rescue and handles TERM between spawn and `$!`.
+One regression reproduces `{SID, -1, metadata}` and another exercises the real GF backend
+with mocks of its native calls: copy through blit, no direct write to the
+target, error propagation and resource release. The launcher is tested without
+`dirname`, `mkdir` or `rmdir` available.
+Upstream LVGL emits a warning when removing its active screen during shutdown;
+it is not proof of an error in the HMI and upstream was not modified to hide it.
 
-Referencias: [LVGL 8.3](https://docs.lvgl.io/8.3/intro/index.html),
+References: [LVGL 8.3](https://docs.lvgl.io/8.3/intro/index.html),
 [release 8.3.11](https://github.com/lvgl/lvgl/releases/tag/v8.3.11),
 [QNX surface info](https://www.qnx.com/developers/docs/6.4.1/gf/dev_guide/api/gf_surface_get_info.html).
 [QNX surface attach](https://www.qnx.com/developers/docs/6.4.0/gf/dev_guide/api/gf_surface_attach.html),
 [QNX blit2](https://qnx.com/developers/docs/6.4.1/gf/dev_guide/api/gf_draw_blit2.html).
-La referencia QNX documenta precauciones de acceso CPU, no prueba el layout CIC.
+The QNX reference documents CPU access precautions, it does not prove the CIC layout.
 
-## Modo splash del instalador (`--progress`)
+## Installer splash mode (`--progress`)
 
-`cicfw-gfx --progress <archivo> [--owner <ruta>]` pinta la pantalla de progreso del
-instalador USB (título, barra y texto; barra roja con `ERR`). Relee la primera línea
-del archivo cada 100 ms (`"<0..100> <TEXTO>"` o `"ERR <texto>"`, solo ASCII), sale 4 s
-después de 100/ERR, tras 30 s sin archivo o a los 20 min, y devuelve la pantalla al
-HMI al salir. El instalador lo copia como `CFW/cfwsplash`. Código: `src/gfx/splash.c`.
+`cicfw-gfx --progress <file> [--owner <path>]` paints the progress screen of the
+USB installer (title, bar and text; red bar with `ERR`). It rereads the first line
+of the file every 100 ms (`"<0..100> <TEXT>"` or `"ERR <text>"`, ASCII only), exits 4 s
+after 100/ERR, after 30 s without a file or at 20 min, and returns the screen to the
+HMI on exit. The installer copies it as `CFW/cfwsplash`. Code: `src/gfx/splash.c`.

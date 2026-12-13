@@ -1,146 +1,146 @@
-# Contratos propuestos V1
+# Proposed V1 contracts
 
-En 0.8.5 están implementados el cargador, el runtime y los módulos native.
-Los contratos C vigentes se encuentran en include/cicfw. Las propuestas de
-servicios más abajo no implican disponibilidad. Ver la [extensión de página
-BMW](../hmi-native.md) y sus [límites de validación](../hmi-validation.md).
+In 0.8.5 the loader, the runtime and the native modules are implemented.
+The current C contracts are in include/cicfw. The service proposals
+below do not imply availability. See the [BMW page
+extension](../hmi-native.md) and its [validation limits](../hmi-validation.md).
 
 ## Bootstrap -> runtime
 
-Implementado en `include/cicfw/runtime.h` (Tarea 1; no congelado hasta superar las
-puertas de coche). Símbolo C `cicfw_runtime_query` (`CICFW_RUNTIME_QUERY_SYMBOL`),
-sin constructores con efectos externos; devuelve `const CicFwRuntimeV1 *` propiedad
-del runtime, válido hasta fin de proceso:
+Implemented in `include/cicfw/runtime.h` (Task 1; not frozen until the car
+gates are passed). C symbol `cicfw_runtime_query` (`CICFW_RUNTIME_QUERY_SYMBOL`),
+with no constructors with external effects; returns `const CicFwRuntimeV1 *` owned
+by the runtime, valid until the end of the process:
 
-| Campo | Tipo | Regla de validación (`cicfw_validate_runtime`) |
+| Field | Type | Validation rule (`cicfw_validate_runtime`) |
 |---|---|---|
-| `abi_major` | uint32 | == `CICFW_RUNTIME_ABI_MAJOR` (1), si no INCOMPATIBLE |
-| `struct_size` | uint32 | >= sizeof(CicFwRuntimeV1), si no INVALID; mayor = ampliación aceptada |
-| `capabilities` | uint32 | bits no ofrecidos por el bootstrap -> INCOMPATIBLE |
-| `attach(context, native_app)` | CicFwStatus | obligatorio |
-| `open(context)` | CicFwStatus | obligatorio |
-| `shutdown(context)` | void | obligatorio |
-| `dispatch(context, kind, id, parcel)` | int32 (1 = atendido) | obligatorio |
+| `abi_major` | uint32 | == `CICFW_RUNTIME_ABI_MAJOR` (1), otherwise INCOMPATIBLE |
+| `struct_size` | uint32 | >= sizeof(CicFwRuntimeV1), otherwise INVALID; larger = extension accepted |
+| `capabilities` | uint32 | bits not offered by the bootstrap -> INCOMPATIBLE |
+| `attach(context, native_app)` | CicFwStatus | mandatory |
+| `open(context)` | CicFwStatus | mandatory |
+| `shutdown(context)` | void | mandatory |
+| `dispatch(context, kind, id, parcel)` | int32 (1 = handled) | mandatory |
 
-Estados: `CICFW_OK` 0, `UNAVAILABLE` -1, `INCOMPATIBLE` -2, `INVALID` -3, `BUSY` -4,
-`INTERNAL` -5. Tipos de evento: `CICFW_EV_ACTION` 1, `CICFW_EV_DATA_UPDATE` 2,
-`CICFW_EV_KEY` 4, `CICFW_EV_VISIBILITY` 5 y `CICFW_EV_CAPABILITIES` 6.
-El foco 3 lo sintetiza el runtime para módulos al volver a su página.
+Statuses: `CICFW_OK` 0, `UNAVAILABLE` -1, `INCOMPATIBLE` -2, `INVALID` -3, `BUSY` -4,
+`INTERNAL` -5. Event types: `CICFW_EV_ACTION` 1, `CICFW_EV_DATA_UPDATE` 2,
+`CICFW_EV_KEY` 4, `CICFW_EV_VISIBILITY` 5 and `CICFW_EV_CAPABILITIES` 6.
+Focus 3 is synthesized by the runtime for modules when returning to their page.
 
-`attach(context, native_app)` recibe dos handles prestados, conservados hasta shutdown.
-Solo el adaptador runtime interpreta native_app como objeto BMW. context identifica
-la instancia del bootstrap, no un puntero a estructuras públicas de BMW.
-attach no lanza excepciones ni inicia trabajo bloqueante. Devolver `CICFW_OK` es el
-compromiso: desde ahí el runtime mantiene su contexto y comunica problemas mediante
-un estado degradado. Un attach fallido no debe dejar referencias ni trabajo pendiente;
-el loader no vuelve a llamarlo hasta reiniciar. query no registra callbacks ni tareas;
-el loader mantiene cargado hasta fin de proceso incluso un ELF cuyo descriptor rechaza.
-shutdown se ejecuta en el hilo HMI y cancela el uso de la app antes de destruirla.
+`attach(context, native_app)` receives two borrowed handles, kept until shutdown.
+Only the runtime adapter interprets native_app as a BMW object. context identifies
+the bootstrap instance, not a pointer to public BMW structures.
+attach does not throw exceptions nor start blocking work. Returning `CICFW_OK` is the
+commitment: from there the runtime keeps its context and reports problems through
+a degraded state. A failed attach must not leave references or pending work;
+the loader does not call it again until restart. query does not register callbacks or tasks;
+the loader keeps loaded until the end of the process even an ELF whose descriptor it rejects.
+shutdown runs on the HMI thread and cancels use of the app before destroying it.
 
-Máquina de estados del loader (`src/bootstrap/loader.c`, tests en `tests/host/`):
+Loader state machine (`src/bootstrap/loader.c`, tests in `tests/host/`):
 
-| Estado | Abrir | dispatch | shutdown |
+| State | Open | dispatch | shutdown |
 |---|---|---|---|
-| EMPTY | carga; si falta archivo -> UNAVAILABLE y sigue EMPTY (reintento) | ignorado (0) | -> SHUTDOWN |
-| REJECTED | devuelve el error guardado; sin recarga (reiniciar) | ignorado | -> SHUTDOWN, sin callback |
-| ATTACHED | `open(context)` | `dispatch(...)` | `shutdown(context)` una vez |
-| SHUTDOWN | UNAVAILABLE | ignorado | sin efecto |
+| EMPTY | loads; if file missing -> UNAVAILABLE and stays EMPTY (retry) | ignored (0) | -> SHUTDOWN |
+| REJECTED | returns the saved error; no reload (restart) | ignored | -> SHUTDOWN, no callback |
+| ATTACHED | `open(context)` | `dispatch(...)` | `shutdown(context)` once |
+| SHUTDOWN | UNAVAILABLE | ignored | no effect |
 
-Símbolo ausente, descriptor nulo/inválido/incompatible o attach fallido -> REJECTED.
-No existe dlclose: ningún ELF se descarga.
+Missing symbol, null/invalid/incompatible descriptor or failed attach -> REJECTED.
+There is no dlclose: no ELF is unloaded.
 
-Eventos: el bootstrap registra en la factory un trampolín por cada ID reservado de
-`CFW.xml` (`src/bootstrap/reserved.h`): acciones 110-117 y, si el perfil exporta
-`addDataUpdateHandler` (resuelto por dlsym), data updates 230-243. El trampolín
-reenvía `(kind, id, Parcel prestado)` solo en ATTACHED. El runtime no llama a
-addHandler; el Parcel es opaco fuera del adaptador CIC y válido solo en la llamada.
-No hay un SDK de menús dentro del bootstrap. El descriptor propio de runtime no es
-pluginAppInfo y no utiliza sus palabras opacas para versionado.
+Events: the bootstrap registers in the factory a trampoline for each reserved ID of
+`CFW.xml` (`src/bootstrap/reserved.h`): actions 110-117 and, if the profile exports
+`addDataUpdateHandler` (resolved by dlsym), data updates 230-243. The trampoline
+forwards `(kind, id, borrowed Parcel)` only in ATTACHED. The runtime does not call
+addHandler; the Parcel is opaque outside the CIC adapter and valid only during the call.
+There is no menu SDK inside the bootstrap. The runtime's own descriptor is not
+pluginAppInfo and does not use its opaque words for versioning.
 
-Carga en segundo plano: el bootstrap llama `attach` sin `open` (`cicfw_loader_attach`)
-desde un `PluginApp::post` en el hilo HMI; el primer `open` llega al entrar en Apps.
-El runtime no debe suponer que `open` sigue a `attach` de inmediato.
+Background loading: the bootstrap calls `attach` without `open` (`cicfw_loader_attach`)
+from a `PluginApp::post` on the HMI thread; the first `open` arrives on entering Apps.
+The runtime must not assume that `open` follows `attach` immediately.
 
-## Runtime -> módulo
+## Runtime -> module
 
-Implementado en `include/cicfw/module.h` (V1 desde ABI de framework 2, ampliado hasta ABI 4).
-Símbolo C `cicfw_module_query` -> `CicFwModuleV1 {abi_major, struct_size, init,
-shutdown, rows, select, event}`. El runtime da `CicFwHostV1 {refresh,
+Implemented in `include/cicfw/module.h` (V1 since framework ABI 2, extended up to ABI 4).
+C symbol `cicfw_module_query` -> `CicFwModuleV1 {abi_major, struct_size, init,
+shutdown, rows, select, event}`. The runtime provides `CicFwHostV1 {refresh,
 enter_fullscreen, leave_fullscreen, set_message, log, parcel_bytes, dir,
-native_app}` como prefijo. Le siguen capabilities, gfx_library, request_leave_fullscreen, data_dir, spawn_logged y hmi_page. Verificar struct_size antes de leer cada extensión. Detalle y reglas en [plugins](../plugins.md), "Tipos".
+native_app}` as a prefix. It is followed by capabilities, gfx_library, request_leave_fullscreen, data_dir, spawn_logged and hmi_page. Verify struct_size before reading each extension. Details and rules in [plugins](../plugins.md), "Types".
 
-### Logging (ABI de framework 4)
+### Logging (framework ABI 4)
 
-- `host->log(ctx, text)` encola una línea en
-  `/mnt/hbdebug/cicfw/logs/<id>/plugin.log`. El framework elige el ID a partir
-  del módulo cargado y escribe en segundo plano.
-- `host->spawn_logged(ctx, path, argv)` añade stdout y stderr del hijo al
-  mismo fichero. Se invoca desde un worker y devuelve un PID esperable.
-  El worker puede conservar la función y su contexto hasta terminar la
-  limpieza de sus hijos. El campo se comprueba por `struct_size`.
-- Los plugins `exec` abiertos desde Apps también escriben en su fichero.
-  El runtime escribe en `/mnt/hbdebug/cicfw/logs/framework.log`.
-- El instalador conserva la estructura en `CFWLOGS/` en el USB. Con
-  `CFW/logs_only`, la inserción solo hace esa copia. Una segunda copia actualiza
-  los mismos destinos. Los ficheros del CIC acumulan sesiones.
+- `host->log(ctx, text)` enqueues a line in
+  `/mnt/hbdebug/cicfw/logs/<id>/plugin.log`. The framework chooses the ID from
+  the loaded module and writes in the background.
+- `host->spawn_logged(ctx, path, argv)` appends the child's stdout and stderr to the
+  same file. It is invoked from a worker and returns an awaitable PID.
+  The worker may keep the function and its context until it finishes
+  cleaning up its children. The field is checked by `struct_size`.
+- `exec` plugins opened from Apps also write to their file.
+  The runtime writes to `/mnt/hbdebug/cicfw/logs/framework.log`.
+- The installer keeps the structure in `CFWLOGS/` on the USB. With
+  `CFW/logs_only`, inserting only does that copy. A second copy updates
+  the same destinations. The files on the CIC accumulate sessions.
 
-Orden: query -> validación (abi_major, struct_size, funciones obligatorias) -> init
--> (rows/select/event)* -> shutdown. shutdown al borrar el plugin o al cerrar el
-runtime, sin descargar el ELF. Todas las llamadas al módulo en el hilo HMI, nunca
-a la vez; `refresh` se acepta desde cualquier hilo. Las filas se publican en la
-lista reservada 103 y la pantalla completa es el terminalUI reservado 20: el módulo
-no recibe IDs BMW arbitrarios. Una instancia por app.
+Order: query -> validation (abi_major, struct_size, mandatory functions) -> init
+-> (rows/select/event)* -> shutdown. shutdown on deleting the plugin or on closing the
+runtime, without unloading the ELF. All calls to the module on the HMI thread, never
+concurrently; `refresh` is accepted from any thread. The rows are published in the
+reserved list 103 and the full screen is the reserved terminalUI 20: the module
+does not receive arbitrary BMW IDs. One instance per app.
 
-## Confianza y aislamiento
+## Trust and isolation
 
-En V1 todos los módulos `native` reciben `native_app` como puntero opaco
-prestado. Se ejecutan dentro de HmiMain. Cargar solo módulos de confianza.
-La separación por `CICFW_CAP_NATIVE` y perfil HmiMain pertenece al diseño
-inicial y no constituye una comprobación del cargador actual.
+In V1 all `native` modules receive `native_app` as a borrowed opaque
+pointer. They run inside HmiMain. Load only trusted modules.
+The separation by `CICFW_CAP_NATIVE` and HmiMain profile belongs to the initial
+design and is not a check of the current loader.
 
-## Datos y propiedad
+## Data and ownership
 
-- API C con enteros de ancho fijo y estructuras con tamaño explícito.
-- Handles opacos; ningún contenedor STL o clase BMW cruza la frontera.
-- Texto UTF-8 terminado en NUL dentro de los límites del campo; host copia al aceptar contenido UI.
-- Quien asigna memoria la libera en su lado. No devolver char* que deba liberar el otro.
-- Los callbacks reciben datos prestados válidos solo durante la llamada.
-- Estados distintos: OK, no disponible, incompatible, inválido, ocupado y error interno.
-- Sin excepciones entre módulos; callbacks no bloqueantes y sin acceso directo al HMI.
+- C API with fixed-width integers and structures with explicit size.
+- Opaque handles; no STL container or BMW class crosses the boundary.
+- NUL-terminated UTF-8 text within the field limits; host copies when accepting UI content.
+- Whoever allocates memory frees it on their side. Do not return a char* that the other side must free.
+- Callbacks receive borrowed data valid only during the call.
+- Distinct statuses: OK, unavailable, incompatible, invalid, busy and internal error.
+- No exceptions between modules; non-blocking callbacks and no direct access to the HMI.
 
-## Catálogo HDD
+## HDD catalog
 
-`apps/<id>/<version>/plugin.ini` usa formato INI pequeño (ver [plugins](../plugins.md)):
-id, nombre, versión, tipo, `exec`/`lib` y `min_framework`. Solo se acepta un basename local;
-se rechazan rutas absolutas, `..`, duplicados y metadatos demasiado grandes.
-`apps/<id>/active` selecciona versión. El ELF native se carga por autoarranque o al abrir la app.
-Metadatos y archivos de activación tienen límites antes de leer/asignar memoria.
-Los límites concretos se congelan con fixtures de la tarea de catálogo.
+`apps/<id>/<version>/plugin.ini` uses a small INI format (see [plugins](../plugins.md)):
+id, name, version, type, `exec`/`lib` and `min_framework`. Only a local basename is accepted;
+absolute paths, `..`, duplicates and oversized metadata are rejected.
+`apps/<id>/active` selects the version. The native ELF is loaded by autostart or on opening the app.
+Metadata and activation files have limits before reading/allocating memory.
+The specific limits are frozen with fixtures from the catalog task.
 
-V1 no ofrece unload en caliente. Versiones incompatibles aparecen como no disponibles
-sin invocar sus callbacks. Los fallos durante dlopen de ELF válido y código de terceros
-no están aislados; solo módulos propios revisados.
+V1 offers no hot unload. Incompatible versions appear as unavailable
+without invoking their callbacks. Failures during dlopen of a valid ELF and third-party code
+are not isolated; only reviewed in-house modules.
 
-## Servicios propuestos
+## Proposed services
 
-Proceso externo comunicado por IPC local. El módulo UI nunca espera una respuesta
-de diagnóstico en el hilo HMI. Protocolo con versión, longitud máxima y request ID;
-resultados con timestamp monotónico, estado y unidad. Un timeout invalida el valor.
-El contrato de diagnóstico/EDIABAS se especificará en su proyecto, no en esta V1.
+External process communicating over local IPC. The UI module never waits for a diagnostic
+response on the HMI thread. Protocol with version, maximum length and request ID;
+results with monotonic timestamp, status and unit. A timeout invalidates the value.
+The diagnostics/EDIABAS contract will be specified in its own project, not in this V1.
 
-### Extensión SDK3 (CFW 0.6)
+### SDK3 extension (CFW 0.6)
 
-`module.h` mantiene ABI mayor V1 y añade campos al final del host: capacidades
-KEY/VISIBILITY, ruta del proveedor gráfico, petición asíncrona de salida y
-directorio de datos estable por plugin. Comprobar `struct_size` antes de leerlos.
-Los eventos KEY4 transportan `CicFwKeyEventV1` prestado (no Parcel); VISIBILITY5
-lleva id0/1 y NULL. La biblioteca C ABI V1 `gfx.h` vive en HDD, solo para procesos
-renderizadores. Contratos y límites: [SDK3 gráfico/entrada](gfx-input.md).
+`module.h` keeps major ABI V1 and adds fields at the end of the host: KEY/VISIBILITY
+capabilities, graphics provider path, asynchronous exit request and
+stable per-plugin data directory. Check `struct_size` before reading them.
+KEY4 events carry a borrowed `CicFwKeyEventV1` (not Parcel); VISIBILITY5
+carries id0/1 and NULL. The C ABI V1 library `gfx.h` lives on the HDD, only for renderer
+processes. Contracts and limits: [SDK3 graphics/input](gfx-input.md).
 
-## Apertura diferida (contraste con Android Auto)
+## Deferred opening (contrast with Android Auto)
 
-Factory: construir app y registrar handler mínimo, sin acceder a HDD. Primera
-pulsación: cargar/validar/attach y después open(context) explícito. Pulsaciones
-posteriores llaman open sobre la misma instancia; no repiten attach. Si no había
-archivo o dlopen falló se admite reintento. Un ELF incompatible cargado requiere
-reinicio. El runtime no depende de recibir un evento de foco anterior a su carga.
+Factory: build the app and register a minimal handler, without accessing the HDD. First
+press: load/validate/attach and then explicit open(context). Later presses
+call open on the same instance; they do not repeat attach. If there was no
+file or dlopen failed, a retry is allowed. A loaded incompatible ELF requires
+a restart. The runtime does not depend on receiving a focus event prior to its loading.

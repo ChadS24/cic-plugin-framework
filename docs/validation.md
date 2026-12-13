@@ -1,91 +1,91 @@
-# Matriz de validación
+# Validation matrix
 
-> **Rama feature/native-hmi.** La [guía de entradas directas](rutas-hmi.md) describe la variante sin Apps. Las menciones a Apps corresponden al paquete estándar o a pruebas anteriores. En el laboratorio actual CFS inicia la carga en segundo plano y los plugins se gestionan desde Ajustes CFW.
+> **Branch feature/native-hmi.** The [direct entries guide](rutas-hmi.md) describes the variant without Apps. Mentions of Apps correspond to the standard package or to earlier tests. In the current lab CFS starts the load in the background and plugins are managed from Ajustes CFW (CFW Settings).
 
-[Laboratorio de XML independientes en IDEmu](hmi-lab.md). Dos instancias BMW verificadas al arranque. Alta en caliente pendiente.
+[Standalone XML lab in IDEmu](hmi-lab.md). Two BMW instances verified at startup. Hot registration pending.
 
-[Recibo, límites de las pruebas y protocolo de aceptación de 0.8.5](hmi-validation.md). Las fechas de la tabla identifican builds anteriores.
+[Receipt, test limits and acceptance protocol for 0.8.5](hmi-validation.md). The dates in the table identify earlier builds.
 
-Ninguna puerta de coche pasada. Columna Estado: evidencia de build, host y las
-pruebas expresamente identificadas como QNX emulado (IDEmu).
+No car gate passed. Status column: evidence from build, host and the
+tests expressly identified as emulated QNX (IDEmu).
 
-| Puerta | Evidencia requerida | Qué no demuestra | Estado |
+| Gate | Required evidence | What it does not prove | Status |
 |---|---|---|---|
-| ABI/build | ELF SH4 LE 32 bits, exports, offsets 12/16, descriptor 20 B, dependencias | arranque en otras variantes | build OK 2026-12-03 (receipt, check_elf); carga nativa en emulador |
-| Presupuesto | bytes stripped y ocupación real de flash; df actual | caber en otros CIC | 8753 B en build 2026-12-03 (con carga en segundo plano); df real pendiente |
-| Factory | app nativa válida y sin updateModel prematuro | todas las transiciones HMI en vehículo | Apps (lista + etiqueta, sin botones) en QNX emulado; runtime cargado por foco del estado Apps (emulado); coche pendiente |
-| HDD ausente | arranque frío, pantalla básica, resto HMI operativo | persistencia/latencia de un HDD | QNX emulado: fallback y reintento sin reiniciar tras aportar runtime mediante RAM; coche pendiente |
-| Runtime incorrecto | rechazo ABI y fallback; sin callbacks parciales | aislamiento de código malicioso | tests host; coche pendiente |
-| Lista nativa | DataTable/Parcel CIC, selección y refresco en coche | creación arbitraria de estados | QNX emulado 2026-12-03: 3 filas de texto desde el runtime y selección (Parcel `u16 acción + u32 fila`) verificadas; refresco, lista vacía y coche pendientes; ver abi/cic-sh4.md |
-| Plugins USB | instalar, actualizar, borrar, `« Volver`, etiqueta solo errores | durabilidad del HDD | QNX emulado 2026-12-03: instalar lvgl-demo, repintado por `post`, abrir y borrar (fallo parcial por NOR emulada, corregido en `pkg.sh`); `« Volver`, borrado robusto y actualización solo host; coche pendiente |
-| Módulos native | carga dlopen en HmiMain, filas, selección, terminalUI 20 y teclas 112, reinicio tras native nuevo/actualizado, autoarranque al encender con contador de fallos | aislamiento (no lo hay) | tests host (`test_modules`, `test_loader` attach sin open, `autostart` en plugin.ini, menú de reinicio) y build SH4; `post` desde hilo propio, emulador y coche pendientes |
-| Ciclo de vida | abrir/cerrar/MENU/volver, servicio caído, reinicio | hot unload | host; QNX emulado: attach único y open repetido; cierre nativo/vehículo pendiente |
-| Instalador USB | instalar, actualizar con copia de la flash anterior, sin cambios = sin reinicio, flash llena, desinstalar | ksh real del CIC, montajes, df y remontaje rw de EFS_RO | tests host (`test_installer.py`, bash con rutas, mount y df falsos, splash falso; render real del splash en `build_gfx.py --host-test`); coche pendiente |
-| Rollback | activar versión anterior y reiniciar sin cambiar flash | durabilidad a corte eléctrico | no iniciado |
-| Trampolines/eventos | acción reservada -> dispatch del runtime; data updates con perfil que exporte addDataUpdateHandler | semántica de cada Parcel | acción 110 (antiguo botón Prueba) y lista 111 verificadas en HMI emulado; 112 (terminalUI) solo host; sensores y coche pendientes |
-| XML reservado | `Apps` visible con XML completo; si no, con XML seguro | uso real de cada modelType | check_xml y pantalla XML completa en QNX emulado con REMOTE_HMI=aktiv; coche pendiente |
-| LVGL autónomo | demo real en memoria, límites/stride/BGRA/RGB565, alternancia VFB/fallos, ELF SH4 ejecutable | visibilidad, fluidez o recuperación en vehículo | host/build OK; QNX emulado 2026-12-03: dibujo RGB, SID 66/67, salida normal rc=0, exclusión y SIGTERM con limpieza; coche pendiente; ver gfx-lvgl.md |
-| SDK3 externo | proveedor público, capacidades key/foco, cola de salida y datos persistentes | disponibilidad de WithMap en cualquier perfil ni secuencia física | tests C host y SH4; foco campo4 estático; emulador/coche pendientes; ver sdk/gfx-input.md |
-| Logging SDK4 | identidad del plugin, salida de proceso en el mismo log, copia repetible de dos plugins sin instalar ni reiniciar | captura y exportación del HDD real | cobertura host del contrato y de la copia en el instalador; coche pendiente |
+| ABI/build | 32-bit SH4 LE ELF, exports, offsets 12/16, 20 B descriptor, dependencies | boot on other variants | build OK 2026-12-03 (receipt, check_elf); native load in emulator |
+| Budget | stripped bytes and actual flash occupancy; current df | fitting on other CICs | 8753 B in build 2026-12-03 (with background load); actual df pending |
+| Factory | valid native app and no premature updateModel | all HMI transitions in the vehicle | Apps (list + label, no buttons) in emulated QNX; runtime loaded by focus of the Apps state (emulated); car pending |
+| HDD absent | cold boot, basic screen, rest of the HMI operational | persistence/latency of an HDD | emulated QNX: fallback and retry without rebooting after providing runtime via RAM; car pending |
+| Wrong runtime | ABI rejection and fallback; no partial callbacks | isolation from malicious code | host tests; car pending |
+| Native list | CIC DataTable/Parcel, selection and refresh in the car | arbitrary creation of states | emulated QNX 2026-12-03: 3 text rows from the runtime and selection (Parcel `u16 action + u32 row`) verified; refresh, empty list and car pending; see abi/cic-sh4.md |
+| USB plugins | install, update, delete, `« Volver` (Back), label errors only | HDD durability | emulated QNX 2026-12-03: install lvgl-demo, repaint via `post`, open and delete (partial failure due to emulated NOR, fixed in `pkg.sh`); `« Volver`, robust deletion and update host only; car pending |
+| Native modules | dlopen load in HmiMain, rows, selection, terminalUI 20 and keys 112, restart after new/updated native, autostart at power-on with failure counter | isolation (there is none) | host tests (`test_modules`, `test_loader` attach without open, `autostart` in plugin.ini, restart menu) and SH4 build; `post` from own thread, emulator and car pending |
+| Lifecycle | open/close/MENU/back, service down, restart | hot unload | host; emulated QNX: single attach and repeated open; native close/vehicle pending |
+| USB installer | install, update with copy of the previous flash, no changes = no restart, full flash, uninstall | real CIC ksh, mounts, df and rw remount of EFS_RO | host tests (`test_installer.py`, bash with fake paths, mount and df, fake splash; real splash render in `build_gfx.py --host-test`); car pending |
+| Rollback | activate previous version and restart without changing flash | durability under power loss | not started |
+| Trampolines/events | reserved action -> runtime dispatch; data updates with a profile that exports addDataUpdateHandler | semantics of each Parcel | action 110 (former Prueba button) and list 111 verified in emulated HMI; 112 (terminalUI) host only; sensors and car pending |
+| Reserved XML | `Apps` visible with full XML; otherwise with safe XML | real use of each modelType | check_xml and full XML screen in emulated QNX with REMOTE_HMI=aktiv; car pending |
+| Standalone LVGL | real in-memory demo, limits/stride/BGRA/RGB565, VFB alternation/failures, executable SH4 ELF | visibility, smoothness or recovery in the vehicle | host/build OK; emulated QNX 2026-12-03: RGB drawing, SID 66/67, normal exit rc=0, exclusion and SIGTERM with cleanup; car pending; see gfx-lvgl.md |
+| External SDK3 | public provider, key/focus capabilities, output queue and persistent data | availability of WithMap in any profile or the physical sequence | C tests host and SH4; static field4 focus; emulator/car pending; see sdk/gfx-input.md |
+| SDK4 logging | plugin identity, process output in the same log, repeatable copy of two plugins without installing or restarting | capture and export from the real HDD | host coverage of the contract and of the copy in the installer; car pending |
 
-Pruebas host para validadores y secuencias de callbacks con mocks; no emular clases
-BMW inventando layouts. Pruebas ELF separadas de tests host. Recibos de coche con
-firmware/perfil, hashes de artefactos, espacio antes/después y observación exacta.
+Host tests for validators and callback sequences with mocks; do not emulate BMW
+classes by inventing layouts. ELF tests separate from host tests. Car receipts with
+firmware/profile, artifact hashes, space before/after and exact observation.
 
-2026-12-04: `test_modules` verifica la primera negociación de capacidades antes
-del autoarranque y que una publicación posterior no reinicia módulos. No demuestra
-la secuencia física de teclas/foco en vehículo.
+2026-12-04: `test_modules` verifies the first capability negotiation before
+autostart and that a later publication does not restart modules. It does not prove
+the physical key/focus sequence in the vehicle.
 
-Captura histórica: `../04_analysis/usb_results/2026-11-03_trial_v3_hmi_identity_failure/space.txt`
-línea 15 EFS_RO: total 65024, usado 63973, libre 1050, uso 99%. Línea 7 hbdebug:
-total 337264, libre 320586. Unidades interpretadas como KiB; conservar salida original.
-Es evidencia histórica, no capacidad libre actual ni presupuesto autorizado a consumir.
+Historical capture: `../04_analysis/usb_results/2026-11-03_trial_v3_hmi_identity_failure/space.txt`
+line 15 EFS_RO: total 65024, used 63973, free 1050, usage 99%. Line 7 hbdebug:
+total 337264, free 320586. Units interpreted as KiB; keep the original output.
+It is historical evidence, not current free capacity nor a budget authorized to consume.
 
-## LVGL compartido — CFW 0.7
+## Shared LVGL — CFW 0.7
 
-`test_lvgl_sdk.py`: SDK alterado y rutas fuera de raíz rechazados; otra plataforma
-queda invalidada si cambian las entradas del proveedor. Instalador probado con
-LVGL compartido: instalar, repetición sin cambios y desinstalar conservando apps.
-Build SH4 incluye biblioteca real en HDD/USB y SDK exportable. No validado en coche.
+`test_lvgl_sdk.py`: altered SDK and paths outside the root rejected; another platform
+is invalidated if the provider entries change. Installer tested with shared
+LVGL: install, repeat without changes and uninstall keeping apps.
+SH4 build includes the real library on HDD/USB and exportable SDK. Not validated in the car.
 
-## SDK para agentes — CFW 0.8
+## Agent SDK — CFW 0.8
 
-Pruebas de componentes con LVGL compartido y selección/modal/BACK a 800/1280.
-Instalador: UI compartida instalada/desinstalada junto al framework, sin instalar
-apps automáticamente. La validación del kit extraído genera una app nueva,
-ejecuta preview real y compila/empaqueta SH4 fuera del checkout.
-Los recibos finales se anotan en el plan `2026-12-04-agent-sdk.md`.
-Nada de ello sustituye pruebas de cargador QNX, mando físico o vehículo.
+Component tests with shared LVGL and selection/modal/BACK at 800/1280.
+Installer: shared UI installed/uninstalled together with the framework, without installing
+apps automatically. Validation of the extracted kit generates a new app,
+runs a real preview and compiles/packages SH4 outside the checkout.
+The final receipts are recorded in the plan `2026-12-04-agent-sdk.md`.
+None of this replaces QNX loader, physical controller or vehicle tests.
 
 ## HMI 0.8.5
 
-build.py comprueba enlaces XML y presupuesto de flash. test_modules simula el host
-y comprueba la demo con y sin capacidad, título de pista, pausa y selección.
-En CIC abrir Demo native > Probar HMI BMW. Comprobar lista, controles, ayudas,
-cambio de pista, pausa, repetición y vuelta por Volver y por Back. Reabrir y comprobar
-que Pantalla completa conserva sus teclas. Contrastar acciones 113..117 y pista
-en el log del plugin. Una llamada enviada no acredita el resultado visual.
+build.py checks XML links and flash budget. test_modules simulates the host
+and checks the demo with and without capability, track title, pause and selection.
+On the CIC open Demo native > Probar HMI BMW (Test BMW HMI). Check the list, controls, help,
+track change, pause, repeat and return via Volver and via Back. Reopen and check
+that Pantalla completa (Full screen) keeps its keys. Compare actions 113..117 and track
+in the plugin log. A sent call does not prove the visual result.
 
-## Reproductor de laboratorio
+## Lab player
 
-[Variantes y resultados en IDEmu](player-lab.md). Los tests host comprueban referencias XML y generación del PNG. Registrar por separado aparición en el menú, imagen, posición, respuesta del botón y cambio de pista.
+[Variants and results in IDEmu](player-lab.md). Host tests check XML references and PNG generation. Record separately appearance in the menu, image, position, button response and track change.
 
-## Catálogo de CIC HIGH en host
+## CIC HIGH catalog on host
 
-`python tests/host/test_cic_resources.py` con Pillow pasó las dos pruebas de decodificación e integridad. Sin Pillow se omite la decodificación. Para repetir la [extracción](recursos-cic.md) sobre el mismo firmware, compara ambos CSV de out/cic-catalog con sus homólogos de docs. Deben coincidir los 2.821 IDs, 2.707 combinaciones únicas, 60 usos explícitos y 45 reglas. Ningún ID explícito quedó sin imagen.
+`python tests/host/test_cic_resources.py` with Pillow passed both decoding and integrity tests. Without Pillow the decoding is skipped. To repeat the [extraction](recursos-cic.md) on the same firmware, compare both CSVs in out/cic-catalog with their counterparts in docs. The 2,821 IDs, 2,707 unique combinations, 60 explicit uses and 45 rules must match. No explicit ID was left without an image.
 
-En Chrome local sin interfaz se verificaron búsqueda por ID, paginación, filtro del reproductor y salto de regla a icono. Para revisar a mano busca 57025, confirma el dibujo de reproducción y abre la entrada activa de Multimedia en la tabla de componentes. Debe resolver 56974. Esta validación cubre el catálogo local. Para resultados del HMI consulta [Sonora](player-lab.md).
+In local headless Chrome, search by ID, pagination, player filter and jump from rule to icon were verified. To review by hand search for 57025, confirm the play drawing and open the active Multimedia entry in the component table. It must resolve to 56974. This validation covers the local catalog. For HMI results see [Sonora](player-lab.md).
 
-## Menús por plugin y gestión de instalaciones (primera variante con Apps)
+## Per-plugin menus and installation management (first variant with Apps)
 
-Procedimiento en [rutas HMI](rutas-hmi.md). Los dos ZIP SH4 pasaron los controles ELF. La suite host incluye `test_routes.c` para selección por ID, versión mínima, aislamiento de gestión, bloqueo de operaciones, actualización, borrado y reinicio. `test_routes_lab.py` verifica destinos, atributos XML, manifiestos, hashes y la versión activa del módulo. En un directorio temporal del PC ejecuta además el pkg.sh extraído del ZIP con dos versiones consecutivas y una eliminación. Se comprobaron contenido, puntero active, retirada de la versión antigua, estado y liberación del bloqueo.
+Procedure in [HMI routes](rutas-hmi.md). Both SH4 ZIPs passed the ELF checks. The host suite includes `test_routes.c` for selection by ID, minimum version, management isolation, operation locking, update, deletion and restart. `test_routes_lab.py` verifies destinations, XML attributes, manifests, hashes and the active module version. In a temporary directory on the PC it also runs the pkg.sh extracted from the ZIP with two consecutive versions and one removal. Content, the active pointer, removal of the old version, state and lock release were checked.
 
-En IDEmu con REMOTE_HMI activo, CFS.so, CFW.so y R00.so quedaron mapeados con una única routes.so. Los destinos BMW Ajustes e Info vehículo permanecieron grises. El control Multimedia sí mostró Ajustes CFW, Apps y Demo native. Desde Ajustes CFW se abrió Instalar y gestionar apps y se seleccionó Demo native hasta ver Borrar y Volver. Se mostró Sin USB de aplicaciones. Si el foco cae en la etiqueta de estado, girar una posición hacia arriba para seleccionar la lista. La prueba usó alias de lectura sobre EFS_RO. No se pulsó Borrar en el HMI ni se validó escritura en disco QNX o vehículo.
+In IDEmu with REMOTE_HMI active, CFS.so, CFW.so and R00.so were mapped with a single routes.so. The BMW destinations Ajustes (Settings) and Info vehículo (Vehicle info) remained greyed out. The Multimedia control did show Ajustes CFW, Apps and Demo native. From Ajustes CFW, Instalar y gestionar apps (Install and manage apps) was opened and Demo native was selected until Borrar (Delete) and Volver were visible. Sin USB de aplicaciones (No apps USB) was shown. If focus lands on the status label, turn one position up to select the list. The test used read aliases over EFS_RO. Borrar was not pressed in the HMI nor was writing to QNX disk or vehicle validated.
 
-Al cambiar de Ajustes CFW a la entrada independiente Demo native en el control Multimedia, la página del módulo apareció directamente. Se giró el selector hasta Sumar 1 y el contador pasó de 0 a 1. Tras la primera interacción apareció también Probar HMI BMW. La disponibilidad de esa acción depende de las capacidades notificadas por el bootstrap tras la apertura.
+When switching from Ajustes CFW to the independent Demo native entry in the Multimedia control, the module page appeared directly. The selector was turned to Sumar 1 (Add 1) and the counter went from 0 to 1. After the first interaction Probar HMI BMW also appeared. The availability of that action depends on the capabilities notified by the bootstrap after opening.
 
-## Menús por plugin sin Apps
+## Per-plugin menus without Apps
 
-El perfil de control generado con `python tools/build_routes_lab.py --control` mostró Ajustes CFW, Demo native y Demo exec como entradas hermanas en CD/Multimedia, sin Apps. En el arranque en frío de IDEmu se comprobaron CFS.so, R00.so, R01.so y una sola routes.so cargadas antes de entrar en Ajustes. Se confirmó la ausencia inicial de `/tmp/cfw-exec-demo.ok`. Tras seleccionar Demo exec, girar una posición hacia arriba y pulsar Abrir Demo exec, apareció Lanzamiento solicitado y `cat /tmp/cfw-exec-demo.ok` devolvió `Demo exec OK`. Este último paso demuestra ejecución del binario SH4. La etiqueta de lanzamiento por sí sola solo indica que el shell aceptó la solicitud.
+The control profile generated with `python tools/build_routes_lab.py --control` showed Ajustes CFW, Demo native and Demo exec as sibling entries in CD/Multimedia, without Apps. On IDEmu cold boot, CFS.so, R00.so, R01.so and a single routes.so were verified as loaded before entering Ajustes. The initial absence of `/tmp/cfw-exec-demo.ok` was confirmed. After selecting Demo exec, turning one position up and pressing Abrir Demo exec (Open Demo exec), Lanzamiento solicitado (Launch requested) appeared and `cat /tmp/cfw-exec-demo.ok` returned `Demo exec OK`. This last step demonstrates execution of the SH4 binary. The launch label alone only indicates that the shell accepted the request.
 
-La suite host pasó con el acceso Abrir en las opciones de la app instalada, incluyendo validación de versión mínima. Los cuatro tests del generador pasaron con ambos ZIP, el mapeo de Apps a Multimedia y las dos clases de plugin. Esta imagen no prueba la creación de nuevas entradas BMW en caliente ni el arranque de un módulo con autostart=1.
+The host suite passed with the Abrir access in the options of the installed app, including minimum version validation. The four generator tests passed with both ZIPs, the mapping of Apps to Multimedia and the two plugin classes. This image does not prove the creation of new BMW entries on the fly nor the startup of a module with autostart=1.

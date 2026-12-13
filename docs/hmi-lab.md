@@ -1,46 +1,46 @@
-# Dos aplicaciones BMW con XML independiente
+# Two BMW applications with independent XML
 
-> **Rama feature/native-hmi.** La [guía de entradas directas](rutas-hmi.md) describe la variante sin Apps. Las menciones a Apps corresponden al paquete estándar o a pruebas anteriores. En el laboratorio actual CFS inicia la carga en segundo plano y los plugins se gestionan desde Ajustes CFW.
+> **Branch feature/native-hmi.** The [direct entries guide](rutas-hmi.md) describes the variant without Apps. Mentions of Apps correspond to the standard package or to earlier tests. In the current laboratory CFS starts loading in the background and plugins are managed from Ajustes CFW (CFW Settings).
 
-Resultado de IDEmu CIC HIGH, 13 de diciembre de 2026. **Dos aplicaciones registradas por el gestor BMW al arrancar convivieron en CD/Multimedia**. Una leyó un XML fuera del directorio de plugins. No hubo que fusionar los controles en CFW.xml. Todavía hace falta probar el registro desde CFW después de arrancar HmiMain.
+IDEmu CIC HIGH result, 13 December 2026. **Two applications registered by the BMW manager at startup coexisted in CD/Multimedia**. One read an XML from outside the plugins directory. There was no need to merge the controls into CFW.xml. It is still necessary to test registration from CFW after HmiMain starts.
 
-## Reproducir el experimento
+## Reproducing the experiment
 
-Usar una copia desechable del emulador con REMOTE_HMI activo. La prueba necesita el toolchain de [compilación SH4](hmi-validation.md). Desde la raíz:
+Use a disposable copy of the emulator with REMOTE_HMI active. The test needs the [SH4 build](hmi-validation.md) toolchain. From the root:
 
 ```powershell
 python tests/host/test_hmi_lab.py
 python tools/build_hmi_lab.py
 ```
 
-El [generador](../tools/build_hmi_lab.py) crea tres ZIP en `out/hmi-lab/`. Cada uno contiene `sha256.json` y un árbol lógico `rootfs`. No son instaladores USB. El build normal de CFW no los incluye. Los stubs de enlace, firmware y capturas no se distribuyen.
+The [generator](../tools/build_hmi_lab.py) creates three ZIPs in `out/hmi-lab/`. Each contains `sha256.json` and a logical `rootfs` tree. They are not USB installers. The normal CFW build does not include them. The link stubs, firmware and captures are not distributed.
 
-| Archivo | XML HLA | XML HLB | Validación |
+| File | XML HLA | XML HLB | Validation |
 |---|---|---|---|
-| control.zip | Junto a la biblioteca | Junto a la biblioteca | Estructura, ELF y hashes |
-| mixed.zip | Junto a la biblioteca | Ruta externa | Estructura, ELF, hashes e interacción IDEmu |
-| hdd.zip | Ruta externa | Ruta externa | Estructura, ELF y hashes |
+| control.zip | Next to the library | Next to the library | Structure, ELF and hashes |
+| mixed.zip | Next to the library | External path | Structure, ELF, hashes and IDEmu interaction |
+| hdd.zip | External path | External path | Structure, ELF and hashes |
 
-1. Elegir un solo ZIP por arranque limpio. En IDEmu, copiar el contenido de `rootfs/usr/Hmi/data/ro/Plugins/` bajo `userfiles/Hmi/data/ro/Plugins/` de la copia de prueba. Verificar que no existan carpetas HLA o HLB previas. En el guest esas carpetas quedan visibles en `/usr/Hmi/data/ro/Plugins/`. Usar nombres de directorio cortos.
-2. Proporcionar los XML externos indicados por el manifiesto **antes** del arranque del gestor. En la prueba mixta el único XML de HLB se preparó en RAM, en `/tmp/hlb.xml`, con un alias de QNX desde `/mnt/hbdebug/cicfw/hmi-lab/HLB/hmi.xml`. No había HLB.xml junto a la biblioteca. Comprobar la resolución del alias y la presencia de ambas bibliotecas con `pidin -p HmiMain mem`. Sin HDD ni alias, usar primero control.zip.
-3. En CD/Multimedia abrir HLA, pulsar Probar HLA y volver a la lista. Abrir HLB, pulsar Probar HLB, luego Restablecer. Volver a HLA sin pulsar ningún botón adicional. Esperar a que termine cada transición de foco antes del siguiente paso.
+1. Choose a single ZIP per clean boot. In IDEmu, copy the contents of `rootfs/usr/Hmi/data/ro/Plugins/` under `userfiles/Hmi/data/ro/Plugins/` of the test copy. Verify that there are no previous HLA or HLB folders. In the guest those folders are visible at `/usr/Hmi/data/ro/Plugins/`. Use short directory names.
+2. Provide the external XMLs indicated by the manifest **before** the manager starts. In the mixed test the only HLB XML was prepared in RAM, at `/tmp/hlb.xml`, with a QNX alias from `/mnt/hbdebug/cicfw/hmi-lab/HLB/hmi.xml`. There was no HLB.xml next to the library. Check the alias resolution and the presence of both libraries with `pidin -p HmiMain mem`. Without HDD or alias, use control.zip first.
+3. In CD/Multimedia open HLA, press Probar HLA (Test HLA) and go back to the list. Open HLB, press Probar HLB (Test HLB), then Restablecer (Reset). Go back to HLA without pressing any additional button. Wait for each focus transition to finish before the next step.
 
-## Resultado observado
+## Observed result
 
-| Paso | Evidencia |
+| Step | Evidence |
 |---|---|
-| Inicio de QNX | Alias preparado, coding virtual activo. HmiMain cargó HLA.so y HLB.so en direcciones distintas |
-| CD/Multimedia | Entradas HLA y HLB visibles simultáneamente |
-| Primera instancia | Texto estático HLA XML. La acción 113 dio HLA OK |
-| Segunda instancia | Texto estático HLB XML. La acción 113 dio HLB OK y la 114 dio HLB RESET |
-| Vuelta a HLA | Seguía mostrando HLA OK |
+| QNX startup | Alias prepared, virtual coding active. HmiMain loaded HLA.so and HLB.so at different addresses |
+| CD/Multimedia | HLA and HLB entries visible simultaneously |
+| First instance | Static text HLA XML. Action 113 gave HLA OK |
+| Second instance | Static text HLB XML. Action 113 gave HLB OK and 114 gave HLB RESET |
+| Return to HLA | It still showed HLA OK |
 
-Ambas descripciones usan estado 10, modelo 102 y acciones 113 y 114. La [fábrica](../examples/hmi-lab/probe.cpp) enlaza cada delegado al objeto entregado a esa instancia. El texto estático acredita la descripción leída. La respuesta al botón acredita la ejecución del handler. El estado diferente al volver comprueba que la segunda acción no sobrescribió el modelo de la primera.
+Both descriptions use state 10, model 102 and actions 113 and 114. The [factory](../examples/hmi-lab/probe.cpp) binds each delegate to the object handed to that instance. The static text proves the description that was read. The response to the button proves the handler ran. The different state on return verifies that the second action did not overwrite the first one's model.
 
-## Qué queda por hacer
+## What remains to be done
 
-- Los dos manifiestos y bibliotecas se descubrieron **al arrancar**. El gestor suministró dispatcher, dependencias y parámetros a cada fábrica. La prueba no reutiliza el conector de CFW ni llama al alta desde `runtime.so`.
-- Ambas bibliotecas son plugins BMW de laboratorio con `pluginAppInfo`. Un módulo CFW con `cicfw_module_query` no se convierte en plugin BMW añadiendo un XML. Falta diseñar el puente de callbacks y resolver el ciclo de vida por instancia.
-- El alias confirma que se acepta una ruta absoluta externa. No mide la disponibilidad de un HDD durante el arranque en frío, la persistencia ni el comportamiento ante recursos ausentes.
-- Siguiente prueba discriminante en emulación: observar el alta y la baja de una aplicación después del inicio, conservando Apps y su foco. Si el gestor solo enumera manifiestos al inicio, evaluar una reserva de instancias y medir qué ocurre cuando falta el XML. Evitar sustituir descripciones de instancias vivas sin comprobar antes la recarga.
-- No se ha probado en vehículo. El [estado 30 de CFW](hmi-native.md) continúa siendo una prueba distinta.
+- The two manifests and libraries were discovered **at startup**. The manager supplied dispatcher, dependencies and parameters to each factory. The test does not reuse the CFW connector or call the registration from `runtime.so`.
+- Both libraries are laboratory BMW plugins with `pluginAppInfo`. A CFW module with `cicfw_module_query` does not become a BMW plugin by adding an XML. The callback bridge still has to be designed and the per-instance lifecycle resolved.
+- The alias confirms that an external absolute path is accepted. It does not measure HDD availability during cold boot, persistence or behavior with missing resources.
+- Next discriminating test in emulation: observe the registration and removal of an application after startup, keeping Apps and its focus. If the manager only enumerates manifests at startup, evaluate a reserve of instances and measure what happens when the XML is missing. Avoid replacing descriptions of live instances without first checking reload.
+- Not tested in a vehicle. [CFW state 30](hmi-native.md) remains a different test.

@@ -1,100 +1,100 @@
 # CIC Plugin Framework (CFW)
 
-Framework autónomo de aplicaciones para BMW CIC HIGH, QNX 6.3.x / SH4 little-endian.
+Standalone application framework for BMW CIC HIGH, QNX 6.3.x / SH4 little-endian.
 
-Una instalación pequeña y estable en flash (`CFW`) conecta el HMI original con un
-runtime actualizable desde el HDD. Las aplicaciones y servicios residen en HDD.
-No requiere teléfono, PC ni servidor externo durante su funcionamiento.
+A small, stable installation in flash (`CFW`) connects the original HMI with a
+runtime updatable from the HDD. Applications and services reside on the HDD.
+It requires no phone, PC or external server during operation.
 
-## Menús de la rama feature/native-hmi
+## Menus of the feature/native-hmi branch
 
-[Guía de la variante sin Apps](docs/rutas-hmi.md) · [Pruebas y límites](docs/validation.md) · [Historial](docs/historial.md)
+[Guide to the variant without Apps](docs/rutas-hmi.md) · [Tests and limits](docs/validation.md) · [History](docs/historial.md)
 
-Cada plugin tiene una entrada en su sección BMW. El perfil de destino sitúa la gestión en Ajustes. En IDEmu se verificaron las dos clases de plugin con el perfil de control en Multimedia. Para reproducirlo, usa `tools/build_routes_lab.py`. El paquete USB normal de 0.8.5 conserva Apps. Los ZIP de laboratorio se preparan por separado y requieren una imagen limpia.
+Each plugin has an entry in its BMW section. The target profile places management in Settings. In IDEmu, both plugin classes were verified with the control profile in Multimedia. To reproduce it, use `tools/build_routes_lab.py`. The normal USB package of 0.8.5 keeps Apps. The lab ZIPs are prepared separately and require a clean image.
 
-## Guía de CFW 0.8.5
+## CFW 0.8.5 guide
 
-[Laboratorio de XML independientes en IDEmu](docs/hmi-lab.md). Dos instancias BMW verificadas al arranque. Alta en caliente pendiente.
+[Lab of independent XMLs in IDEmu](docs/hmi-lab.md). Two BMW instances verified at boot. Hot registration pending.
 
-[Historial de versiones, migración y pruebas por subsistema](docs/historial.md)
+[Version history, migration and tests per subsystem](docs/historial.md)
 
-- [Arquitectura, recorrido de una acción, API, ejemplo y compatibilidad](docs/hmi-native.md)
-- [Evidencia SH4 y plan para XML independiente por plugin](docs/abi/hmi-plugin-resources.md)
-- [Compilación, instalación, prueba, logs y recuperación](docs/hmi-validation.md)
+- [Architecture, walkthrough of an action, API, example and compatibility](docs/hmi-native.md)
+- [SH4 evidence and plan for an independent XML per plugin](docs/abi/hmi-plugin-resources.md)
+- [Build, installation, testing, logs and recovery](docs/hmi-validation.md)
 
-## Estado (2026-12-13)
+## Status (2026-12-13)
 
-| Parte | Estado |
+| Part | Status |
 |---|---|
-| [Distribución de menús](docs/rutas-hmi.md) | Laboratorio SH4 sin Apps. Entradas native y exec en su sección BMW, gestión en Settings y Multimedia por defecto |
-| [Iconos](docs/recursos-cic.md) y [componentes BMW](docs/componentes-cic.md) | Galería local, 2.821 IDs y 45 reglas de generación |
-| [Reproductor de laboratorio](docs/player-lab.md) | Build separado para IDEmu. Controles BMW y pistas simuladas |
-| Laboratorio HLA y HLB | Carga y acciones independientes en IDEmu con XML externo en RAM. Solo build separado |
-| Diseño, contratos, plan | escritos; ver "Lectura" |
-| Contrato bootstrap -> runtime (`include/cicfw/runtime.h`) | implementado, no congelado |
-| Loader portable (`src/bootstrap/loader.c`) | tests host y reintento/carga nativa en QNX emulado OK; coche pendiente |
-| Bootstrap `CFW.so` + `CFW.xml` + `CFW.manifest` | checks ELF/XML OK; pantalla Apps solo con lista + etiqueta; runtime cargado al entrar en Apps (foco) en emulador |
-| Trampolines de IDs reservados (acciones 110-117, datos 230-243) | compila; sin prueba de coche |
-| Runtime `runtime.so` (CFW 0.8.5, ABI de framework 4) | menú Apps / Gestionar / Opciones; SDK4 centraliza el log del framework y de cada plugin |
-| Plugins desde USB (`plugin.ini`, `pkg.sh`) | instalar, repintado al acabar y abrir demo LVGL en emulador; borrado robusto y `« Volver` solo host; ver [plugins](docs/plugins.md) |
-| [Página BMW compartida](docs/plugins.md#hmi-bmw-085) | 0.8.5 experimental, API y demo SH4, simulación host, pendiente de CIC |
-| Módulos native (`include/cicfw/module.h`) | contrato V1, `examples/native-demo`, fila "Reiniciar CIC", autoarranque al encender (`autostart=1`, carga en segundo plano del bootstrap); solo tests host y build |
-| gfx LVGL por layermanager | render, alternancia de buffers y salida probados en QNX emulado; empaquetado como plugin `lvgl-demo`; coche pendiente |
-| Kit para agentes y componentes UI | `out/CFW-sdk.zip`, CLI, plantilla gráfica y guías `.md`; seis componentes compartidos en `libcicfw-ui.so.1`; ver [SDK para agentes](docs/sdk/agent-sdk.md); vehículo pendiente |
-| LVGL compartido 8.3.11 | `libcicfw-lvgl8.so.1` en HDD; SDK exportable `out/sdk`, contrato y hashes; host/SH4, vehículo pendiente |
-| SDK gráfico público `include/cicfw/gfx.h` | `libcicfw-gfx.so` sin LVGL, exclusivo por proceso, propiedad/recuperación del overlay; 0.8.3: `present_rect` aditivo y staging único por VFB; tests host y build SH4; emulador/coche pendientes |
-| Instalador USB (`copie_scr.sh`, como el de AA) | exportación genérica a `CFWLOGS/`; `CFW/logs_only` exporta sin instalar ni reiniciar; coche **pendiente** |
-| Prueba en coche | **pendiente** |
-| Android Auto como módulo native | pendiente (no se toca `cic-aa-plugin`) |
+| [Menu layout](docs/rutas-hmi.md) | SH4 lab without Apps. Native and exec entries in their BMW section, management in Settings and Multimedia by default |
+| [Icons](docs/recursos-cic.md) and [BMW components](docs/componentes-cic.md) | Local gallery, 2,821 IDs and 45 generation rules |
+| [Lab player](docs/player-lab.md) | Separate build for IDEmu. BMW controls and simulated tracks |
+| HLA and HLB lab | Independent loading and actions in IDEmu with external XML in RAM. Separate build only |
+| Design, contracts, plan | written; see "Reading" |
+| Bootstrap -> runtime contract (`include/cicfw/runtime.h`) | implemented, not frozen |
+| Portable loader (`src/bootstrap/loader.c`) | host tests and retry/native loading in emulated QNX OK; car pending |
+| Bootstrap `CFW.so` + `CFW.xml` + `CFW.manifest` | ELF/XML checks OK; Apps screen with only list + label; runtime loaded on entering Apps (focus) in emulator |
+| Trampolines of reserved IDs (actions 110-117, data 230-243) | compiles; no car test |
+| Runtime `runtime.so` (CFW 0.8.5, framework ABI 4) | Apps / Gestionar (Manage) / Opciones (Options) menu; SDK4 centralizes the framework's and each plugin's log |
+| Plugins from USB (`plugin.ini`, `pkg.sh`) | install, repaint when finished and open the LVGL demo in emulator; robust deletion and `« Volver` host only; see [plugins](docs/plugins.md) |
+| [Shared BMW page](docs/plugins.md#bmw-hmi-085) | 0.8.5 experimental, API and SH4 demo, host simulation, CIC pending |
+| Native modules (`include/cicfw/module.h`) | V1 contract, `examples/native-demo`, "Reiniciar CIC" (Reboot CIC) row, autostart at power-on (`autostart=1`, bootstrap background loading); host tests and build only |
+| LVGL gfx via layermanager | render, buffer alternation and output tested in emulated QNX; packaged as plugin `lvgl-demo`; car pending |
+| Kit for agents and UI components | `out/CFW-sdk.zip`, CLI, graphical template and `.md` guides; six shared components in `libcicfw-ui.so.1`; see [SDK for agents](docs/sdk/agent-sdk.md); vehicle pending |
+| Shared LVGL 8.3.11 | `libcicfw-lvgl8.so.1` on HDD; exportable SDK `out/sdk`, contract and hashes; host/SH4, vehicle pending |
+| Public graphical SDK `include/cicfw/gfx.h` | `libcicfw-gfx.so` without LVGL, exclusive per process, overlay ownership/recovery; 0.8.3: additive `present_rect` and a single staging per VFB; host tests and SH4 build; emulator/car pending |
+| USB installer (`copie_scr.sh`, like AA's) | generic export to `CFWLOGS/`; `CFW/logs_only` exports without installing or rebooting; car **pending** |
+| Car test | **pending** |
+| Android Auto as a native module | pending (`cic-aa-plugin` is not touched) |
 
-**La página nativa de 0.8.5 sigue pendiente de prueba en vehículo.** Un build o un test host no demuestran
-compatibilidad (ver [validación](docs/validation.md)).
+**The native page of 0.8.5 is still pending a vehicle test.** A build or a host test does not demonstrate
+compatibility (see [validation](docs/validation.md)).
 
-Recibo anterior (CFW 0.5): flash **8753 / 16384 B** (CFW.so stripped 6164 B,
-CFW.xml 2085 B, CFW.manifest 504 B); `runtime.so` 23264 B en HDD; `native_demo.so`
-2804 B en el USB de ejemplo.
+Previous receipt (CFW 0.5): flash **8753 / 16384 B** (CFW.so stripped 6164 B,
+CFW.xml 2085 B, CFW.manifest 504 B); `runtime.so` 23264 B on HDD; `native_demo.so`
+2804 B on the example USB.
 
-CFW 0.8: consultar `out/receipt.txt` para tamaños y hashes actuales (SDK3 cambia
-el bootstrap). Una app de otro repositorio consume los headers públicos y
-`/mnt/hbdebug/cicfw/libcicfw-gfx.so`; no copia `src/gfx` ni necesita enlazar BMW.
-El autoarranque espera a la primera negociación de capacidades del bootstrap;
-los módulos reciben las capacidades definitivas durante `init` (regresión host).
-Ver [SDK3 gráfico/entrada](docs/sdk/gfx-input.md). N57 Monitor vive en su repositorio,
-no forma parte del framework. Sin `addHandlerWithMap` el menú sigue disponible,
-pero las capacidades de teclas/foco normalizados se publican a cero.
+CFW 0.8: consult `out/receipt.txt` for current sizes and hashes (SDK3 changes
+the bootstrap). An app from another repository consumes the public headers and
+`/mnt/hbdebug/cicfw/libcicfw-gfx.so`; it does not copy `src/gfx` nor need to link BMW.
+Autostart waits for the bootstrap's first capability negotiation;
+modules receive the final capabilities during `init` (host regression).
+See [SDK3 graphics/input](docs/sdk/gfx-input.md). N57 Monitor lives in its repository,
+it is not part of the framework. Without `addHandlerWithMap` the menu remains available,
+but the capabilities of normalized keys/focus are published as zero.
 
-## Estructura
+## Structure
 
 ```text
-include/cicfw/runtime.h        contrato C bootstrap -> runtime (público)
-include/cicfw/module.h         contrato C runtime -> módulo native (público)
-src/cic/cic_plugin_abi.h       declaraciones privadas BMW/CIC (solo bootstrap/adaptador)
-src/bootstrap/loader.{h,c}     máquina de estados de carga, portable, testeable en host
-src/bootstrap/bootstrap.cpp    plugin nativo: factory, foco de Apps, carga en segundo plano, trampolines, destroy
-src/bootstrap/reserved.h       IDs reservados de CFW.xml (+ tabla id -> modelType)
-src/runtime/runtime.c          runtime: menú, abrir apps, instalar/borrar, reinicio
-src/runtime/{menu,catalog,plugin_ini}.c  lógica pura del menú, catálogo y plugin.ini
-src/runtime/modules.c          carga y llamadas de módulos native
-src/runtime/cic_hmi.c          adaptador HMI (dlsym de clases BMW)
-packaging/hdd/pkg.sh           instalador/desinstalador (proceso aparte)
-packaging/plugins/lvgl-demo/   plugin.ini de la demo LVGL
-examples/native-demo/          módulo native de ejemplo
-packaging/flash/CFW.*          XML y manifest instalados en flash
-tests/host/                    tests C89 host (loader, plugins, módulos, gfx)
-tools/build.py                 cross-build SH4, strip, checks y recibo
-tools/check_elf.py             checks ELF sin toolchain
-tools/run_host_tests.py        compila y ejecuta tests host
-packaging/installer/           instalador USB (copie_scr.plain.sh, se codifica al empaquetar)
-src/tools/cfwtool.c            ayudante del instalador: verify y sysreboot
-tools/encdec_sh.py             codificador de copie_scr.sh (copia del de cic-aa-plugin)
-src/gfx/                      LVGL, framebuffer y adaptador privado GF/lmgr
-tools/build_gfx.py             demo autónoma HDD; --host-test para render en memoria
-docs/                          diseño, ABI, contratos, despliegue, validación, plan
+include/cicfw/runtime.h        C contract bootstrap -> runtime (public)
+include/cicfw/module.h         C contract runtime -> native module (public)
+src/cic/cic_plugin_abi.h       private BMW/CIC declarations (bootstrap/adapter only)
+src/bootstrap/loader.{h,c}     loading state machine, portable, host-testable
+src/bootstrap/bootstrap.cpp    native plugin: factory, Apps focus, background loading, trampolines, destroy
+src/bootstrap/reserved.h       reserved IDs of CFW.xml (+ id -> modelType table)
+src/runtime/runtime.c          runtime: menu, open apps, install/delete, reboot
+src/runtime/{menu,catalog,plugin_ini}.c  pure logic of the menu, catalog and plugin.ini
+src/runtime/modules.c          loading and calls of native modules
+src/runtime/cic_hmi.c          HMI adapter (dlsym of BMW classes)
+packaging/hdd/pkg.sh           installer/uninstaller (separate process)
+packaging/plugins/lvgl-demo/   plugin.ini of the LVGL demo
+examples/native-demo/          example native module
+packaging/flash/CFW.*          XML and manifest installed in flash
+tests/host/                    C89 host tests (loader, plugins, modules, gfx)
+tools/build.py                 SH4 cross-build, strip, checks and receipt
+tools/check_elf.py             ELF checks without toolchain
+tools/run_host_tests.py        compiles and runs host tests
+packaging/installer/           USB installer (copie_scr.plain.sh, encoded when packaging)
+src/tools/cfwtool.c            installer helper: verify and sysreboot
+tools/encdec_sh.py             copie_scr.sh encoder (copy of the one in cic-aa-plugin)
+src/gfx/                      LVGL, framebuffer and private GF/lmgr adapter
+tools/build_gfx.py             standalone HDD demo; --host-test for in-memory render
+docs/                          design, ABI, contracts, deployment, validation, plan
 ```
 
-## Uso
+## Usage
 
-Tests host con GCC. Preparar las bibliotecas de UI antes de la suite completa.
+Host tests with GCC. Prepare the UI libraries before the full suite.
 
 ```powershell
 python tools/build_ui.py --host
@@ -102,80 +102,80 @@ python tools/run_host_tests.py
 ```
 
 Cross-build (QNX 6.3 SH toolchain `ntosh-*-3.3.5`; `QNX_HOST`/`QNX_TARGET`,
-por defecto `C:/QNX630/...`, igual que cic-aa-plugin):
+default `C:/QNX630/...`, same as cic-aa-plugin):
 
 ```powershell
 python tools/build.py
 ```
 
-Salida en `out/` (ignorado por git): `out/pkg/flash/CFW/`, `out/pkg/hdd/cicfw/`,
-`out/pkg/usb/` (USB de instalación: `copie_scr.sh`, `CFW/`, `plugins/`; también
-`out/CFW-<versión>-usb.zip` para extraer en la raíz de un FAT32) y
-`out/receipt.txt` con tamaños, SHA256 y resultado de checks. El build falla si:
-el ELF no es SH4/ELF32/LE/ET_DYN; `pluginAppInfo` no mide 20 B o +12/+16 no
-apuntan a create/destroy; hay dependencias fuera de libc y las bibliotecas BMW
-enlazadas por stubs; `addDataUpdateHandler` se importa directo; hay constructores
-estáticos; los IDs de `CFW.xml` no coinciden con `reserved.h`; o flash > 16384 B.
-Los stubs de enlace nunca se empaquetan. **build.py no despliega nada al coche.**
+Output in `out/` (ignored by git): `out/pkg/flash/CFW/`, `out/pkg/hdd/cicfw/`,
+`out/pkg/usb/` (installation USB: `copie_scr.sh`, `CFW/`, `plugins/`; also
+`out/CFW-<version>-usb.zip` to extract at the root of a FAT32) and
+`out/receipt.txt` with sizes, SHA256 and check results. The build fails if:
+the ELF is not SH4/ELF32/LE/ET_DYN; `pluginAppInfo` is not 20 B or +12/+16 do not
+point to create/destroy; there are dependencies other than libc and the BMW
+libraries linked via stubs; `addDataUpdateHandler` is imported directly; there are
+static constructors; the IDs of `CFW.xml` do not match `reserved.h`; or flash > 16384 B.
+Link stubs are never packaged. **build.py does not deploy anything to the car.**
 
-Demo gráfica independiente (LVGL 8.3.11 fijado por commit/SHA256, licencia MIT):
+Standalone graphical demo (LVGL 8.3.11 pinned by commit/SHA256, MIT license):
 
 ```powershell
 python tools/build_gfx.py --host-test
 python tools/build_gfx.py
 ```
 
-Genera `out/cicfw-gfx-demo.zip`: ejecutable HDD, launcher manual con recuperación,
-licencia y recibo. `build.py` lo empaqueta además como plugin `lvgl-demo` del USB.
-Ver [uso, ABI gráfica y pendientes reales](docs/gfx-lvgl.md).
+Generates `out/cicfw-gfx-demo.zip`: HDD executable, manual launcher with recovery,
+license and receipt. `build.py` also packages it as the `lvgl-demo` plugin of the USB.
+See [usage, graphical ABI and real pending items](docs/gfx-lvgl.md).
 
-## Lectura
+## Reading
 
-- [Diseño y decisiones](docs/superpowers/specs/2026-12-02-cic-framework-design.md)
-- [ABI CIC y procedencia](docs/abi/cic-sh4.md)
-- [Comparación con el plugin funcional](docs/plugin-comparison.md)
-- [Contratos del framework](docs/sdk/contracts.md)
-- [Despliegue y recuperación](docs/deployment.md)
-- [Validación y límites](docs/validation.md)
-- [Referencias y límites de reutilización](docs/references.md)
-- [Orden de implementación](docs/superpowers/plans/2026-12-02-cic-framework.md)
-- [Port LVGL autónomo](docs/gfx-lvgl.md)
-- [Reglas para agentes](AGENTS.md)
+- [Design and decisions](docs/superpowers/specs/2026-12-02-cic-framework-design.md)
+- [CIC ABI and provenance](docs/abi/cic-sh4.md)
+- [Comparison with the working plugin](docs/plugin-comparison.md)
+- [Framework contracts](docs/sdk/contracts.md)
+- [Deployment and recovery](docs/deployment.md)
+- [Validation and limits](docs/validation.md)
+- [References and reuse limits](docs/references.md)
+- [Implementation order](docs/superpowers/plans/2026-12-02-cic-framework.md)
+- [Standalone LVGL port](docs/gfx-lvgl.md)
+- [Rules for agents](AGENTS.md)
 
-## Decisiones principales
+## Main decisions
 
-- Nombre `CFW` (3 letras, como `AAP`/`CMD`, únicos nombres probados en coche).
-- El XML (`DescFile`) se lee al arrancar HmiMain, antes de garantizar HDD: vive en
-  flash como XML **genérico reservado**, nunca uno por app.
-- El bootstrap registra en la factory todos los handlers (trampolines); el runtime
-  nunca llama a `addHandler`.
-- `exec` se ejecuta en un proceso aparte. `native` comparte HmiMain y requiere
-  confianza. Los dos niveles de acceso nativo del diseño inicial quedaron
-  como propuesta. Ver [contratos](docs/sdk/contracts.md).
-- Gráficos propios: proceso aparte con LVGL sobre el layermanager (ruta ya probada en
-  coche por el splash del instalador AA).
-- Android Auto (`cic-aa-plugin`) no se modifica en este trabajo; su port será un
-  módulo native con el mismo menú (filas del módulo + terminalUI 20 reservado).
-- Plugins (decisión del usuario): `plugin.ini` mínimo; instalar, actualizar si la
-  versión es distinta y borrar desde el menú; la etiqueta solo muestra errores.
+- Name `CFW` (3 letters, like `AAP`/`CMD`, the only names proven in the car).
+- The XML (`DescFile`) is read when HmiMain starts, before the HDD is guaranteed: it lives in
+  flash as a reserved **generic** XML, never one per app.
+- The bootstrap registers all the handlers (trampolines) in the factory; the runtime
+  never calls `addHandler`.
+- `exec` runs in a separate process. `native` shares HmiMain and requires
+  trust. The two levels of native access in the initial design remained
+  as a proposal. See [contracts](docs/sdk/contracts.md).
+- Own graphics: separate process with LVGL on the layermanager (path already proven in
+  the car by the AA installer's splash).
+- Android Auto (`cic-aa-plugin`) is not modified in this work; its port will be a
+  native module with the same menu (module rows + reserved terminalUI 20).
+- Plugins (user decision): minimal `plugin.ini`; install, update if the
+  version differs and delete from the menu; the label only shows errors.
 
-El SDK público es una API C versionada; las implementaciones pueden escribirse en
-C++ compatible con el compilador SH4 (sin STL, excepciones ni RTTI en la frontera).
-EDIABAS será un servicio opcional independiente. La distribución, licencias y
-atribuciones se fijarán antes de incorporar código de otros proyectos (p. ej. LVGL).
+The public SDK is a versioned C API; implementations can be written in
+C++ compatible with the SH4 compiler (no STL, exceptions or RTTI at the boundary).
+EDIABAS will be an optional independent service. Distribution, licenses and
+attributions will be fixed before incorporating code from other projects (e.g. LVGL).
 
-## LVGL para plugins
+## LVGL for plugins
 
-CFW compila y suministra LVGL: los plugins compilan solo su interfaz contra
-el SDK exportado, sin descargar ni compilar el motor. Ver
-[contrato LVGL compartido](docs/sdk/lvgl.md).
-`python tools/build_lvgl.py --host` genera la biblioteca host; `python tools/build.py`
-genera SH4, SDK y el USB CFW 0.8. SDK reutilizable: `out/CFW-lvgl-sdk.zip`.
-La demo/splash autónoma conserva LVGL integrado para arrancar antes de instalar CFW.
+CFW compiles and supplies LVGL: plugins compile only their interface against
+the exported SDK, without downloading or compiling the engine. See the
+[shared LVGL contract](docs/sdk/lvgl.md).
+`python tools/build_lvgl.py --host` generates the host library; `python tools/build.py`
+generates SH4, SDK and the CFW 0.8 USB. Reusable SDK: `out/CFW-lvgl-sdk.zip`.
+The standalone demo/splash keeps LVGL built in so it can start before CFW is installed.
 
-## Crear plugins con un agente
+## Creating plugins with an agent
 
-Extraer `out/CFW-sdk.zip` y entregar su `AGENTS.md` al agente. El kit contiene
-`cfw.py new/check/build/preview/package`, una plantilla funcional y guías de
-componentes, foco/iDrive, pruebas y recuperación. El plugin compila solo su código;
-CFW proporciona UI/LVGL. Ver [mantenimiento y validación del kit](docs/sdk/agent-sdk.md).
+Extract `out/CFW-sdk.zip` and hand its `AGENTS.md` to the agent. The kit contains
+`cfw.py new/check/build/preview/package`, a functional template and guides on
+components, focus/iDrive, tests and recovery. The plugin compiles only its code;
+CFW provides UI/LVGL. See [kit maintenance and validation](docs/sdk/agent-sdk.md).

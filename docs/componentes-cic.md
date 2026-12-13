@@ -1,45 +1,45 @@
-# Componentes nativos y puntos de entrada
+# Native components and entry points
 
-[Índice completo por línea de HmiGen_GenerationRules.xml](componentes.csv) · [Galería y referencias](recursos-cic.md) · [API de CFW](hmi-native.md) · [Pruebas del reproductor](player-lab.md)
+[Full index by line of HmiGen_GenerationRules.xml](componentes.csv) · [Gallery and references](recursos-cic.md) · [CFW API](hmi-native.md) · [Player tests](player-lab.md)
 
-## Qué podemos utilizar hoy
+## What we can use today
 
-En IDEmu se vio una pantalla propia de Sonora con una portada PNG, tres líneas de texto, progreso y una barra de tres acciones. Cambiaron la pista y el icono central. Portada mostró XML externo en RAM e iconos preinstalados. Son aplicaciones BMW de laboratorio registradas al arrancar. La carga en caliente, el vehículo y la exposición de estos controles en la API pública siguen pendientes. Las pistas son simuladas.
+In IDEmu a Sonora screen of our own was seen with a PNG cover, three text lines, progress and a bar of three actions. The track and the central icon changed. Cover showed external XML in RAM and preinstalled icons. They are laboratory BMW applications registered at boot. Hot loading, the vehicle and the exposure of these controls in the public API remain pending. The tracks are simulated.
 
-Para reproducir el recorrido sigue [el laboratorio](hmi-lab.md), [el generador](../tools/build_player_lab.py) y [el código](../examples/hmi-lab/player.cpp). Identifica primero el estado, luego sus componentes y por último las acciones y modelos que consume cada uno. Un modelo puede cambiar sin reconstruir el XML. La existencia de una regla solo acredita que hay una plantilla en este firmware.
+To reproduce the walkthrough follow [the laboratory](hmi-lab.md), [the generator](../tools/build_player_lab.py) and [the code](../examples/hmi-lab/player.cpp). First identify the state, then its components and finally the actions and models each one consumes. A model can change without rebuilding the XML. The existence of a rule only proves that there is a template in this firmware.
 
-## Las 33 reglas de estados y controles
+## The 33 state and control rules
 
-La clase pertenece al HMI. El peer selecciona la presentación. Variantes separadas por barras siguen el mismo orden que sus peers. Una sola cifra se aplica a todas las variantes de esa fila.
+The class belongs to the HMI. The peer selects the presentation. Variants separated by slashes follow the same order as their peers. A single number applies to all variants of that row.
 
-| Tipo | Variante | Clase | Peer | Función o precaución |
+| Type | Variant | Class | Peer | Function or caution |
 |---|---|---|---|---|
-| hmiState | base | CHmiContainer | 5001 | Pantalla normal, usar ID distinto de cero |
-| popupHmiState | base | CHmiContainer | 5001 | Ventana emergente |
-| terminalUI | base | CHmiContainer | 5023 | Superficie TerminalUI |
-| toolbarHmiState | base | CHmiContainer | 5020 | Pantalla con barra como Sonora |
-| label | base / Richtext / Html / Info | CHmiButton | 2005 / 2028 / 2031 / 2019 | Texto. La clase compartida no implica acción |
-| image | base | CHmiButton | 2027 | Imagen del cuerpo, probada con portada |
-| separator | base | CHmiButton | 2011 | Separación visual |
-| chart | base | CHmiList | 3069 | Gráfico, falta probar datos y ejes |
-| list | base / Richtext / HeaderAndDetail / Calendar | CHmiList | 3047 / 3070 / 3068 / 3068 | Lista simple, enriquecida, detalle o calendario |
-| button | base / Info / Richtext / spellWord | CHmiButton | 2005 / 2019 / 2028 / 2010 | Acción. spellWord se selecciona por actionType |
-| gauge | base / Balance / Progress / Time / Date / BigNumber | CHmiGauge | 4033 / 4033 / 4034 / 4046 / 4046 / 4046 | Indicador. Progress de Sonora usa 0 a 100 |
-| checkbox | base | CHmiButton | 2008 | Casilla |
-| radiobutton | base | CHmiButton | 2009 | Opción, aparece en PIM |
-| input | base | CHmiContainer | 5005 | Entrada con modelos de resultado y sugerencias |
-| inputresultlist | base | CHmiContainer | 5001 | Regla auxiliar, uso directo como etiqueta pendiente |
-| toolbarButton | base | CHmiButton | 2018 | En PIM se escribe button dentro de toolbarComponents |
-| toolbarGauge | base / slidableContent | CHmiGauge | 4043 / 4044 | Indicador de barra |
-| locationInput | base | CHmiContainer | 5001 | Entrada de ubicación |
+| hmiState | base | CHmiContainer | 5001 | Normal screen, use a non-zero ID |
+| popupHmiState | base | CHmiContainer | 5001 | Popup window |
+| terminalUI | base | CHmiContainer | 5023 | TerminalUI surface |
+| toolbarHmiState | base | CHmiContainer | 5020 | Screen with bar like Sonora |
+| label | base / Richtext / Html / Info | CHmiButton | 2005 / 2028 / 2031 / 2019 | Text. The shared class does not imply an action |
+| image | base | CHmiButton | 2027 | Body image, tested with cover |
+| separator | base | CHmiButton | 2011 | Visual separation |
+| chart | base | CHmiList | 3069 | Chart, data and axes still to be tested |
+| list | base / Richtext / HeaderAndDetail / Calendar | CHmiList | 3047 / 3070 / 3068 / 3068 | Simple, rich, detail or calendar list |
+| button | base / Info / Richtext / spellWord | CHmiButton | 2005 / 2019 / 2028 / 2010 | Action. spellWord is selected by actionType |
+| gauge | base / Balance / Progress / Time / Date / BigNumber | CHmiGauge | 4033 / 4033 / 4034 / 4046 / 4046 / 4046 | Indicator. Sonora's Progress uses 0 to 100 |
+| checkbox | base | CHmiButton | 2008 | Checkbox |
+| radiobutton | base | CHmiButton | 2009 | Option, appears in PIM |
+| input | base | CHmiContainer | 5005 | Input with result and suggestion models |
+| inputresultlist | base | CHmiContainer | 5001 | Auxiliary rule, direct use as a pending label |
+| toolbarButton | base | CHmiButton | 2018 | In PIM, button is written inside toolbarComponents |
+| toolbarGauge | base / slidableContent | CHmiGauge | 4043 / 4044 | Bar indicator |
+| locationInput | base | CHmiContainer | 5001 | Location input |
 
-## Las 12 reglas de aplicación
+## The 12 application rules
 
-`applicationType` determina la regla de entrada. `entryListID` identifica la lista de destino. Las dos últimas columnas son imageId cortos derivados de los handles de `entryPointEffect`. Para un reproductor, Multimedia apunta a 27003. Estos dos gráficos son los del acceso al menú y se eligen independientemente de los botones internos.
+`applicationType` determines the entry rule. `entryListID` identifies the target list. The last two columns are short imageIds derived from the `entryPointEffect` handles. For a player, Multimedia points to 27003. These two graphics are those of the menu access and are chosen independently of the inner buttons.
 
-| Tipo | Lista | Activo | Inactivo |
+| Type | List | Active | Inactive |
 |---|---|---|---|
-| Predeterminado | 21006 | 56980 | 56965 |
+| Default | 21006 | 56980 | 56965 |
 | Settings | 21006 | 56980 | 56965 |
 | ServiceMenu | 21530 | 56980 | 56965 |
 | DebugApplication | 21519 | 56980 | 56965 |
@@ -52,25 +52,25 @@ La clase pertenece al HMI. El peer selecciona la presentación. Variantes separa
 | VehicleInformation | 23004 | 57326 | 57318 |
 | Addressbook | 18011 | 57325 | 57317 |
 
-## Modelos, acciones y eventos
+## Models, actions and events
 
-El bloque de cadenas de HmiMain entre los offsets aproximados `0x1125420` y `0x1125b80` proporciona términos de búsqueda. Encontrar una cadena no confirma que se acepte en cualquier XML local. Antes de probar una combinación busca el ejemplo de PIM o TerminalUIApp y conserva su jerarquía.
+The HmiMain string block between the approximate offsets `0x1125420` and `0x1125b80` provides search terms. Finding a string does not confirm that it is accepted in any local XML. Before trying a combination, look for the PIM or TerminalUIApp example and keep its hierarchy.
 
-- Estructura de aplicación y estados. `pluginApp`, `applicationType`, `applicationWeight`, `entryButton`, `hmiStates`, `components`, `optionComponents`, `toolbarComponents`, `doubleHmiState`, `firstHmiState`, `secondHmiState`, `hmiControlId`.
-- Datos. `models`, `model`, `imageModel`, `linkModel`, `textModel`, `textModel1`, `textModel2`, `raDataModel`, `sidDataModel`, `textIdModel`, `imageIdModel`, `formatDataModel`, `raListModel`, `raChartModel`, `raGaugeModel`, `raBoolModel`, `raImageModel`, `raDataRequestModel`, `tooltipModel`, `raIntModel`.
-- Contenido. `text`, `tooltipText`, `textId`, `speechTextId`, `synonyms`, `imageId`, `sid`, `preinst`, `source`, `listContent`, `lines`, `line`, `cells`, `cell`, `resultModel`, `suggestModel`, `xAxisMin`, `xAxisMax`, `yAxisMin`, `yAxisMax`, `xAxisStep`, `yAxisStep`.
-- Acciones. `actions`, `action`, `selectAction`, `changeAction`, `suggestAction`, `resultAction`, `raAction`, `linkAction`, `hmiAction`, `combinedAction`.
-- Condiciones y cambios. `properties`, `property`, `value`, `condition`, `conditionValue`, `conditionType`, `conditionModel`, `assignments`, `assignment`.
-- Eventos. `events`, `popupEvent`, `focusEvent`, `promptEvent`, `statusbarEvent`, `actionEvent`, `multimediaConnectionEvent`, `internetConnectionEvent`, `multimediaInfoEvent`.
+- Application structure and states. `pluginApp`, `applicationType`, `applicationWeight`, `entryButton`, `hmiStates`, `components`, `optionComponents`, `toolbarComponents`, `doubleHmiState`, `firstHmiState`, `secondHmiState`, `hmiControlId`.
+- Data. `models`, `model`, `imageModel`, `linkModel`, `textModel`, `textModel1`, `textModel2`, `raDataModel`, `sidDataModel`, `textIdModel`, `imageIdModel`, `formatDataModel`, `raListModel`, `raChartModel`, `raGaugeModel`, `raBoolModel`, `raImageModel`, `raDataRequestModel`, `tooltipModel`, `raIntModel`.
+- Content. `text`, `tooltipText`, `textId`, `speechTextId`, `synonyms`, `imageId`, `sid`, `preinst`, `source`, `listContent`, `lines`, `line`, `cells`, `cell`, `resultModel`, `suggestModel`, `xAxisMin`, `xAxisMax`, `yAxisMin`, `yAxisMax`, `xAxisStep`, `yAxisStep`.
+- Actions. `actions`, `action`, `selectAction`, `changeAction`, `suggestAction`, `resultAction`, `raAction`, `linkAction`, `hmiAction`, `combinedAction`.
+- Conditions and changes. `properties`, `property`, `value`, `condition`, `conditionValue`, `conditionType`, `conditionModel`, `assignments`, `assignment`.
+- Events. `events`, `popupEvent`, `focusEvent`, `promptEvent`, `statusbarEvent`, `actionEvent`, `multimediaConnectionEvent`, `internetConnectionEvent`, `multimediaInfoEvent`.
 
-PIM aporta ejemplos de `raListModel` con líneas y celdas, `raBoolModel`, `raGaugeModel` de fecha, `imageIdModel`, `formatDataModel`, `raDataRequestModel`, acciones combinadas, asignaciones y `actionEvent`. Para alternar dos imágenes propias consulta el modelo 121 del reproductor. El modelo 106 contiene la portada. Las acciones 113, 114 y 115 corresponden a anterior, reproducción simulada y siguiente.
+PIM provides examples of `raListModel` with lines and cells, `raBoolModel`, date `raGaugeModel`, `imageIdModel`, `formatDataModel`, `raDataRequestModel`, combined actions, assignments and `actionEvent`. To toggle two images of your own see model 121 of the player. Model 106 holds the cover. Actions 113, 114 and 115 correspond to previous, simulated playback and next.
 
-## Diagnóstico de una pantalla incompleta
+## Diagnosing an incomplete screen
 
-1. Si faltan textos o imágenes revisa la propiedad 3. Con false quedaron ocultos en Sonora y con true aparecieron.
-2. Si se solapan, revisa 20 y 21 para posición relativa X e Y. Las propiedades 9 y 10 reservan dimensiones del control. Una portada de 160 píxeles siguió midiendo 160 en un hueco de 240. Prepara la imagen al tamaño deseado.
-3. Si aparece el icono incorrecto revisa el modelo local y su imageId en [la guía de recursos](recursos-cic.md). El foco puede cambiar el contraste de la máscara.
-4. Si el botón no responde revisa que exista su acción en el XML y que la biblioteca procese ese número. Las actualizaciones independientes de varios modelos pueden dejar un estado intermedio visible.
-5. PIM usa propiedades 1, 2, 3, 6, 7, 17, 35 y 37. TerminalUIApp usa 1, 2, 22 y 26. La función de 35 sigue pendiente de aislar. Compara HLA con HLC manteniendo los mismos recursos y registra geometría y foco antes de generalizar.
+1. If texts or images are missing, check property 3. With false they stayed hidden in Sonora and with true they appeared.
+2. If they overlap, check 20 and 21 for relative X and Y position. Properties 9 and 10 reserve control dimensions. A 160-pixel cover kept measuring 160 in a 240 gap. Prepare the image at the desired size.
+3. If the wrong icon appears, check the local model and its imageId in [the resources guide](recursos-cic.md). Focus can change the mask contrast.
+4. If the button does not respond, check that its action exists in the XML and that the library processes that number. Independent updates of several models can leave an intermediate state visible.
+5. PIM uses properties 1, 2, 3, 6, 7, 17, 35 and 37. TerminalUIApp uses 1, 2, 22 and 26. The function of 35 remains to be isolated. Compare HLA with HLC keeping the same resources and record geometry and focus before generalizing.
 
-La prueba con `bmw::Image` mantiene las imágenes vivas durante el proceso. Queda por resolver la destrucción de objetos antes de admitir carátulas cambiantes en el SDK. Consulta [límites de la integración](abi/hmi-plugin-resources.md).
+The test with `bmw::Image` keeps the images alive during the process. Destroying objects remains to be solved before allowing changing cover art in the SDK. See [integration limits](abi/hmi-plugin-resources.md).

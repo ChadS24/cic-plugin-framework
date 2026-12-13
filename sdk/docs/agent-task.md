@@ -1,57 +1,57 @@
-# Encargo de plugin para un agente
+# Plugin assignment for an agent
 
-Copia esta plantilla al encargo del proyecto y completa los campos antes de
-implementar. Usa [AGENTS.md](../AGENTS.md) como contrato de trabajo.
+Copy this template into the project assignment and fill in the fields before
+implementing. Use [AGENTS.md](../AGENTS.md) as the working contract.
 
-## Objetivo
+## Objective
 
-- ID y nombre del plugin: …
-- Necesidad del usuario y comportamiento observable: …
-- Pantallas, menú, pestañas y acciones concretas: …
-- Resoluciones: 800×480 y 1280×480.
-- Textos/idioma y unidades: …
-- Fuera de alcance solicitado: …
+- Plugin ID and name: …
+- User need and observable behavior: …
+- Specific screens, menu, tabs and actions: …
+- Resolutions: 800×480 and 1280×480.
+- Texts/language and units: …
+- Requested out of scope: …
 
-## Datos y permisos
+## Data and permissions
 
-- Fuente local/demo inicial: …
-- Campos, unidades, frecuencia y límites: …
-- Validez/caducidad y representación de datos ausentes: …
-- Acceso externo o diagnóstico autorizado explícitamente, si existe: …
-- Timeout, cancelación y parada del trabajo de datos: …
-- Qué información privada debe excluirse de logs y entrega: …
+- Initial local/demo source: …
+- Fields, units, frequency and limits: …
+- Validity/expiry and representation of missing data: …
+- External access or explicitly authorized diagnostics, if any: …
+- Timeout, cancellation and stopping of the data work: …
+- What private information must be excluded from logs and delivery: …
 
-## Entorno fijado
+## Pinned environment
 
-- Ruta al SDK extraído (`CFW_SDK_DIR` para identificarla): …
-- SHA256 de `sdk.json`, fijado en `sdk.lock.json`: …
-- Ruta al proyecto nuevo: …
-- Plataforma host/GCC: …
-- QNX 6.3 SH4, `QNX_HOST` y `QNX_TARGET`: …
+- Path to the extracted SDK (`CFW_SDK_DIR` to identify it): …
+- SHA256 of `sdk.json`, pinned in `sdk.lock.json`: …
+- Path to the new project: …
+- Host platform/GCC: …
+- QNX 6.3 SH4, `QNX_HOST` and `QNX_TARGET`: …
 
-## Instrucciones al agente
+## Instructions to the agent
 
-Lee las guías en el orden de `AGENTS.md`. Genera el proyecto con el SDK fijado.
-Edita `app.c`, `app.h` y metadatos; conserva el adaptador, renderer, transporte y
-recuperador de la plantilla. Usa componentes de la biblioteca compartida, sin
-copiar LVGL ni código privado. No bloquees HmiMain/UI; aplica datos en el hilo del
-renderer. BACK y visibilidad conservan la navegación común. No despliegues.
+Read the guides in the order given in `AGENTS.md`. Generate the project with the pinned SDK.
+Edit `app.c`, `app.h` and metadata; keep the template's adapter, renderer, transport and
+recoverer. Use components from the shared library, without
+copying LVGL or private code. Do not block HmiMain/UI; apply data on the
+renderer thread. BACK and visibility keep the common navigation. Do not deploy.
 
-## Criterios verificables
+## Verifiable criteria
 
-- [ ] Cada pantalla/acción del objetivo tiene un caso comprobable.
-- [ ] Preview legible a ambas resoluciones.
-- [ ] Giro, PUSH, pestañas, modal, BACK, releases, cero pasos y extremos comprobados.
-- [ ] Datos ausentes/caducados visibles como inválidos.
-- [ ] Integridad y lock verificados; build SH4 y paquete correctos.
-- [ ] Si cambia infraestructura: foco y muerte/recuperación de procesos ensayados.
-- [ ] Entrega sin firmware, PRG, credenciales ni claves.
-- [ ] Informe distingue host, SH4 y pruebas de ejecución realmente realizadas.
+- [ ] Each screen/action of the objective has a verifiable case.
+- [ ] Readable preview at both resolutions.
+- [ ] Rotation, PUSH, tabs, modal, BACK, releases, zero steps and extremes verified.
+- [ ] Missing/expired data visible as invalid.
+- [ ] Integrity and lock verified; SH4 build and package correct.
+- [ ] If infrastructure changes: focus and process death/recovery rehearsed.
+- [ ] Delivery without firmware, PRG, credentials or keys.
+- [ ] Report distinguishes host, SH4 and the execution tests actually performed.
 
-## Comandos de entrega
+## Delivery commands
 
-Sustituye `SDK` y `PROJECT` por las rutas acordadas, entrecomilladas si contienen
-espacios. Conserva salidas y errores; no declares éxito de comandos no ejecutados.
+Replace `SDK` and `PROJECT` with the agreed paths, quoted if they contain
+spaces. Keep outputs and errors; do not claim success for commands that were not run.
 
 ```text
 python SDK/cfw.py new --id demo --name Demo --output PROJECT
@@ -61,6 +61,6 @@ python SDK/cfw.py preview --project PROJECT
 python SDK/cfw.py package --project PROJECT
 ```
 
-Adapta ID y nombre al objetivo solo en `new`. Para iterar sobre el mismo proyecto,
-repite check/build/preview/package; no vuelvas a generar encima de su directorio.
-Entrega fuentes, ZIP, recibo, capturas, comandos/resultados y pendientes concretos.
+Adapt the ID and name to the objective only in `new`. To iterate on the same project,
+repeat check/build/preview/package; do not regenerate over its directory.
+Deliver sources, ZIP, receipt, screenshots, commands/results and concrete pending items.

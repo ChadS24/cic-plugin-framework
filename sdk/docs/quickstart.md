@@ -1,24 +1,24 @@
-# Primer plugin con el SDK extraído
+# First plugin with the extracted SDK
 
-Empieza por [AGENTS.md](../AGENTS.md). Extrae el SDK completo, conservando su
-estructura. No hace falta clonar CFW ni tener las fuentes privadas de otro plugin.
+Start with [AGENTS.md](../AGENTS.md). Extract the whole SDK, keeping its
+structure. There is no need to clone CFW or to have another plugin's private sources.
 
-## Herramientas
+## Tools
 
-Necesitas Python 3.10 o posterior con su biblioteca estándar. No instales paquetes Python, Node
-ni CMake para seguir este recorrido. El preview necesita GCC de host y las
-bibliotecas de la plataforma incluidas en el SDK: Linux o Windows. En Windows usa
-un GCC compatible con las bibliotecas Windows del kit; un binario Linux no sirve.
-`CFW_HOST_CC` permite seleccionar el compilador host; `CFW_SH4_CC`, el compilador
-SH4. Usa rutas a ejecutables, no una cadena de opciones de shell.
+You need Python 3.10 or later with its standard library. Do not install Python packages, Node
+or CMake to follow this walkthrough. The preview needs a host GCC and the
+platform libraries included in the SDK: Linux or Windows. On Windows use
+a GCC compatible with the kit's Windows libraries; a Linux binary will not work.
+`CFW_HOST_CC` selects the host compiler; `CFW_SH4_CC`, the SH4
+compiler. Use paths to executables, not a string of shell options.
 
-Para SH4 necesitas el compilador QNX 6.3 SH little-endian y su sysroot. Configura
-`QNX_HOST` con la raíz de herramientas host y `QNX_TARGET` con la raíz del target
-de esa instalación, y comprueba que las herramientas del compilador son accesibles.
-No apuntes estas variables a la carpeta del SDK CFW ni a un toolchain ARM/NBT.
-El SDK CFW no distribuye la instalación QNX ni descarga herramientas por ti.
+For SH4 you need the QNX 6.3 SH little-endian compiler and its sysroot. Set
+`QNX_HOST` to the host tools root and `QNX_TARGET` to the target root
+of that installation, and check that the compiler tools are accessible.
+Do not point these variables to the CFW SDK folder nor to an ARM/NBT toolchain.
+The CFW SDK does not distribute the QNX installation nor download tools for you.
 
-Ejemplo PowerShell con rutas elegidas por ti:
+PowerShell example with paths chosen by you:
 
 ```powershell
 $env:CFW_SDK_DIR = 'C:/desarrollo/CFW SDK'
@@ -26,13 +26,13 @@ $env:QNX_HOST = 'C:/QNX630/host/win32/x86'
 $env:QNX_TARGET = 'C:/QNX630/target/qnx6'
 ```
 
-`CFW_SDK_DIR` identifica el SDK al agente y a tus scripts; la CLI encuentra su
-propia raíz desde `cfw.py`, nunca desde el checkout ni desde el directorio actual.
+`CFW_SDK_DIR` identifies the SDK to the agent and to your scripts; the CLI finds its
+own root from `cfw.py`, never from the checkout nor from the current directory.
 
-## Crear, verificar, construir y entregar
+## Create, verify, build and deliver
 
-En los comandos siguientes sustituye `SDK` por la carpeta extraída y `PROJECT`
-por una carpeta de salida nueva. Son marcadores de ruta, no variables de shell.
+In the following commands replace `SDK` with the extracted folder and `PROJECT`
+with a new output folder. They are path placeholders, not shell variables.
 
 ```text
 python SDK/cfw.py new --id demo --name Demo --output PROJECT
@@ -42,27 +42,27 @@ python SDK/cfw.py preview --project PROJECT
 python SDK/cfw.py package --project PROJECT
 ```
 
-Por ejemplo, una ruta con espacios se escribe como `python "C:/desarrollo/CFW
+For example, a path with spaces is written as `python "C:/desarrollo/CFW
 SDK/cfw.py" check --project "C:/desarrollo/Mi plugin" --target host`.
-`new` valida ID, nombre y destino; no sobrescribe un proyecto existente.
-El nombre admite como máximo 31 bytes UTF-8 y la versión 15 caracteres seguros,
-igual que el instalador CFW; la CLI vuelve a comprobar los metadatos editados.
-Si ya existe, conserva sus cambios y utiliza otra salida para generar una base.
+`new` validates ID, name and destination; it does not overwrite an existing project.
+The name accepts at most 31 UTF-8 bytes and the version 15 safe characters,
+the same as the CFW installer; the CLI re-checks the edited metadata.
+If it already exists, keep its changes and use another output to generate a base.
 
-Abre el `AGENTS.md` del proyecto. Conserva su `sdk.lock.json`; edita `app.c` y
-`app.h` para crear la interfaz, y `plugin.ini` para sus metadatos. La plantilla
-ya suministra el adaptador native, renderer, transporte y recuperación.
+Open the project's `AGENTS.md`. Keep its `sdk.lock.json`; edit `app.c` and
+`app.h` to create the interface, and `plugin.ini` for its metadata. The template
+already supplies the native adapter, renderer, transport and recovery.
 
-El ejemplo utiliza datos demo y enseña marco/estado, menú, pestañas, confirmación,
-tarjeta e indicador. Empieza modificando sus textos y datos; revisa las
-[recetas](components.md) y el [ciclo de vida](lifecycle.md) antes de añadir trabajo
-asíncrono. Tras cada cambio ejecuta check y preview; antes de entregar construye
-SH4 y empaqueta. El ejecutable host queda en `build/host/preview` (con `.exe` en
-Windows); SH4 genera `build/sh4/module.so`, `renderer`, `recovery` y
-`provenance.json`. Las capturas son `preview/800x480.png` y `preview/1280x480.png`;
-la entrega es `dist/<id>.zip` con `dist/receipt.json`. Estas rutas son relativas
-al proyecto. Conserva capturas, resultados y recibo junto a la entrega.
+The example uses demo data and teaches frame/status, menu, tabs, confirmation,
+card and gauge. Start by modifying its texts and data; review the
+[recipes](components.md) and the [lifecycle](lifecycle.md) before adding asynchronous
+work. After each change run check and preview; before delivering build
+SH4 and package. The host executable ends up in `build/host/preview` (with `.exe` on
+Windows); SH4 generates `build/sh4/module.so`, `renderer`, `recovery` and
+`provenance.json`. The screenshots are `preview/800x480.png` and `preview/1280x480.png`;
+the delivery is `dist/<id>.zip` with `dist/receipt.json`. These paths are relative
+to the project. Keep screenshots, results and receipt together with the delivery.
 
-Si falla un paso, consulta [errores habituales](packaging-recovery.md); no copies
-bibliotecas de otro SDK para continuar. La instalación física requiere una tarea
-separada y explícitamente autorizada.
+If a step fails, consult [common errors](packaging-recovery.md); do not copy
+libraries from another SDK to continue. Physical installation requires a
+separate, explicitly authorized task.

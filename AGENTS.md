@@ -1,29 +1,29 @@
-# Reglas del proyecto
+# Project rules
 
-- Leer README y diseño antes de implementar. Distinguir capacidades host/SH4 de las probadas en vehículo.
-- Usar ABI CIC SH4 documentada aquí y contrastarla con sus fuentes; no copiar layouts ARM de NBT.
-- No modificar cic-aa-plugin ni su instalación para desarrollar este framework.
-- No afirmar compatibilidad en vehículo por superar un build o pruebas de host.
-- El cargador de flash no incorpora diagnóstico, gráficos, catálogo de módulos ni PRG.
-- No pasar STL, excepciones, objetos BMW ni propiedad de memoria C++ por la API pública.
-- No descargar bibliotecas mientras haya callbacks, tareas o instancias que las referencien.
-- Las llamadas HMI se ejecutan en el hilo HMI validado; diagnóstico y E/S bloqueante van fuera.
-- No incluir firmware, PRG, credenciales ni claves del usuario en Git.
-- No desplegar al vehículo como parte de una compilación. Emitir paquetes y recibos revisables.
-- Cada cambio de código actualiza en el mismo commit: tabla de estado del README,
-  checkboxes del plan, contratos si cambia una firma y validación si cambia una puerta.
-- Mantener `reserved.h` y `CFW.xml` sincronizados (build.py lo verifica).
+- Read the README and the design before implementing. Distinguish host/SH4 capabilities from those tested in the vehicle.
+- Use the CIC SH4 ABI documented here and check it against its sources; do not copy NBT ARM layouts.
+- Do not modify cic-aa-plugin or its installation to develop this framework.
+- Do not claim in-vehicle compatibility because a build or host tests pass.
+- The flash loader does not include diagnostics, graphics, module catalog or PRG.
+- Do not pass STL, exceptions, BMW objects or C++ memory ownership through the public API.
+- Do not unload libraries while callbacks, tasks or instances still reference them.
+- HMI calls run on the validated HMI thread; diagnostics and blocking I/O go outside it.
+- Do not include firmware, PRG, credentials or user keys in Git.
+- Do not deploy to the vehicle as part of a build. Emit reviewable packages and receipts.
+- Every code change updates in the same commit: the README status table,
+  the plan checkboxes, the contracts if a signature changes and the validation if a gate changes.
+- Keep `reserved.h` and `CFW.xml` in sync (build.py verifies it).
 
-## SDK y plugins desarrollados por agentes
+## SDK and plugins developed by agents
 
-- Para crear una app, usar el SDK exportado `out/CFW-sdk.zip` y comenzar por su
-  `AGENTS.md`; incluye herramientas, plantilla completa y guías. El plugin no
-  necesita el checkout de CFW ni fuentes del motor LVGL.
-- Fuentes del kit: `sdk/`; API pública: `include/cicfw/`. Las rutas de documentación
-  del kit se resuelven dentro del SDK extraído. Mantenimiento: `docs/sdk/agent-sdk.md`.
-- Las apps editan sus callbacks/contenido; componentes UI son propiedad de CFW.
-  UI/LVGL solo en renderers, nunca en el adaptador native ni en el recuperador.
-- Cambios del kit requieren regenerar el SDK, verificar su manifiesto completo,
-  crear un proyecto nuevo fuera del checkout y probar los comandos documentados.
-- No eludir el pin de un proyecto editando su lock: usar su SDK exacto o realizar
-  una actualización explícita y verificable. Nunca sobrescribir un proyecto generado.
+- To create an app, use the exported SDK `out/CFW-sdk.zip` and start with its
+  `AGENTS.md`; it includes tools, a complete template and guides. The plugin does not
+  need the CFW checkout or the LVGL engine sources.
+- Kit sources: `sdk/`; public API: `include/cicfw/`. The kit's documentation
+  paths are resolved inside the extracted SDK. Maintenance: `docs/sdk/agent-sdk.md`.
+- Apps edit their callbacks/content; UI components are owned by CFW.
+  UI/LVGL only in renderers, never in the native adapter or in the recovery process.
+- Kit changes require regenerating the SDK, verifying its complete manifest,
+  creating a new project outside the checkout and testing the documented commands.
+- Do not bypass a project's pin by editing its lock: use its exact SDK or perform an
+  explicit, verifiable update. Never overwrite a generated project.

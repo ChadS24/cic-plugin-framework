@@ -2,245 +2,245 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox syntax for tracking. No implementation is authorized merely by the existence of this document.
 
-**Goal:** Cargador CIC mínimo y aplicaciones autónomas cargadas desde HDD.
+**Goal:** Minimal CIC loader and standalone applications loaded from HDD.
 
-**Architecture:** Bootstrap en flash con pantalla básica. Runtime y SDK de módulos
-en HDD; adaptador privado CIC y servicios fuera del hilo UI.
+**Architecture:** Bootstrap in flash with a basic screen. Runtime and module SDK
+on HDD; private CIC adapter and services outside the UI thread.
 
-**Tech Stack:** QNX 6.3.x, SH4 little-endian, GCC 3.3.5, C/C++98, Python para herramientas host.
+**Tech Stack:** QNX 6.3.x, SH4 little-endian, GCC 3.3.5, C/C++98, Python for host tools.
 
-**Spec:** [Diseño](../specs/2026-12-02-cic-framework-design.md).
+**Spec:** [Design](../specs/2026-12-02-cic-framework-design.md).
 
-Este plan describe puertas en orden. Los contratos binarios exactos de las tareas
-posteriores se congelan tras las pruebas de factibilidad de las dos primeras;
-no implementar la segunda fase asumiendo resultados de coche inexistentes.
+This plan describes gates in order. The exact binary contracts of the later
+tasks are frozen after the feasibility tests of the first two;
+do not implement the second phase assuming nonexistent car results.
 
 ## Global Constraints
 
-- Objetivo total flash: <= 16 KiB de archivos stripped, más medida de bloques reales.
-- Cada nueva aplicación aporta cero archivos a EFS_RO.
-- Punteros y unsigned int de 32 bits; SH4 little-endian.
-- No se exponen detalles de layout de BMW a las apps.
-- V1 no ofrece unload en caliente.
-- No modificar ni reemplazar Android Auto en este trabajo.
+- Total flash target: <= 16 KiB of stripped files, plus a measurement of real blocks.
+- Each new application contributes zero files to EFS_RO.
+- 32-bit pointers and unsigned int; SH4 little-endian.
+- No BMW layout details are exposed to the apps.
+- V1 does not offer hot unload.
+- Do not modify or replace Android Auto in this work.
 
 ## Review Focus
 
-- HDD ausente o tardío: app base y HMI original continúan disponibles.
-- Runtime con ABI incorrecta: no invocar callbacks ni dejar registros parciales.
-- Cierre con tareas pendientes: no acceder a app ni instancias destruidas.
-- Metadatos de app incorrectos: rechazar sin cargar ELF ni escapar de su directorio.
-- Módulo ya cargado sustituido en HDD: sesión conserva código anterior hasta reiniciar.
+- Missing or late HDD: base app and original HMI remain available.
+- Runtime with wrong ABI: do not invoke callbacks or leave partial registrations.
+- Shutdown with pending tasks: do not access destroyed app or instances.
+- Wrong app metadata: reject without loading ELF or escaping its directory.
+- Already loaded module replaced on HDD: session keeps the previous code until restart.
 
-## Mapa de archivos previstos (todavía no existen)
+## Map of planned files (do not exist yet)
 
-| Área | Archivos | Responsabilidad |
+| Area | Files | Responsibility |
 |---|---|---|
-| ABI privado | `src/cic/cic_plugin_abi.h` | declaraciones mínimas CIC, fuera SDK público |
-| Bootstrap | `src/bootstrap/bootstrap.cpp`, `packaging/flash/CFW.*` | factory, fallback y puente runtime |
-| Build | `tools/build.py`, `tools/check_elf.py`, `tools/report_size.py` | reproducibilidad, ABI y presupuesto |
-| SDK | `include/cicfw/runtime.h`, `include/cicfw/module.h` | contratos C versionados |
-| Adaptador | `src/runtime/cic_ui.cpp`, `src/runtime/runtime.cpp` | host HMI y ciclo de vida |
-| Catálogo | `src/runtime/catalog.cpp` | metadatos/selección HDD |
-| Ejemplo | `examples/status/module.cpp`, `examples/status/module.ini` | consumidor mínimo SDK |
-| Empaquetado | `tools/package.py`, `packaging/hdd/` | releases verificables sin despliegue automático |
-| Tests | `tests/host/`, `tests/fixtures/`, `tests/elf/` | ABI propia, validadores, secuencias y ELF |
+| Private ABI | `src/cic/cic_plugin_abi.h` | minimal CIC declarations, outside the public SDK |
+| Bootstrap | `src/bootstrap/bootstrap.cpp`, `packaging/flash/CFW.*` | factory, fallback and runtime bridge |
+| Build | `tools/build.py`, `tools/check_elf.py`, `tools/report_size.py` | reproducibility, ABI and budget |
+| SDK | `include/cicfw/runtime.h`, `include/cicfw/module.h` | versioned C contracts |
+| Adapter | `src/runtime/cic_ui.cpp`, `src/runtime/runtime.cpp` | HMI host and lifecycle |
+| Catalog | `src/runtime/catalog.cpp` | HDD metadata/selection |
+| Example | `examples/status/module.cpp`, `examples/status/module.ini` | minimal SDK consumer |
+| Packaging | `tools/package.py`, `packaging/hdd/` | verifiable releases without automatic deployment |
+| Tests | `tests/host/`, `tests/fixtures/`, `tests/elf/` | own ABI, validators, sequences and ELF |
 
-## Fase 1: probar los fundamentos
+## Phase 1: prove the foundations
 
-### Tarea 1: bootstrap CIC y runtime de prueba
+### Task 1: CIC bootstrap and test runtime
 
-Produce: paquete flash medido y runtime de prueba, sin catálogo ni diagnóstico.
-Consume: descriptor/constructor/destructor documentados en `docs/abi/cic-sh4.md`.
+Produces: measured flash package and test runtime, without catalog or diagnostics.
+Consumes: descriptor/constructor/destructor documented in `docs/abi/cic-sh4.md`.
 
-- [x] Fijar `runtime.h`: descriptor C con major/size/capabilities/attach/shutdown;
-  firmas sin tipos BMW, rechazo de major desconocida y descriptor truncado.
-- [x] Escribir y ejecutar tests host del validador para esos rechazos, punteros
-  obligatorios nulos y attach fallido; comprobar fallo antes de implementarlo.
-  Hecho 2026-12-02: `include/cicfw/runtime.h`, `src/bootstrap/loader.{h,c}`
-  (máquina de estados portable con dlopen inyectado: reintento si falta archivo,
-  bloqueo tras ELF rechazado, sin dlclose), `tests/host/test_loader.c`,
-  `tools/run_host_tests.py`. Solo host; sin cross-build ni coche.
-- [x] Implementar bootstrap con app nativa siempre construida si es posible,
-  XML con botón Abrir y fallback fijo; sin acceso a HDD ni updateModel en factory.
-- [x] Trampolines: registrar en factory un handler por ID reservado de CFW.xml
-  (acciones; eventos comp/ev y data update si el perfil los exporta), reenvío a
-  `dispatch` del runtime solo en ATTACHED. Añadir `dispatch` a `CicFwRuntimeV1`,
-  tests host de reenvío/ignorado y check ELF de imports opcionales vía dlsym.
-  Hecho 2026-12-02: `src/bootstrap/reserved.h` (101 Abrir, 110-117 acciones, 230
-  data update opcional), botón Prueba (110) en CFW.xml; probe registra `disp k id`.
-  build.py verifica XML == reserved.h. Flash 6399 B. Pendiente coche.
-- [ ] Cargar runtime desde handler de apertura, validar/attach y llamar open explícito;
-  medir que no dependa de un evento de foco ya pasado. Probar reintento cuando falta
-  archivo y bloqueo de reintento cuando ya se cargó un ELF incompatible.
-- [ ] Probar attach fallido antes del compromiso y errores degradados después del
-  primer handler; no depender de unregister. Mantener todos los ELF cargados.
-- [x] Implementar un runtime de prueba que solo registra el evento de página.
-- [x] Añadir checks ELF: SH4/32/LE, pluginAppInfo 20 bytes, create+12/destroy+16,
-  dependencias sin stubs empaquetados y contador de bytes de flash <= 16384.
-  Hecho 2026-12-02: `src/bootstrap/bootstrap.cpp`, `src/cic/cic_plugin_abi.h`,
-  `packaging/flash/CFW.{xml,manifest}`, `src/runtime/probe.c` (log en
+- [x] Fix `runtime.h`: C descriptor with major/size/capabilities/attach/shutdown;
+  signatures without BMW types, rejection of unknown major and truncated descriptor.
+- [x] Write and run host tests of the validator for those rejections, mandatory null
+  pointers and failed attach; verify failure before implementing it.
+  Done 2026-12-02: `include/cicfw/runtime.h`, `src/bootstrap/loader.{h,c}`
+  (portable state machine with injected dlopen: retry if file missing,
+  lock after rejected ELF, no dlclose), `tests/host/test_loader.c`,
+  `tools/run_host_tests.py`. Host only; no cross-build or car.
+- [x] Implement bootstrap with native app always built if possible,
+  XML with Abrir (Open) button and fixed fallback; no HDD access or updateModel in factory.
+- [x] Trampolines: register in factory one handler per reserved ID of CFW.xml
+  (actions; comp/ev events and data update if the profile exports them), forwarding to
+  the runtime's `dispatch` only when ATTACHED. Add `dispatch` to `CicFwRuntimeV1`,
+  host tests for forwarding/ignored and ELF check of optional imports via dlsym.
+  Done 2026-12-02: `src/bootstrap/reserved.h` (101 Abrir, 110-117 actions, 230
+  optional data update), Prueba (Test) button (110) in CFW.xml; probe registers `disp k id`.
+  build.py verifies XML == reserved.h. Flash 6399 B. Car pending.
+- [ ] Load runtime from the open handler, validate/attach and call open explicitly;
+  measure that it does not depend on an already-passed focus event. Test retry when
+  the file is missing and retry lock when an incompatible ELF was already loaded.
+- [ ] Test failed attach before the commitment and degraded errors after the
+  first handler; do not depend on unregister. Keep all ELFs loaded.
+- [x] Implement a test runtime that only registers the page event.
+- [x] Add ELF checks: SH4/32/LE, pluginAppInfo 20 bytes, create+12/destroy+16,
+  dependencies without packaged stubs and flash byte counter <= 16384.
+  Done 2026-12-02: `src/bootstrap/bootstrap.cpp`, `src/cic/cic_plugin_abi.h`,
+  `packaging/flash/CFW.{xml,manifest}`, `src/runtime/probe.c` (log in
   `/mnt/hbdebug/cicfw/probe.log`), `tools/build.py`, `tools/check_elf.py`.
-  Recibo de build: flash 5650 B (CFW.so stripped 4644 B). Solo build: pendiente
-  latencia, arranque frío y fallback en coche. Dependencia MOST del manifest
-  copiada de AAP sin verificar si es necesaria.
-- [x] Ejecutar tests y cross-build; emitir recibo de tamaño sin afirmar prueba real.
-- [ ] En coche autorizado: arrancar en frío con runtime presente, ausente e
-  incompatible. Comprobar navegación original y fallback; anotar firmware/hashes.
-- [ ] Medir latencia síncrona de active/dlopen en primera apertura con HDD frío; si
-  perjudica navegación, revisar carga asíncrona antes de aprobar esta puerta.
-- [ ] Si falla presupuesto o lifecycle, corregir esta tarea antes de continuar.
+  Build receipt: flash 5650 B (CFW.so stripped 4644 B). Build only: latency,
+  cold boot and fallback in the car pending. MOST dependency of the manifest
+  copied from AAP without verifying whether it is necessary.
+- [x] Run tests and cross-build; issue size receipt without claiming a real test.
+- [ ] In an authorized car: cold boot with runtime present, absent and
+  incompatible. Check original navigation and fallback; note firmware/hashes.
+- [ ] Measure synchronous latency of active/dlopen on first opening with cold HDD; if
+  it harms navigation, review asynchronous loading before approving this gate.
+- [ ] If budget or lifecycle fails, fix this task before continuing.
 
-#### Evidencia de emulador, 2026-12-03 (no sustituye la puerta de coche)
+#### Emulator evidence, 2026-12-03 (does not replace the car gate)
 
-- [x] Activar REMOTE_HMI en EEPROM virtual antes de arrancar HmiMain;
-  Apps aparece con el XML completo y sus botones Abrir/Prueba.
-- [x] Probar fallback por runtime ausente y aportar después el runtime mediante
-  dos aliases del path manager respaldados en RAM, sin reiniciar HmiMain.
-- [x] Verificar en el log nativo `attach`, `open`, `disp 1 0110`, `open`:
-  callback del botón real y reapertura sin repetir attach.
-- [x] Corregir el bootstrap para sustituir el fallback antiguo por
-  `Runtime cargado` cuando una apertura posterior devuelve CICFW_OK.
-- [ ] Confirmar el texto corregido con ese bootstrap en HmiMain emulado.
+- [x] Activate REMOTE_HMI in virtual EEPROM before starting HmiMain;
+  Apps appears with the complete XML and its Abrir/Prueba buttons.
+- [x] Test fallback for missing runtime and then provide the runtime through
+  two path manager aliases backed by RAM, without restarting HmiMain.
+- [x] Verify in the native log `attach`, `open`, `disp 1 0110`, `open`:
+  callback of the real button and reopening without repeating attach.
+- [x] Fix the bootstrap to replace the old fallback with
+  `Runtime cargado` (Runtime loaded) when a later opening returns CICFW_OK.
+- [ ] Confirm the corrected text with that bootstrap in emulated HmiMain.
 
-Los aliases son solo infraestructura del ensayo: no prueban HDD, durabilidad,
-firma/codificación de coche ni shutdown del runtime durante destrucción nativa.
-CFW.so corregido 5168 B; paquete de flash 7379 B. Contrato C sin cambios.
+The aliases are only test infrastructure: they do not prove HDD, durability,
+car signing/coding or runtime shutdown during native destruction.
+Corrected CFW.so 5168 B; flash package 7379 B. C contract unchanged.
 
-### Tarea 2: puerta de listas nativas y eventos CIC
+### Task 2: native lists and CIC events gate
 
-Produce: demostración de lista con contenido variable y selección en hilo HMI.
-Consume: bootstrap y runtime de prueba de tarea 1.
+Produces: demonstration of a list with variable content and selection on the HMI thread.
+Consumes: bootstrap and test runtime of task 1.
 
-- [x] Contrastar símbolos DataTable/updateModel/Parcel y scheduling en firmware CIC;
-  documentar layouts realmente observados, separando inferencias.
-  Hecho 2026-12-03 (abi/cic-sh4.md): lista de 3 filas y selección en QNX emulado;
-  foco del hmiState (addHandler tipo 1) carga el runtime al entrar. Scheduling
-  asíncrono sin validar: las llamadas se hacen en el handler HMI.
-- [ ] Crear fixtures para traducción de claves de app a IDs reservados y tests
-  de selección vacía, selección fuera de rango y actualización del contenido.
-- [ ] Definir `CFW.xml` genérico: listas/detalle, N raAction/raDataModel, un
-  terminalUI con property 26, `vehicle.location` y actionEvent->hmiAction.
-  Fijar N e IDs con medida de bytes (objetivo +1-2 KiB). Validar en coche que el
-  terminalUI reservado recibe teclas sin módulo cargado (sin efectos).
-- [ ] Implementar `cic_ui.cpp` para las plantillas fijas, sin importar vtable ARM.
-- [ ] Validar en coche listas con 0, 1 y varios elementos, selección, BACK/MENU,
-  vuelta a la app y actualización repetida. No ejecutar diagnóstico.
-- [ ] Documentar resultado y límite de controles. Si falla la capacidad de listas,
-  revisar diseño en vez de añadir botones por app en flash.
-- [ ] Congelar contratos C V1 y límites exactos para la fase 2 después de superar
-  ambas puertas. Actualizar contratos y este plan con firmas verificadas.
+- [x] Contrast DataTable/updateModel/Parcel symbols and scheduling in CIC firmware;
+  document actually observed layouts, separating inferences.
+  Done 2026-12-03 (abi/cic-sh4.md): 3-row list and selection in emulated QNX;
+  hmiState focus (addHandler type 1) loads the runtime on entering. Asynchronous
+  scheduling not validated: calls are made in the HMI handler.
+- [ ] Create fixtures for translation of app keys to reserved IDs and tests
+  of empty selection, out-of-range selection and content update.
+- [ ] Define generic `CFW.xml`: lists/detail, N raAction/raDataModel, one
+  terminalUI with property 26, `vehicle.location` and actionEvent->hmiAction.
+  Fix N and IDs with byte measurement (target +1-2 KiB). Validate in the car that the
+  reserved terminalUI receives keys with no module loaded (no effects).
+- [ ] Implement `cic_ui.cpp` for the fixed templates, without importing ARM vtable.
+- [ ] Validate in the car lists with 0, 1 and several elements, selection, BACK/MENU,
+  return to the app and repeated update. Do not run diagnostics.
+- [ ] Document result and control limit. If the list capacity fails,
+  review the design instead of adding buttons per app in flash.
+- [ ] Freeze V1 C contracts and exact limits for phase 2 after passing
+  both gates. Update contracts and this plan with verified signatures.
 
-## Fase 2: runtime multiapp (se detalla tras las puertas)
+## Phase 2: multi-app runtime (detailed after the gates)
 
-### Tarea 3: catálogo y ciclo de vida
+### Task 3: catalog and lifecycle
 
-Produce: descubrimiento de módulos HDD y despachador con una instancia por app.
-Consume: host UI y contratos congelados después de tarea 2.
+Produces: discovery of HDD modules and dispatcher with one instance per app.
+Consumes: UI host and contracts frozen after task 2.
 
-- [x] Añadir pruebas host: traversal, ruta absoluta, archivo sobredimensionado,
-  duplicado, ABI/capacidad incompatible y módulo inexistente; ninguna carga ELF
-  en catálogo. Precisar límites en contracts.md antes del parser.
-  Hecho 2026-12-03: `plugin.ini`, `catalog.c`, `test_plugins` (docs/plugins.md).
-- [x] Implementar parser limitado y selección de versión; refresco de apps nuevas.
-  Hecho 2026-12-03: menú Apps/Gestionar/Opciones, instalación USB con `pkg.sh`.
-- [ ] Añadir pruebas de orden create/open/event/close/destroy, attach revertido,
-  token de tarea invalidado y ninguna callback sobre app nativa destruida.
-- [x] Implementar carga al abrir, librerías fijadas, cierre de suscripciones y
-  guardia de apagado con vida hasta fin de proceso; prohibir dlclose en V1.
-  Hecho 2026-12-03 (solo host): `module.h`, `modules.c`, `test_modules`; otra
-  versión de un native ya cargado -> "reinicio pendiente" y fila "Reiniciar CIC".
-- [x] Autoarranque de natives al encender (`autostart=1`): carga en segundo plano
-  del bootstrap con `post`, contador `autostart.fail` y `cicfw-noautostart` en USB.
-  Hecho 2026-12-03 (solo host y build); para la autoconexión de AA.
-- [ ] Ejecutar tests host y checks ELF; revisar imports contra capacidades CIC.
+- [x] Add host tests: traversal, absolute path, oversized file,
+  duplicate, incompatible ABI/capability and nonexistent module; no ELF load
+  in catalog. Specify limits in contracts.md before the parser.
+  Done 2026-12-03: `plugin.ini`, `catalog.c`, `test_plugins` (docs/plugins.md).
+- [x] Implement limited parser and version selection; refresh of new apps.
+  Done 2026-12-03: Apps/Gestionar/Opciones (Apps/Manage/Options) menu, USB installation with `pkg.sh`.
+- [ ] Add tests for create/open/event/close/destroy order, reverted attach,
+  invalidated task token and no callback on a destroyed native app.
+- [x] Implement load on open, pinned libraries, closing of subscriptions and
+  shutdown guard living until process end; forbid dlclose in V1.
+  Done 2026-12-03 (host only): `module.h`, `modules.c`, `test_modules`; another
+  version of an already loaded native -> "reinicio pendiente" (restart pending) and row "Reiniciar CIC" (Restart CIC).
+- [x] Autostart of natives at power-on (`autostart=1`): background load
+  from the bootstrap with `post`, `autostart.fail` counter and `cicfw-noautostart` on USB.
+  Done 2026-12-03 (host and build only); for AA autoconnect.
+- [ ] Run host tests and ELF checks; review imports against CIC capabilities.
 
-### Tarea 4: app ejemplo, paquete y recuperación
+### Task 4: example app, package and recovery
 
-Produce: app de estado instalada solo en HDD, actualizable con rollback.
-Consume: catálogo y SDK de tarea 3; no requiere EDIABAS.
+Produces: status app installed on HDD only, updatable with rollback.
+Consumes: catalog and SDK of task 3; does not require EDIABAS.
 
-- [x] Crear ejemplo que publique lista y detalle mediante SDK, sin clases BMW.
-  Hecho 2026-12-03: `examples/native-demo` (filas, pantalla completa, teclas).
-- [ ] Añadir tests de paquete: solo CFW fijo en flash, módulos en HDD, ausencia de
-  stubs/PRG/claves, hashes de readback y selección active válida/inválida.
-- [x] Implementar empaquetado y recibo de releases. No desplegar automáticamente.
-  Hecho 2026-12-03: instalador USB `copie_scr.sh` (como el de AA), zip de release,
-  tests host; coche pendiente.
-- [ ] Validar en coche: nueva app por HDD/refresco, reinicio para versión ya cargada,
-  runtime ausente y rollback de active sin reescribir flash.
-- [ ] Registrar tamaño real final, versión de firmware, logs y pruebas pendientes.
+- [x] Create example that publishes list and detail through the SDK, without BMW classes.
+  Done 2026-12-03: `examples/native-demo` (rows, fullscreen, keys).
+- [ ] Add package tests: only fixed CFW in flash, modules on HDD, absence of
+  stubs/PRG/keys, readback hashes and valid/invalid active selection.
+- [x] Implement packaging and release receipt. Do not deploy automatically.
+  Done 2026-12-03: USB installer `copie_scr.sh` (like AA's), release zip,
+  host tests; car pending.
+- [ ] Validate in the car: new app via HDD/refresh, restart for an already loaded version,
+  missing runtime and rollback of active without rewriting flash.
+- [ ] Record final real size, firmware version, logs and pending tests.
 
-## Proyectos posteriores
+## Later projects
 
-### gfx LVGL (overlay por layermanager)
+### gfx LVGL (overlay via layermanager)
 
-Diseño: sección "Proyecto posterior: gfx LVGL". El 2026-12-02 el usuario autorizó
-adelantar el port/build con una demo autónoma en HDD. La integración con CFW y las
-afirmaciones de compatibilidad siguen condicionadas a las puertas de coche.
+Design: section "Later project: gfx LVGL". On 2026-12-02 the user authorized
+bringing forward the port/build with a standalone demo on HDD. Integration with CFW and
+compatibility claims remain conditioned on the car gates.
 
-- [x] Preparación local autónoma: LVGL 8.3.11 fijado, alias C99 para QNX 6.3,
-  `src/gfx/` con adaptador privado GF/lmgr, pruebas de límites/VFB y render LVGL
-  real en host; ejecutable SH4 y paquete manual con recuperación/recibo.
-  Ver [plan de demo](2026-12-02-lvgl-demo.md) y [uso/validación](../../gfx-lvgl.md).
+- [x] Standalone local preparation: LVGL 8.3.11 pinned, C99 alias for QNX 6.3,
+  `src/gfx/` with private GF/lmgr adapter, limit/VFB tests and real LVGL render
+  on host; SH4 executable and manual package with recovery/receipt.
+  See [demo plan](2026-12-02-lvgl-demo.md) and [usage/validation](../../gfx-lvgl.md).
 
-- [x] Paso 0: overlay lmgr en coche (aapsplash del instalador AA, cid 300, VFB doble
-  buffer, restaurar {256}). Hecho en cic-aa-plugin PR #34, sin parpadeo.
-- [ ] Paso 1: `src/gfx/lmgr.c` propio (connect/register/getvfb/update/show/restore),
-  reimplementado a partir de lo aprendido en aapsplash, sin depender de cic-aa-plugin.
-  Implementado y probado en host/build; checkbox abierto por validación de coche.
-  Prueba coche: rectángulo con HMI en uso normal 60 s; registrar si 256 vuelve
-  delante y con qué frecuencia; restauración tras SIGTERM/SIGKILL del proceso.
-- [ ] Paso 2: port LVGL 8.3.11 con gnu99: flush a todas las superficies VFB,
-  verificación de orden de píxel, tick con clock_gettime. Port local compilado;
-  checkbox abierto por verificación de coche/rendimiento. Medir fps, CPU y RAM
-  en coche con una pantalla demo; objetivo animación fluida sin afectar al HMI.
-- [ ] Paso 3: entrada: teclas de terminalUI reservado -> runtime -> memoria
-  compartida -> indev encoder LVGL. Tests host del protocolo de teclas.
-- [ ] Paso 4: integración CFW: app nativa "Gráficos" lanza/vigila `cicfw-gfx`;
-  BACK/MENU/foco/muerte del proceso restauran {256}. Prueba coche de ciclo completo.
-- [ ] Paso 5: API de pantallas para módulos (relojes, gauges) sobre el proceso gfx;
-  diseño propio, no amplía la V1.
+- [x] Step 0: lmgr overlay in the car (installer's aapsplash from AA, cid 300, double-buffer
+  VFB, restore {256}). Done in cic-aa-plugin PR #34, no flicker.
+- [ ] Step 1: own `src/gfx/lmgr.c` (connect/register/getvfb/update/show/restore),
+  reimplemented from what was learned in aapsplash, without depending on cic-aa-plugin.
+  Implemented and tested on host/build; checkbox open due to car validation.
+  Car test: rectangle with HMI in normal use for 60 s; record whether 256 comes back
+  to the front and how often; restoration after SIGTERM/SIGKILL of the process.
+- [ ] Step 2: LVGL 8.3.11 port with gnu99: flush to all VFB surfaces,
+  pixel order verification, tick with clock_gettime. Local port compiled;
+  checkbox open due to car/performance verification. Measure fps, CPU and RAM
+  in the car with a demo screen; target smooth animation without affecting the HMI.
+- [ ] Step 3: input: reserved terminalUI keys -> runtime -> shared
+  memory -> LVGL encoder indev. Host tests of the key protocol.
+- [ ] Step 4: CFW integration: native app "Gráficos" (Graphics) launches/watches `cicfw-gfx`;
+  BACK/MENU/focus/process death restore {256}. Car test of the full cycle.
+- [ ] Step 5: screen API for modules (clocks, gauges) on top of the gfx process;
+  own design, does not extend V1.
 
-Servicio EDIABAS C++ reducido, API IPC de diagnóstico, dibujo de relojes y carga de
-descripciones UI arbitrarias requieren sus propios diseños. No amplían la V1 por
-el hecho de aparecer en el objetivo de producto a largo plazo.
+Reduced C++ EDIABAS service, diagnostics IPC API, clock drawing and loading of
+arbitrary UI descriptions require their own designs. They do not extend V1 just
+because they appear in the long-term product objective.
 
-## Extensión SDK3 para apps en repositorios independientes (2026-12-03)
+## SDK3 extension for apps in independent repositories (2026-12-03)
 
-- [x] Proveedor público `gfx.h` sin dependencia LVGL, empaquetado en HDD/USB,
-  propiedad/exclusión/recuperación; tests de facade y build SH4.
-- [x] Normalización de teclado Map y foco explícito0/1, resolución opcional de
-  símbolos; capacidades por perfil y min_framework3, sin cambiar módulo ABI mayor.
-- [x] Petición de salida desde worker mediante cola privada y post periódico;
-  datos persistentes por id fuera de directorios versionados.
-- [x] Tests host de extracción/validez, cola concurrente, ABI aditiva y facade.
-- [x] Autoarranque después de negociar capacidades; `init` con SDK definitivo,
-  publicaciones posteriores sin repetir arranque (regresión host 2026-12-04).
-- [ ] QNX emulado: cargar proveedor público, teclas y pérdida/recuperación de foco.
-- [ ] Coche: secuencia física y polaridad, MENU/PDC, renderer muerto y recuperación.
+- [x] Public `gfx.h` provider without LVGL dependency, packaged on HDD/USB,
+  ownership/exclusion/recovery; facade tests and SH4 build.
+- [x] Map keyboard normalization and explicit focus0/1, optional symbol
+  resolution; capabilities per profile and min_framework3, without changing module major ABI.
+- [x] Exit request from worker through private queue and periodic post;
+  persistent data per id outside versioned directories.
+- [x] Host tests of extraction/validity, concurrent queue, additive ABI and facade.
+- [x] Autostart after negotiating capabilities; `init` with final SDK,
+  later publications without repeating startup (host regression 2026-12-04).
+- [ ] Emulated QNX: load public provider, keys and focus loss/recovery.
+- [ ] Car: physical sequence and polarity, MENU/PDC, dead renderer and recovery.
 
-Las apps (N57 Monitor y posteriores) no forman parte del repo CFW. Este bloque
-publica las capacidades genéricas; no incorpora diagnosis ni parámetros de motor.
+The apps (N57 Monitor and later ones) are not part of the CFW repo. This block
+publishes the generic capabilities; it does not incorporate diagnosis or engine parameters.
 
-## Logging compartido (CFW 0.8.4)
+## Shared logging (CFW 0.8.4)
 
-- [x] Archivo del framework y un archivo por plugin en el HDD.
-- [x] API para mensajes de módulos y captura de stdout/stderr de sus hijos.
-- [x] Exportación USB genérica con modo de solo copia.
-- [ ] Validar el registro y la exportación en vehículo.
+- [x] Framework file and one file per plugin on the HDD.
+- [x] API for module messages and capture of stdout/stderr of their children.
+- [x] Generic USB export with copy-only mode.
+- [ ] Validate logging and export in a vehicle.
 
-- [x] 0.8.5 Página BMW compartida con modelos de texto, lista, radio y acciones.
-- [ ] Validar en CIC el XML, foco, iconos y retorno de la demo.
+- [x] 0.8.5 Shared BMW page with text, list, radio and action models.
+- [ ] Validate in the CIC the XML, focus, icons and return of the demo.
 
-- [x] IDEmu. Dos aplicaciones BMW independientes, XML externo en RAM, mismos IDs y acciones aisladas.
-- [ ] Alta desde runtime tras el arranque, baja y reapertura sin reiniciar HmiMain.
+- [x] IDEmu. Two independent BMW applications, external XML in RAM, same IDs and isolated actions.
+- [ ] Registration from runtime after startup, removal and reopening without restarting HmiMain.
 
-- [x] Generador de variantes del reproductor multimedia para IDEmu.
-- [ ] Validar el reproductor con audio y HDD reales.
+- [x] Generator of media player variants for IDEmu.
+- [ ] Validate the player with real audio and HDD.
 
-- [x] Inventariar ResDB.bitmap, cruzar los usos XML y documentar las reglas de componentes nativos. Ver [catálogo](../../recursos-cic.md) y [componentes](../../componentes-cic.md).
+- [x] Inventory ResDB.bitmap, cross-reference the XML uses and document the native component rules. See [catalog](../../recursos-cic.md) and [components](../../componentes-cic.md).
 
-- [x] Generar [rutas BMW](../../rutas-hmi.md) con Apps, gestor de instalaciones en Settings y accesos por ID compartiendo runtime. Comprobar navegación y comandos en host.
-- [x] Sustituir Apps en el laboratorio por entradas directas native y exec. Mantener el autoarranque mediante CFS y acceso alternativo en gestión.
-- [ ] Validar acceso desde los destinos Settings y VehicleInformation habilitados y operaciones de escritura con HDD de prueba.
+- [x] Generate [BMW routes](../../rutas-hmi.md) with Apps, installation manager in Settings and entries by ID sharing the runtime. Check navigation and commands on host.
+- [x] Replace Apps in the laboratory with direct native and exec entries. Keep autostart through CFS and alternative access in management.
+- [ ] Validate access from the enabled Settings and VehicleInformation destinations and write operations with a test HDD.

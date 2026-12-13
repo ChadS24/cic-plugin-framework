@@ -1,17 +1,17 @@
-# Kit CFW 0.8 para agentes
+# CFW 0.8 kit for agents
 
-CFW distribuye `out/CFW-sdk.zip`: cabeceras públicas, bibliotecas compiladas,
-herramientas Python y documentación Markdown. El agente empieza por `AGENTS.md`
-dentro del ZIP extraído, genera una app y trabaja en `app.c` / `app.h`.
-La plantilla suministra la coordinación native/renderer/recuperación.
+CFW distributes `out/CFW-sdk.zip`: public headers, compiled libraries,
+Python tools and Markdown documentation. The agent starts with `AGENTS.md`
+inside the extracted ZIP, generates an app and works on `app.c` / `app.h`.
+The template supplies the native/renderer/recovery coordination.
 
-Los seis componentes comunes viven en `libcicfw-ui.so.1`, sobre el LVGL compartido:
-marco con título/estado, menú, pestañas, confirmación, tarjeta e indicador.
-Firmas: [ui.h](../../include/cicfw/ui.h). Contenido y callbacks pertenecen al plugin.
+The six common components live in `libcicfw-ui.so.1`, on top of the shared LVGL:
+frame with title/status, menu, tabs, confirmation, card and indicator.
+Signatures: [ui.h](../../include/cicfw/ui.h). Content and callbacks belong to the plugin.
 
-## Construir y comprobar el SDK
+## Building and checking the SDK
 
-Desde la raíz del framework:
+From the framework root:
 
 ```text
 python tools/build_ui.py --host
@@ -20,27 +20,27 @@ python tools/run_host_tests.py
 python tools/validate_agent_sdk.py --sdk-zip out/CFW-sdk.zip --output ../agent-sdk-validation
 ```
 
-La salida de validación debe ser nueva: el comprobador no sobrescribe directorios.
-GCC host y Python 3.10+ para pruebas/previews; toolchain QNX 6.3 SH4 para el paquete
-del framework y de las apps. `QNX_HOST`/`QNX_TARGET` identifican la instalación QNX;
-no se redistribuye el compilador.
+The validation output must be new: the checker does not overwrite directories.
+Host GCC and Python 3.10+ for tests/previews; QNX 6.3 SH4 toolchain for the framework
+and app package. `QNX_HOST`/`QNX_TARGET` identify the QNX installation;
+the compiler is not redistributed.
 
-`build_ui.py --host` genera bibliotecas Windows o Linux según la máquina host.
-Ejecutarlo también en Linux para entregar esa plataforma. El build SH4 conserva
-las plataformas ya compiladas solo si sus entradas siguen siendo coherentes.
-Después de añadir una plataforma o actualizar documentos, ejecutar
-`python tools/export_sdk.py` para regenerar el kit completo y sus hashes.
+`build_ui.py --host` generates Windows or Linux libraries depending on the host machine.
+Run it on Linux as well to deliver that platform. The SH4 build keeps
+the already-compiled platforms only if their inputs are still consistent.
+After adding a platform or updating documents, run
+`python tools/export_sdk.py` to regenerate the complete kit and its hashes.
 
-## Contratos y alcance de verificación
+## Contracts and verification scope
 
-- `sdk.json`: inventario completo del kit; `sdk.lock.json` de la app fija su hash.
-- `lvgl-sdk.json`: inventario gráfico. `ui-sdk.json`: entradas del proveedor UI.
-- ABI del módulo V1 y contrato LVGL existentes conservados. UI tiene contrato propio
-  y SONAME `libcicfw-ui.so.1`; solo se carga en procesos renderer.
-- `new/check/build/preview/package` no despliegan a USB, flash ni vehículo.
-- Preview y tests de componentes: LVGL y UI reales en host; gráficos del CIC
-  simulados en las pruebas de procesos. Build SH4: arquitectura/imports/rutas
-  verificados. Cargador QNX, mando físico y coche requieren evidencia aparte.
+- `sdk.json`: complete inventory of the kit; the app's `sdk.lock.json` pins its hash.
+- `lvgl-sdk.json`: graphics inventory. `ui-sdk.json`: UI provider inputs.
+- Existing module ABI V1 and LVGL contract preserved. UI has its own contract
+  and SONAME `libcicfw-ui.so.1`; it is only loaded in renderer processes.
+- `new/check/build/preview/package` do not deploy to USB, flash or vehicle.
+- Preview and component tests: real LVGL and UI on host; CIC graphics
+  simulated in the process tests. SH4 build: architecture/imports/paths
+  verified. QNX loader, physical controller and car require separate evidence.
 
-La instalación de CFW y del plugin continúa separada. N57 no se migra a estos
-componentes ni cambia su navegación en esta tarea.
+The installation of CFW and of the plugin remains separate. N57 is not migrated to these
+components and its navigation does not change in this task.

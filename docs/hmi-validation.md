@@ -1,20 +1,20 @@
-# Validación y operación de CFW 0.8.5
+# Validation and operation of CFW 0.8.5
 
-## Qué se ha comprobado
+## What has been checked
 
-| Evidencia | Alcance |
+| Evidence | Scope |
 |---|---|
-| Análisis del CIC HIGH | Símbolos y referencias del firmware descritos en [recursos](abi/hmi-plugin-resources.md) |
-| `test_modules` en host | Con y sin capacidad, entrada desde fila 4, tres pistas y Volver, acción de siguiente, pausa, opción y recuperación del menú con foco simulado |
-| Build QNX SH4 | Comprobaciones de ELF, presupuesto y enlaces de modelos, botones y navegación XML de [build.py](../tools/build.py) |
-| SDK exportado | Proyecto independiente generado, comprobado, compilado y empaquetado. Validación de hashes del plugin y presencia de `hmi_page` en el header exportado |
-| CIC y emulador | Falta cargar esta página en HmiMain real, comprobar maquetación, interacción y retorno. Las pruebas anteriores de Apps y LVGL no cubren el estado 30 |
+| CIC HIGH analysis | Firmware symbols and references described in [resources](abi/hmi-plugin-resources.md) |
+| `test_modules` on host | With and without capability, entry from row 4, three tracks and Volver (Back), next action, pause, option and menu recovery with simulated focus |
+| QNX SH4 build | ELF checks, budget and links of models, buttons and XML navigation from [build.py](../tools/build.py) |
+| Exported SDK | Independent project generated, checked, compiled and packaged. Plugin hash validation and presence of `hmi_page` in the exported header |
+| CIC and emulator | Loading this page in the real HmiMain, checking layout, interaction and return is missing. The earlier Apps and LVGL tests do not cover state 30 |
 
-El host simula la función de página. No ejecuta el adaptador BMW, la resolución de símbolos en QNX ni el parser de HmiMain. El XML puede superar el build y fallar al integrarse en el coche.
+The host simulates the page function. It does not run the BMW adapter, symbol resolution on QNX or the HmiMain parser. The XML can pass the build and fail when integrated in the car.
 
-## Reproducción desde el checkout
+## Reproduction from the checkout
 
-Usar Python 3.10+, GCC de host y toolchain SH4 de QNX 6.3 con `QNX_HOST` y `QNX_TARGET`. Ver [SDK](sdk/agent-sdk.md) y [LVGL](sdk/lvgl.md). Ejecutar desde la raíz y detenerse ante cualquier error.
+Use Python 3.10+, host GCC and the QNX 6.3 SH4 toolchain with `QNX_HOST` and `QNX_TARGET`. See [SDK](sdk/agent-sdk.md) and [LVGL](sdk/lvgl.md). Run from the root and stop at any error.
 
 ```powershell
 python tools/build_ui.py --host
@@ -26,61 +26,61 @@ Get-Content out/receipt.txt
 Get-FileHash out/CFW-0.8.5-usb.zip -Algorithm SHA256
 ```
 
-Si faltan `libcicfw-ui.dll.a` o `libcicfw-lvgl8.dll.a` en Windows, comprobar que el primer paso generó la plataforma Windows y repetir el build y las pruebas. No sustituir bibliotecas a mano. Los ZIP son salidas locales ignoradas por Git. El SDK es para desarrollo y el ZIP USB para instalación.
+If `libcicfw-ui.dll.a` or `libcicfw-lvgl8.dll.a` are missing on Windows, check that the first step generated the Windows platform and repeat the build and tests. Do not replace libraries by hand. The ZIPs are local outputs ignored by Git. The SDK is for development and the USB ZIP for installation.
 
-### Recibo local de referencia de 1512d58
+### Local reference receipt of 1512d58
 
-| Archivo | Bytes |
+| File | Bytes |
 |---|---:|
 | CFW.manifest | 522 |
 | CFW.so | 7 984 |
 | CFW.xml | 3 290 |
-| Total en flash | 11 796 de 16 384 |
-| runtime.so en HDD | 29 812 |
-| native_demo.so en USB | 3 536 |
+| Total in flash | 11 796 of 16 384 |
+| runtime.so on HDD | 29 812 |
+| native_demo.so on USB | 3 536 |
 
-El margen de build es 4 588 bytes. El espacio libre real del CIC y el necesario para temporales se comprueban aparte. Usar el recibo del build concreto para hashes y tamaños. Los formatos de fin de línea pueden cambiar los tamaños.
+The build margin is 4 588 bytes. The CIC's actual free space and what is needed for temporaries are checked separately. Use the specific build's receipt for hashes and sizes. Line-ending formats can change the sizes.
 
-## Instalación y reinicios
+## Installation and reboots
 
-1. Conservar el paquete completo anterior y archivar los logs que ya estén en el USB. Revisar [requisitos de integración](deployment.md) y el [instalador](../packaging/installer/copie_scr.plain.sh). El cambio desde 0.8.4 afecta a flash y HDD. Actualizar solo el runtime no aporta el estado 30.
-2. Para instalar, extraer el ZIP USB en la raíz FAT32. Verificar `copie_scr.sh`, `CFW/` y `plugins/native-demo/plugin.ini` versión 1.1.0. Comprobar que no hay marcadores de exportación o desinstalación de otra sesión.
-3. Insertar el USB con el CIC ya arrancado. El instalador usa `/fs/usb0` y deja el informe `CFWINSTALL.TXT` en la raíz. El instalador exporta logs previos, actualiza el HDD y compara los tres archivos de flash. Si hay una instalación anterior y cambia la flash, intenta guardar una copia verificada en `CFWBACKUP/<n>/` o reutilizar una idéntica. Esta copia no cubre el runtime del HDD.
-4. Si hubo cambios, `INSTALLED_REBOOTING` anuncia **reinicio automático del CIC**. `UP_TO_DATE_NO_REBOOT` indica que no se solicita reinicio. Esperar el final de la instalación antes de iniciar la prueba.
-5. En Apps → Gestionar instalar o actualizar Demo native. La presencia del plugin en el USB no demuestra su activación. Comprobar la versión activa en el catálogo o en `apps/native-demo/active`. Si se había cargado otra versión en el mismo proceso, atender el aviso de reinicio pendiente. La carga de un módulo ya mapeado no se sustituye en caliente.
+1. Keep the previous complete package and archive the logs already on the USB. Review the [integration requirements](deployment.md) and the [installer](../packaging/installer/copie_scr.plain.sh). The change from 0.8.4 affects flash and HDD. Updating only the runtime does not provide state 30.
+2. To install, extract the USB ZIP to the FAT32 root. Verify `copie_scr.sh`, `CFW/` and `plugins/native-demo/plugin.ini` version 1.1.0. Check that there are no export or uninstall markers from another session.
+3. Insert the USB with the CIC already booted. The installer uses `/fs/usb0` and leaves the report `CFWINSTALL.TXT` in the root. The installer exports previous logs, updates the HDD and compares the three flash files. If there is a previous installation and the flash changes, it tries to save a verified copy in `CFWBACKUP/<n>/` or reuse an identical one. This copy does not cover the HDD runtime.
+4. If there were changes, `INSTALLED_REBOOTING` announces an **automatic CIC reboot**. `UP_TO_DATE_NO_REBOOT` indicates that no reboot is requested. Wait for the end of the installation before starting the test.
+5. In Apps → Gestionar (Manage), install or update Demo native. The presence of the plugin on the USB does not prove its activation. Check the active version in the catalog or in `apps/native-demo/active`. If another version had been loaded in the same process, heed the pending-reboot warning. The loading of an already mapped module is not replaced hot.
 
-## Una sesión de prueba
+## A test session
 
-Realizar con el coche estacionado. Registrar versión, hora de inicio y resultado de cada paso. Fotografiar la pantalla al entrar y después de cambiar la pista.
+Carry out with the car parked. Record version, start time and result of each step. Photograph the screen on entering and after changing the track.
 
-| Paso | Operación | Resultado esperado |
+| Step | Operation | Expected result |
 |---|---|---|
-| 1 | Apps → Demo native → Probar HMI BMW | Título Demo HMI, Pista 1, Reproducir, Repetir, tres herramientas y lista |
-| 2 | Seleccionar Pista 3 desde la lista | Etiqueta Pista 3 y registro de pista |
-| 3 | Herramienta siguiente y anterior | 3 → 1 → 3, acciones 117 y 115 |
-| 4 | Botón principal y herramienta central | Reproducir → Pausa → Reproducir, acciones 113 y 116 |
-| 5 | Pulsar Repetir dos veces | Cambio visual y vuelta al valor inicial, dos acciones 114 |
-| 6 | Usar Volver, reabrir y usar Back físico | Recuperar el menú de la demo en ambos casos. Comprobar que no se pierden entradas |
-| 7 | Probar Pantalla completa y una tecla | Comprobar regreso desde terminalUI y contador de teclas. Volver a Apps y abrir otro módulo |
+| 1 | Apps → Demo native → Probar HMI BMW (Test BMW HMI) | Title Demo HMI, Pista 1 (Track 1), Reproducir (Play), Repetir (Repeat), three tools and list |
+| 2 | Select Pista 3 from the list | Label Pista 3 and track log entry |
+| 3 | Next and previous tool | 3 → 1 → 3, actions 117 and 115 |
+| 4 | Main button and center tool | Reproducir → Pausa (Pause) → Reproducir, actions 113 and 116 |
+| 5 | Press Repetir twice | Visual change and return to the initial value, two actions 114 |
+| 6 | Use Volver, reopen and use physical Back | Recover the demo's menu in both cases. Check that no inputs are lost |
+| 7 | Try Pantalla completa (Full screen) and a key | Check return from terminalUI and the key counter. Return to Apps and open another module |
 
-No esperar sonido. Anotar por separado iconos, textos, selección y respuesta real. La demo conserva pista, pausa y repetición mientras viva la instancia.
+Do not expect sound. Note icons, texts, selection and real response separately. The demo keeps track, pause and repeat as long as the instance lives.
 
-## Logs y diagnóstico
+## Logs and diagnosis
 
-El [logger](../src/runtime/log.c) escribe bajo `/mnt/hbdebug/cicfw/logs/`. El runtime usa `framework.log` y la demo `native-demo/plugin.log`. `host->log` encola mensajes y `spawn_logged` conecta stdout y stderr del hijo al fichero del módulo. La cola de 64 entradas puede descartar mensajes si se llena. Las sesiones se acumulan.
+The [logger](../src/runtime/log.c) writes under `/mnt/hbdebug/cicfw/logs/`. The runtime uses `framework.log` and the demo `native-demo/plugin.log`. `host->log` queues messages and `spawn_logged` connects the child's stdout and stderr to the module's file. The 64-entry queue may drop messages if it fills up. Sessions accumulate.
 
-Para recoger el resultado después de la prueba, usar el instalador con el fichero vacío `CFW/logs_only`. Esta ruta termina tras exportar, sin instalar ni reiniciar. Hacerlo antes de apagar el CIC. Archivar `CFWLOGS/` completo antes de otra exportación, que reutiliza los destinos. No publicar volcados con datos personales.
+To collect the result after the test, use the installer with the empty file `CFW/logs_only`. This path ends after exporting, without installing or rebooting. Do it before powering off the CIC. Archive the complete `CFWLOGS/` before another export, which reuses the destinations. Do not publish dumps containing personal data.
 
-| Síntoma | Qué comprobar primero |
+| Symptom | What to check first |
 |---|---|
-| Falta la fila | Versión 1.1.0, tamaño del host, puntero y capacidad 4. Revisar bootstrap, soporte de mapas y versión realmente cargada |
-| `HMI unavailable` | Rechazo de `mod_page` o adaptador booleano. Este mensaje no distingue la causa |
-| `native page` y `enter pending` sin pantalla | Se solicitó navegación. Verificar XML instalado, evento 32, foco y errores de integración BMW |
-| `Pista N` sin cambio visual | El host aceptó la publicación. Contrastar el modelo 151 con la pantalla y buscar errores del HMI |
-| No aparece `HMI action N` | Comprobar si la acción es 113–117. La lista usa 111 y registra la pista directamente |
-| Se queda al volver | Anotar si se usó Volver o Back y buscar `visibility` y `return from module page` en el log del framework |
-| Exportación incompleta | Revisar `LOG_COPY_FAIL` y `LOG_EXPORT_INCOMPLETE`. Conservar los ficheros originales y repetir la recogida |
+| The row is missing | Version 1.1.0, host size, pointer and capability 4. Review bootstrap, map support and the version actually loaded |
+| `HMI unavailable` | Rejection by `mod_page` or the boolean adapter. This message does not distinguish the cause |
+| `native page` and `enter pending` without a screen | Navigation was requested. Verify installed XML, event 32, focus and BMW integration errors |
+| `Pista N` without visual change | The host accepted the publication. Cross-check model 151 with the screen and look for HMI errors |
+| `HMI action N` does not appear | Check whether the action is 113–117. The list uses 111 and records the track directly |
+| It stays on returning | Note whether Volver or Back was used and search for `visibility` and `return from module page` in the framework log |
+| Incomplete export | Review `LOG_COPY_FAIL` and `LOG_EXPORT_INCOMPLETE`. Keep the original files and repeat the collection |
 
-## Fallo de actualización
+## Update failure
 
-Guardar el registro del instalador y la copia previa. Si aparece `EFS_FULL_NO_CHANGE`, `BACKUP_FAILED_NO_CHANGE` o `REMOUNT_RW_FAIL_NO_CHANGE`, verificar también la versión del HDD porque su instalación se ejecuta antes de la fase de flash. Con `PLUGIN_WRITE_FAILED` comprobar los tres ficheros como conjunto. Para regresar a una versión conocida usar su paquete completo verificado y conservar las aplicaciones y sus datos. No hay reversión automática conjunta de flash y HDD. Consultar [despliegue](deployment.md) antes de cualquier intervención de recuperación.
+Save the installer log and the previous copy. If `EFS_FULL_NO_CHANGE`, `BACKUP_FAILED_NO_CHANGE` or `REMOUNT_RW_FAIL_NO_CHANGE` appears, also verify the HDD version because its installation runs before the flash phase. With `PLUGIN_WRITE_FAILED` check the three files as a set. To return to a known version use its verified complete package and keep the applications and their data. There is no joint automatic rollback of flash and HDD. See [deployment](deployment.md) before any recovery intervention.

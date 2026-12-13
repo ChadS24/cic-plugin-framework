@@ -1,10 +1,10 @@
-# Iconos y gráficos de CIC HIGH
+# CIC HIGH icons and graphics
 
-Para buscar un dibujo por aspecto, genera la galería local. Para buscar un número desde el repositorio, abre [iconos.csv](iconos.csv). Para elegir dónde usarlo, consulta [componentes y menús](componentes-cic.md).
+To find a drawing by appearance, generate the local gallery. To look up a number from the repository, open [iconos.csv](iconos.csv). To choose where to use it, see [components and menus](componentes-cic.md).
 
-## Galería sin conexión
+## Offline gallery
 
-Desde la raíz del framework, con Python 3 y una extracción propia que conserve el árbol de Hmi/data/ro, ejecuta en PowerShell
+From the framework root, with Python 3 and your own extraction that keeps the Hmi/data/ro tree, run in PowerShell
 
 ```powershell
 python -m pip install "Pillow>=9.1"
@@ -12,26 +12,26 @@ python tools/cic_resources.py ../01_extracted/HIGH_EFS/mnt/EFS_RO/Hmi/data/ro
 Start-Process out/cic-catalog/index.html
 ```
 
-El argumento es el directorio que contiene `ResDB.bitmap`. Para comparar versiones usa `--out out/otra-version`. Conserva los XML del mismo software. Si faltan, se pierden referencias aunque se puedan decodificar imágenes. El HTML contiene las miniaturas y funciona sin servidor. Mantén ese archivo local. Solo se versionan los índices y las herramientas.
+The argument is the directory that contains `ResDB.bitmap`. To compare versions use `--out out/otra-version`. Keep the XMLs from the same software. If they are missing, references are lost even though images can be decoded. The HTML contains the thumbnails and works without a server. Keep that file local. Only the indexes and the tools are versioned.
 
-Busca `57025`, `play` o el identificador hexadecimal. Si no conoces el nombre, filtra por grupo y recorre las páginas. Desde una regla de aplicación puedes saltar a sus iconos activo e inactivo. Los 225 nombres de [la lista editable](../tools/cic_icon_names.txt) se asignaron por inspección visual. Los grupos se estiman por rangos. Un nombre vacío indica que falta clasificar el dibujo. Para añadirlo escribe una línea con ID decimal, espacio y descripción, regenera y revisa el cambio en el CSV.
+Search for `57025`, `play` or the hexadecimal identifier. If you do not know the name, filter by group and browse the pages. From an application rule you can jump to its active and inactive icons. The 225 names in [the editable list](../tools/cic_icon_names.txt) were assigned by visual inspection. The groups are estimated by ranges. An empty name indicates the drawing is still unclassified. To add it, write a line with the decimal ID, a space and a description, regenerate and review the change in the CSV.
 
-## Chuleta del reproductor
+## Player cheat sheet
 
-| Uso visual | imageId |
+| Visual use | imageId |
 |---|---|
-| Anterior / reproducir / pausa / siguiente | 57015 / 57025 / 57024 / 57022 |
-| Retroceso / avance rápido / detener | 57020 / 57021 / 57026 |
-| Otra pareja anterior / siguiente | 56609 / 56610 |
-| Nota / USB / Bluetooth | 57008 / 57009 / 57006 |
-| Artista / lista / buscar | 60508 / 60515 / 60520 |
-| Carpeta / disco | 60500 / 60521 |
+| Previous / play / pause / next | 57015 / 57025 / 57024 / 57022 |
+| Rewind / fast forward / stop | 57020 / 57021 / 57026 |
+| Another previous / next pair | 56609 / 56610 |
+| Note / USB / Bluetooth | 57008 / 57009 / 57006 |
+| Artist / list / search | 60508 / 60515 / 60520 |
+| Folder / disc | 60500 / 60521 |
 
-En `Plugins/PIM/PIM.xml` las líneas 204, 208 y 210 usan reproducir, anterior y siguiente respectivamente. Se repiten en 428/432/434 y 700/704/706. Ojo con 56992 y 56991 de los controles antiguos de 0.8.5, que parecen páginas de libro, y 57350, que representa un contacto. Este inventario conserva el comportamiento existente.
+In `Plugins/PIM/PIM.xml` lines 204, 208 and 210 use play, previous and next respectively. They repeat at 428/432/434 and 700/704/706. Watch out for 56992 and 56991 from the old 0.8.5 controls, which look like book pages, and 57350, which represents a contact. This inventory preserves the existing behavior.
 
-## Del dibujo al botón
+## From drawing to button
 
-En el bloque `models` declara el modelo y en el estado de barra enlázalo a una acción ya declarada. Fragmentos para integrar en secciones distintas del XML de [Sonora](player-lab.md) en su variante con recursos preinstalados.
+In the `models` block declare the model and in the bar state link it to an already declared action. Fragments to integrate into different sections of the [Sonora](player-lab.md) XML in its variant with preinstalled resources.
 
 ```xml
 <imageIdModel id="120" imageId="57015" preinst="TRUE"/>
@@ -43,20 +43,20 @@ En el bloque `models` declara el modelo y en el estado de barra enlázalo a una 
 </toolbarComponents>
 ```
 
-El control 20 invoca 113 y consulta el modelo 120. Solo 57015 identifica el dibujo. Comprueba que los IDs locales estén libres antes de copiar. Para reproducir, `imageId=57025` corresponde a la ficha 2025 y al handle `0x1000DEC1` (268492481). Las reglas pueden almacenar el handle completo, calculado sumando `0x10000000`. No pegues el handle en lugar del ID corto en el modelo.
+Control 20 invokes 113 and queries model 120. Only 57015 identifies the drawing. Check that the local IDs are free before copying. For play, `imageId=57025` corresponds to record 2025 and to handle `0x1000DEC1` (268492481). The rules may store the full handle, computed by adding `0x10000000`. Do not paste the handle in place of the short ID in the model.
 
-## Cobertura y trazabilidad
+## Coverage and traceability
 
-Extracción de referencia con SHA-256 `fc9a4f611c889f53163f005455020e12ce66564fa0f39348b374feaf4a5552e5`. En nueve XML se localizaron 60 usos explícitos de 34 IDs, todos resueltos. El índice busca atributos decimales `imageId`, `iconActiveID`, `iconInactiveID` y `active`/`inactive` de `icon` con comillas dobles en una línea. Cada uso conserva ruta, línea, contexto disponible, atributo y valor original. Una referencia vacía deja abierta la posibilidad de uso desde código, otros paquetes o modelos dinámicos.
+Reference extraction with SHA-256 `fc9a4f611c889f53163f005455020e12ce66564fa0f39348b374feaf4a5552e5`. In nine XMLs, 60 explicit uses of 34 IDs were located, all resolved. The index looks for decimal attributes `imageId`, `iconActiveID`, `iconInactiveID` and `active`/`inactive` of `icon` with double quotes on a single line. Each use keeps path, line, available context, attribute and original value. An empty reference leaves open the possibility of use from code, other packages or dynamic models.
 
-El CSV usa UTF-8 y separador de punto y coma. `offset` y `bytes` localizan el bloque almacenado, antes de expandir. `primero` enlaza la primera coincidencia exacta según SHA-256 de ancho, alto, formato y píxeles. Hay 2.821 IDs y 2.707 combinaciones distintas. Conservamos los 114 alias porque el software puede referenciarlos por separado. Incluye fondos y marcos además de iconos.
+The CSV uses UTF-8 and a semicolon separator. `offset` and `bytes` locate the stored block, before expanding. `primero` (first) links the first exact match according to the SHA-256 of width, height, format and pixels. There are 2,821 IDs and 2,707 distinct combinations. We keep the 114 aliases because the software may reference them separately. It includes backgrounds and frames as well as icons.
 
-## Cómo se decodificó esta versión
+## How this version was decoded
 
-1. [El lector](../tools/cic_resources.py) reconoce `07 03` y `EF BE AD DE` en el desplazamiento 6. Dos enteros de 32 bits big-endian desde el byte 18 delimitan el índice al final del fichero.
-2. El índice y los bloques comprimidos comienzan con longitud expandida little-endian. Se usa NRV2D con bits desde el más significativo y límite local de 8 MiB por bloque. Puntos de análisis de esta compilación en `0x08d53f90` y `0x08d541b4`.
-3. Tras el contador little-endian hay 5.642 registros de tres enteros de 32 bits little-endian. La clave combina ID en los 16 bits altos y bandera en los bajos. Le siguen posición y longitud. Bandera 2 indica compresión en 2.820 imágenes y 0 datos directos en una imagen y las fichas.
-4. Cada ID alto tiene una ficha en `imageId - 55000` con alto, ancho y formato en `>HHB`. La cabecera de imagen `<2s6HBB` contiene DM, ancho, alto, origen, extremo, formato y subtipo. Se comprueba la concordancia antes de dibujar.
-5. Para la vista previa interpretamos el formato 4 como máscara alfa sobre blanco (1.130) y 8 y 9 como BGRA (157 y 1.534). El color de enfoque, el fondo y el escalado final dependen del HMI. Las miniaturas caben en 144 × 110. El CSV conserva dimensiones originales.
+1. [The reader](../tools/cic_resources.py) recognizes `07 03` and `EF BE AD DE` at offset 6. Two big-endian 32-bit integers from byte 18 delimit the index at the end of the file.
+2. The index and the compressed blocks begin with a little-endian expanded length. NRV2D is used with bits from the most significant and a local limit of 8 MiB per block. Analysis points of this build at `0x08d53f90` and `0x08d541b4`.
+3. After the little-endian counter there are 5,642 records of three little-endian 32-bit integers. The key combines the ID in the high 16 bits and a flag in the low ones. Position and length follow. Flag 2 indicates compression in 2,820 images and 0 direct data in one image and the records.
+4. Each high ID has a record at `imageId - 55000` with height, width and format in `>HHB`. The image header `<2s6HBB` contains DM, width, height, origin, end, format and subtype. The match is checked before drawing.
+5. For the preview we interpret format 4 as an alpha mask over white (1,130) and 8 and 9 as BGRA (157 and 1,534). The focus color, the background and the final scaling depend on the HMI. The thumbnails fit in 144 × 110. The CSV keeps the original dimensions.
 
-Para validar otra extracción compara primero el hash, después los recuentos, los avisos de IDs sin imagen y las referencias de PIM. Revisa visualmente las correspondencias antes de trasladar nombres a otra versión.
+To validate another extraction, compare first the hash, then the counts, the warnings of IDs without an image and the PIM references. Review the correspondences visually before carrying names over to another version.

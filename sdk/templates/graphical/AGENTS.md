@@ -1,49 +1,49 @@
-# Trabajar en este plugin CFW
+# Working on this CFW plugin
 
-Este proyecto usa un SDK público externo. Localiza la carpeta que contiene
-`cfw.py`, `sdk.json` y `AGENTS.md`; `CFW_SDK_DIR` puede identificar esa ruta en tu
-entorno. No presupongas una ruta personal ni un checkout de CFW. La CLI obtiene
-su raíz desde el propio script. El `sdk.lock.json` de este proyecto fija el SDK.
+This project uses an external public SDK. Locate the folder that contains
+`cfw.py`, `sdk.json` and `AGENTS.md`; `CFW_SDK_DIR` can identify that path in your
+environment. Do not assume a personal path or a CFW checkout. The CLI obtains
+its root from the script itself. This project's `sdk.lock.json` pins the SDK.
 
-Lee en ese SDK, en orden: `AGENTS.md`, `docs/quickstart.md`, `docs/components.md`,
-`docs/lifecycle.md`, `docs/build-preview.md` y `docs/packaging-recovery.md`.
-Las firmas están en `include/cicfw/ui.h` y `include/cicfw/module.h`. No necesitas
-fuentes privadas, firmware, PRG ni las fuentes LVGL para desarrollar aquí.
+In that SDK, read in order: `AGENTS.md`, `docs/quickstart.md`, `docs/components.md`,
+`docs/lifecycle.md`, `docs/build-preview.md` and `docs/packaging-recovery.md`.
+The signatures are in `include/cicfw/ui.h` and `include/cicfw/module.h`. You do not need
+private sources, firmware, PRG or the LVGL sources to develop here.
 
-## Archivos propios de la aplicación
+## Application-owned files
 
-- `app.c`: pantallas, datos, callbacks y acciones específicas.
-- `app.h`: declaraciones de la aplicación, manteniendo las firmas de callbacks.
-- `plugin.ini`: identidad y metadatos del plugin según su esquema.
+- `app.c`: screens, data, callbacks and specific actions.
+- `app.h`: application declarations, keeping the callback signatures.
+- `plugin.ini`: plugin identity and metadata according to its schema.
 
-`adapter.c`, `renderer.c`, `transport.h` y `recovery.c` son el adaptador native,
-renderer, transporte y recuperador, respectivamente. Ese código es
-infraestructura suministrada por el SDK. Conserva su comportamiento; no la copies
-a `app.c` ni cambies foco/salida para resolver una necesidad de contenido.
-Modificarla requiere alcance explícito y pruebas de ciclo de vida.
+`adapter.c`, `renderer.c`, `transport.h` and `recovery.c` are the native adapter,
+renderer, transport and recoverer, respectively. That code is
+infrastructure supplied by the SDK. Keep its behavior; do not copy it
+into `app.c` nor change focus/exit to solve a content need.
+Modifying it requires explicit scope and lifecycle tests.
 
-## Contrato que debes conservar
+## Contract you must keep
 
-`app_init` recibe el contexto UI del renderer. `app_key` devuelve 1 para consumir
-una tecla específica y 0 para navegación común; BACK siempre alcanza esa
-navegación. `app_action` atiende sus acciones. `app_tick` aplica datos sin bloquear.
-`app_shutdown` detiene trabajo y libera recursos propios antes de destruir la UI.
+`app_init` receives the renderer's UI context. `app_key` returns 1 to consume
+a specific key and 0 for common navigation; BACK always reaches that
+navigation. `app_action` handles its actions. `app_tick` applies data without blocking.
+`app_shutdown` stops work and releases own resources before destroying the UI.
 
-UI/LVGL solo en el renderer y su hilo. Datos/E/S/diagnóstico bloqueante fuera de
-HmiMain y de UI; entrega copias acotadas y validez explícita. No guardes punteros
-prestados de callbacks ni compartas objetos LVGL entre procesos/hilos. No descargues
-bibliotecas con referencias activas. La visibilidad la gestiona el adaptador;
-no inventes eventos MENU ni evites la recuperación del overlay.
+UI/LVGL only in the renderer and its thread. Blocking data/I/O/diagnostics outside
+HmiMain and UI; deliver bounded copies and explicit validity. Do not keep borrowed
+pointers from callbacks nor share LVGL objects between processes/threads. Do not unload
+libraries with active references. Visibility is managed by the adapter;
+do not invent MENU events nor avoid overlay recovery.
 
-No redefinas structs públicos, uses objetos BMW por ABI, copies backends privados
-ni recompiles LVGL. Acceso diagnóstico requiere permiso y alcance explícitos;
-datos demo/locales son el punto de partida. No incluyas credenciales, claves,
-firmware o datos privados en el paquete. No despliegues a USB, flash o vehículo.
+Do not redefine public structs, use BMW objects by ABI, copy private backends
+nor recompile LVGL. Diagnostic access requires explicit permission and scope;
+demo/local data is the starting point. Do not include credentials, keys,
+firmware or private data in the package. Do not deploy to USB, flash or vehicle.
 
-## Comprobar y entregar
+## Check and deliver
 
-En estos comandos `SDK` es la carpeta externa del SDK fijado y `PROJECT` este
-proyecto. Usa rutas entrecomilladas si contienen espacios.
+In these commands `SDK` is the external folder of the pinned SDK and `PROJECT` this
+project. Use quoted paths if they contain spaces.
 
 ```text
 python SDK/cfw.py check --project PROJECT --target host
@@ -52,17 +52,17 @@ python SDK/cfw.py preview --project PROJECT
 python SDK/cfw.py package --project PROJECT
 ```
 
-Para generar otro proyecto en una carpeta nueva:
+To generate another project in a new folder:
 
 ```text
 python SDK/cfw.py new --id demo --name Demo --output PROJECT
 ```
 
-No sobrescribas este proyecto ni alteres `sdk.lock.json` para ocultar una
-incompatibilidad. Conserva el SDK completo: `sdk.json` cubre su inventario y
-`lvgl-sdk.json` el inventario gráfico.
+Do not overwrite this project nor alter `sdk.lock.json` to hide an
+incompatibility. Keep the complete SDK: `sdk.json` covers its inventory and
+`lvgl-sdk.json` the graphical inventory.
 
-Verifica preview a 800×480 y 1280×480, lista vacía/extremos, releases/cero pasos,
-modal y orden BACK. Si cambias infraestructura prueba además foco y muerte de
-procesos con recuperación sin UI/LVGL. Entrega ZIP/recibo, capturas y resultados;
-separa pruebas host, build SH4 y ejecución real. Un build no acredita coche.
+Verify preview at 800×480 and 1280×480, empty list/edges, releases/zero steps,
+modal and BACK order. If you change infrastructure, also test focus and process
+death with recovery without UI/LVGL. Deliver ZIP/receipt, screenshots and results;
+separate host tests, SH4 build and real execution. A build does not prove the car.

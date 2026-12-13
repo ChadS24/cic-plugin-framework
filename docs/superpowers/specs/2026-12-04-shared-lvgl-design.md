@@ -1,66 +1,66 @@
-# LVGL proporcionado por CFW
+# LVGL provided by CFW
 
-## Objetivo y alcance
+## Goal and scope
 
-CFW proporciona una biblioteca LVGL lista para usar y un SDK público coherente.
-Los plugins compilan su interfaz, sin descargar ni compilar el código de LVGL.
-N57 es el primer consumidor. La instalación de CFW y N57 continúa separada.
+CFW provides a ready-to-use LVGL library and a coherent public SDK.
+Plugins compile their interface, without downloading or compiling the LVGL code.
+N57 is the first consumer. The installation of CFW and N57 remains separate.
 
-## Enfoques
+## Approaches
 
-- **Biblioteca compartida de CFW (elegido por la petición):** una compilación de
-  LVGL, cabeceras y configuración públicas. Cada renderer usa esa biblioteca;
-  cada proceso conserva su propio estado LVGL. Requiere fijar su ABI/configuración.
-- Biblioteca estática en el SDK: evita recompilar LVGL en cada proyecto, pero
-  incorpora otra copia del motor a cada plugin. No cumple el reparto solicitado.
-- Servicio gráfico con widgets remotos: exige otro protocolo y cambia el modelo
-  de programación de la interfaz. Fuera del alcance de esta migración.
+- **Shared CFW library (chosen by the request):** one build of
+  LVGL, with public headers and configuration. Each renderer uses that library;
+  each process keeps its own LVGL state. Requires pinning its ABI/configuration.
+- Static library in the SDK: avoids recompiling LVGL in each project, but
+  embeds another copy of the engine in each plugin. It does not meet the requested split.
+- Graphics service with remote widgets: requires another protocol and changes the
+  interface programming model. Out of scope for this migration.
 
-## Contrato propuesto
+## Proposed contract
 
-- Mantener LVGL 8.3.11, revisión upstream ya fijada por CFW y N57.
-- CFW construye y distribuye una biblioteca compartida con SONAME versionado,
-  `libcicfw-lvgl8.so.1`, en `/mnt/hbdebug/cicfw/` (HDD).
-- SDK exportable con cabeceras LVGL, `lv_conf.h`, biblioteca de enlace SH4,
-  licencia y manifiesto de versión/configuración con hashes. Un consumidor no
-  accede a fuentes privadas ni al árbol de dependencias del build de CFW.
-- Configuración común BGRA/32 bits, memoria estándar y fuentes Montserrat
-  14/20/28/40/48 requeridas por las interfaces actuales. La aplicación puede
-  definir estilos, elegir fuentes y ajustar sus temporizadores en ejecución.
-- El renderer enlaza con la biblioteca compartida y una ruta de búsqueda
-  explícita al directorio CFW. No depender del entorno de la consola.
-- N57 comprueba el contrato de versión/configuración antes de crear objetos.
-  Si falta la biblioteca o no corresponde al SDK, la sesión termina con un
-  error comprensible y devuelve el control a CFW.
-- No se cargan LVGL ni objetos gráficos en HmiMain. El módulo native de N57
-  sigue siendo el adaptador de menú/eventos; LVGL vive en su proceso renderer.
-- `libcicfw-gfx.so` mantiene el contrato de presentación de píxeles y overlay.
-  CFW sigue admitiendo renderizadores que no utilicen LVGL.
-- La demo/splash autónoma de instalación puede conservar su LVGL integrado:
-  debe poder mostrar progreso antes de instalar la biblioteca en el HDD.
-- Actualización compatible dentro del mismo SONAME; un cambio incompatible
-  exige otro SONAME/contrato. No sustituir bibliotecas mapeadas en procesos vivos.
+- Keep LVGL 8.3.11, the upstream revision already pinned by CFW and N57.
+- CFW builds and distributes a shared library with versioned SONAME,
+  `libcicfw-lvgl8.so.1`, in `/mnt/hbdebug/cicfw/` (HDD).
+- Exportable SDK with LVGL headers, `lv_conf.h`, SH4 link library,
+  license and version/configuration manifest with hashes. A consumer does not
+  access private sources nor the dependency tree of the CFW build.
+- Common BGRA/32-bit configuration, standard memory and Montserrat fonts
+  14/20/28/40/48 required by the current interfaces. The application may
+  define styles, choose fonts and adjust its timers at runtime.
+- The renderer links with the shared library and an explicit search path
+  to the CFW directory. Do not depend on the console environment.
+- N57 checks the version/configuration contract before creating objects.
+  If the library is missing or does not match the SDK, the session ends with an
+  understandable error and returns control to CFW.
+- LVGL and graphical objects are not loaded in HmiMain. The N57 native module
+  remains the menu/event adapter; LVGL lives in its renderer process.
+- `libcicfw-gfx.so` keeps the pixel presentation and overlay contract.
+  CFW continues to support renderers that do not use LVGL.
+- The standalone install demo/splash may keep its built-in LVGL:
+  it must be able to show progress before installing the library on the HDD.
+- Compatible update within the same SONAME; an incompatible change
+  requires another SONAME/contract. Do not replace libraries mapped in live processes.
 
-## Cambios concretos
+## Concrete changes
 
-1. CFW: build LVGL compartido y SDK, validación ELF, empaquetado USB/HDD,
-   instalación/desinstalación y documentación del contrato.
-2. N57: consumir el SDK público de LVGL de CFW, retirar descarga/compilación y
-   configuración LVGL propias; actualizar lock, comprobación y recibo de paquete.
-3. Pruebas: contrato ausente/incompatible, dependencia dinámica SH4 y ausencia de
-   definiciones LVGL en el renderer N57; probar la UI host contra la biblioteca
-   compartida equivalente y las regresiones existentes.
+1. CFW: shared LVGL build and SDK, ELF validation, USB/HDD packaging,
+   install/uninstall and documentation of the contract.
+2. N57: consume the public LVGL SDK from CFW, remove its own LVGL download/compilation and
+   configuration; update lock, check and package receipt.
+3. Tests: absent/incompatible contract, SH4 dynamic dependency and absence of
+   LVGL definitions in the N57 renderer; test the host UI against the equivalent
+   shared library and the existing regressions.
 
-## Aceptación y límites
+## Acceptance and limits
 
-- CFW empaqueta la biblioteca real y un SDK reutilizable.
-- N57 compila únicamente sus fuentes; su paquete no contiene el motor LVGL.
-- N57 conserva las seis pantallas y el control iDrive existente.
-- ZIP independientes de framework y plugin, recibos y dependencias verificados.
-- La validación host/build no implica funcionamiento confirmado en el coche.
-- Esta tarea no modifica diagnosis, permisos de perfiles ni instala en el coche.
-- No actualizar E: ni hacer push como consecuencia implícita de este diseño.
+- CFW packages the real library and a reusable SDK.
+- N57 compiles only its own sources; its package does not contain the LVGL engine.
+- N57 keeps the six screens and the existing iDrive control.
+- Independent ZIPs for framework and plugin, receipts and dependencies verified.
+- Host/build validation does not imply confirmed operation in the car.
+- This task does not modify diagnostics, profile permissions nor install in the car.
+- Do not update E: nor push as an implicit consequence of this design.
 
-## Estado
+## Status
 
-Diseño aprobado por el usuario en chat el 2026-12-04; implementado y validado en host/SH4; vehículo pendiente.
+Design approved by the user in chat on 2026-12-04; implemented and validated on host/SH4; vehicle pending.

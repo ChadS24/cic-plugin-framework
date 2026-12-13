@@ -1,24 +1,24 @@
-# Instalaciones desde Ajustes y accesos BMW por plugin
+# Installations from Settings and per-plugin BMW entries
 
-Variante experimental de [HMI nativo](hmi-native.md) para una copia desechable de IDEmu. El instalador normal y la ABI pública de CFW 0.8.5 conservan su comportamiento. El paquete de laboratorio sustituye el bootstrap CFW de la imagen de prueba. No lo mezcles con otra versión de CFW ni lo copies al vehículo.
+Experimental variant of the [native HMI](hmi-native.md) for a disposable IDEmu copy. The normal installer and the public ABI of CFW 0.8.5 keep their behavior. The lab package replaces the CFW bootstrap of the test image. Do not mix it with another CFW version or copy it to the vehicle.
 
-## Navegación prevista
+## Intended navigation
 
-| Entrada | Tipo BMW | Lista BMW | Qué hace al recibir el foco |
+| Entry | BMW type | BMW list | What it does on receiving focus |
 |---|---|---|---|
-| Demo exec | Multimedia | 27003 | Ofrece Abrir Demo exec. El proceso escribe /tmp/cfw-exec-demo.ok al ejecutarse |
-| Ajustes CFW | Settings | 21006 | Instalar y gestionar apps. Muestra también el reinicio cuando hay cambios pendientes |
-| Demo native | VehicleInformation | 23004 | Busca native-demo por ID y abre su página nativa |
+| Demo exec | Multimedia | 27003 | Offers Abrir Demo exec (Open Demo exec). The process writes /tmp/cfw-exec-demo.ok when it runs |
+| Ajustes CFW (CFW Settings) | Settings | 21006 | Install and manage apps. It also shows the reboot when there are pending changes |
+| Demo native | VehicleInformation | 23004 | Looks up native-demo by ID and opens its native page |
 
-Cada plugin queda directamente en la raíz de su sección BMW. No se genera el contenedor Apps. El menú principal del CIC conserva sus categorías originales. Para una imagen previa retira el antiguo manifiesto de CFW de la copia de laboratorio antes de arrancar o usa una imagen limpia. Superponer el ZIP puede dejar Apps y un segundo runtime activos.
+Each plugin sits directly at the root of its BMW section. The Apps container is not generated. The CIC main menu keeps its original categories. For a previous image, remove the old CFW manifest from the lab copy before booting or use a clean image. Overlaying the ZIP may leave Apps and a second runtime active.
 
-Dentro de Ajustes CFW, elige **Instalar y gestionar apps**. Las nuevas del USB llevan +, las instaladas con otra versión disponible llevan un punto. Una nueva inicia la instalación al seleccionarla. Una instalada abre opciones con Abrir, actualizar si procede, borrar y volver. Borrar ejecuta la operación al pulsar la fila. El botón Volver de la lista de gestión vuelve a la raíz de Ajustes CFW. Reiniciar pide una segunda selección. Abrir permite utilizar también una instalación nueva antes de generar su acceso o si BMW deshabilita su destino.
+Inside Ajustes CFW, choose **Instalar y gestionar apps** (Install and manage apps). New ones from the USB carry a +, those installed with another version available carry a dot. A new one starts installation when selected. An installed one opens options with Abrir (Open), update if applicable, delete and back. Borrar (Delete) runs the operation when the row is pressed. The Volver (Back) button of the management list returns to the root of Ajustes CFW. Reiniciar (Reboot) asks for a second selection. Abrir also makes it possible to use a new installation before its entry is generated or if BMW disables its destination.
 
-El catálogo sigue usando `apps` en el HDD y `plugins` en usb0 o usb1. `pkg.sh` ejecuta la operación fuera del hilo HMI. El runtime conserva el bloqueo de paquetes y consulta el resultado. Busca `route focus`, `settings install`, `settings remove` y `poll` en los logs de CFW. Un mensaje de solicitud por sí solo no acredita una copia correcta. Contrasta `pkg.status`, los archivos y la versión redescubierta en HDD.
+The catalog keeps using `apps` on the HDD and `plugins` on usb0 or usb1. `pkg.sh` runs the operation outside the HMI thread. The runtime keeps the package lock and queries the result. Search for `route focus`, `settings install`, `settings remove` and `poll` in the CFW logs. A request message on its own does not prove a correct copy. Cross-check `pkg.status`, the files and the version rediscovered on the HDD.
 
-## Elegir una ubicación
+## Choosing a location
 
-Añade `menu` dentro de `[plugin]` en el descriptor que recibe [el generador](../tools/build_routes_lab.py). Ejemplo completo en [plugin.ini de prueba](../examples/hmi-lab/routes/plugin.ini).
+Add `menu` inside `[plugin]` in the descriptor received by [the generator](../tools/build_routes_lab.py). Full example in [test plugin.ini](../examples/hmi-lab/routes/plugin.ini).
 
 ```ini
 [plugin]
@@ -31,13 +31,13 @@ min_framework=2
 menu=VehicleInformation
 ```
 
-Sin `menu`, o con `menu=Apps`, el plugin aparece directamente en Multimedia. Se admiten destinos en `Multimedia`, `VehicleInformation`, `Settings`, `Navigation`, `Radio`, `Phone`, `OnlineServices` y `Addressbook`. Consulta las [reglas de BMW y sus iconos](componentes-cic.md). El gráfico de entrada depende de la regla del menú. El generador rechaza destinos desconocidos e IDs duplicados.
+Without `menu`, or with `menu=Apps`, the plugin appears directly in Multimedia. Destinations in `Multimedia`, `VehicleInformation`, `Settings`, `Navigation`, `Radio`, `Phone`, `OnlineServices` and `Addressbook` are supported. See the [BMW rules and their icons](componentes-cic.md). The entry graphic depends on the menu rule. The generator rejects unknown destinations and duplicate IDs.
 
-La elección se materializa **al generar la imagen de laboratorio**. El gestor BMW enumera los manifiestos al arrancar. Instalar desde USB actualiza el catálogo de Ajustes CFW. Crear, mover o eliminar el acceso BMW requiere regenerar el conjunto y arrancar en una imagen limpia sin alias antiguos. Un acceso que pierde su plugin muestra un aviso. No se asigna al siguiente elemento de la lista. Para un ejecutable hay que seleccionar Abrir explícitamente, para evitar que recuperar el foco cree un proceso.
+The choice is materialized **when the lab image is generated**. The BMW manager enumerates the manifests at boot. Installing from USB updates the Ajustes CFW catalog. Creating, moving or removing the BMW entry requires regenerating the set and booting into a clean image without old aliases. An entry that loses its plugin shows a warning. It is not assigned to the next item in the list. For an executable, Abrir must be selected explicitly, to prevent regaining focus from creating a process.
 
-## Construcción y comprobación
+## Building and checking
 
-Con el toolchain de [validación SH4](hmi-validation.md), desde la raíz del framework
+With the [SH4 validation](hmi-validation.md) toolchain, from the framework root
 
 ```powershell
 python tools/build_routes_lab.py
@@ -46,51 +46,51 @@ python tests/host/test_routes_lab.py
 python tools/run_host_tests.py
 ```
 
-Los dos primeros comandos generan `out/hmi-lab/routes.zip` y `routes-control.zip`. Sin argumentos incluyen dos ejemplos SH4 con sus descriptores, un módulo native y un programa exec. El control cambia los destinos a Multimedia para ejercitar la misma lógica cuando el emulador bloquea los menús. Los ZIP llevan `routes.json` con nombre BMW, destino, título e ID, y `sha256.json` con el hash de cada fichero de rootfs.
+The first two commands generate `out/hmi-lab/routes.zip` and `routes-control.zip`. Without arguments they include two SH4 examples with their descriptors, a native module and an exec program. The control changes the destinations to Multimedia to exercise the same logic when the emulator blocks the menus. The ZIPs carry `routes.json` with BMW name, destination, title and ID, and `sha256.json` with the hash of each rootfs file.
 
-Para preparar otras entradas pasa los ficheros como argumentos, por ejemplo `python tools/build_routes_lab.py ruta/uno/plugin.ini ruta/dos/plugin.ini`. Este modo reemplaza el ZIP de laboratorio y presupone los plugins instalados por separado. Los tests del ZIP usan el conjunto de demostración.
+To prepare other entries pass the files as arguments, for example `python tools/build_routes_lab.py path/one/plugin.ini path/two/plugin.ini`. This mode replaces the lab ZIP and assumes the plugins are installed separately. The ZIP tests use the demo set.
 
-1. Prepara una copia limpia de IDEmu con REMOTE_HMI activo, siguiendo el [laboratorio](hmi-lab.md). Usa solo un ZIP por arranque.
-2. Mapea `rootfs/usr/Hmi/data/ro/Plugins` en `userfiles/Hmi/data/ro/Plugins` y el árbol `rootfs/mnt/hbdebug/cicfw` en el HDD de prueba. Para navegación también sirve un alias de QNX a una copia del árbol en EFS_RO. Un árbol de solo lectura impide validar instalaciones y logs persistentes.
-3. Comprueba con `pidin -p HmiMain mem` las bibliotecas CFS, R00, R01 y una sola routes.so. Espera al arranque y verifica por separado cada entrada, su foco y la respuesta a pulsaciones.
-4. En una imagen con HDD de escritura y USB de prueba, comprueba instalación, actualización, borrado y nueva enumeración. No confundas poder ver la fila con haber completado una escritura.
+1. Prepare a clean IDEmu copy with REMOTE_HMI active, following the [lab](hmi-lab.md). Use only one ZIP per boot.
+2. Map `rootfs/usr/Hmi/data/ro/Plugins` to `userfiles/Hmi/data/ro/Plugins` and the `rootfs/mnt/hbdebug/cicfw` tree to the test HDD. For navigation, a QNX alias to a copy of the tree in EFS_RO also works. A read-only tree prevents validating installations and persistent logs.
+3. Check with `pidin -p HmiMain mem` the CFS, R00, R01 libraries and a single routes.so. Wait for boot and verify each entry separately, its focus and the response to presses.
+4. On an image with a writable HDD and a test USB, check installation, update, deletion and re-enumeration. Do not confuse being able to see the row with having completed a write.
 
-## Cómo se comparte el runtime
+## How the runtime is shared
 
-Cada bootstrap tiene un contexto privado `CfRoute` y el mismo contrato de modelos, acciones y estados de CFW.xml. Solo CFS (Ajustes CFW) programa el arranque en segundo plano al crear su instancia BMW, incluso sin entrar en Ajustes. La opción autostart=1 sigue siendo exclusiva de los plugins native. No se cambia desde el menú. Los tres cargan `routes.so` del HDD. El primer attach inicializa el catálogo y el entorno de módulos. Los siguientes comparten ese estado. Al cambiar el foco, `cf_hmi_bind` dirige los modelos al objeto BMW activo y se restauran sus capacidades. El dispatcher ignora las acciones de las otras instancias. El último cierre libera los módulos. Esta ruta está aislada por `CF_ROUTE_LAB`.
+Each bootstrap has a private `CfRoute` context and the same contract of models, actions and states of CFW.xml. Only CFS (Ajustes CFW) schedules the background start when creating its BMW instance, even without entering Settings. The autostart=1 option remains exclusive to native plugins. It is not changed from the menu. All three load `routes.so` from the HDD. The first attach initializes the catalog and the module environment. The following ones share that state. When focus changes, `cf_hmi_bind` directs the models to the active BMW object and their capabilities are restored. The dispatcher ignores the actions of the other instances. The last close releases the modules. This path is isolated by `CF_ROUTE_LAB`.
 
-La navegación comparte una sola página activa. El ID del plugin se resuelve en cada apertura y se verifica la versión mínima del framework. No se registra una aplicación en caliente ni se cambian los objetos BMW públicos del SDK. Quedan por validar el cambio de foco durante una operación de paquete, el retorno desde pantalla completa y el cierre con callbacks pendientes.
+Navigation shares a single active page. The plugin ID is resolved at each opening and the minimum framework version is verified. No application is registered hot nor are the SDK's public BMW objects changed. Still to be validated: the focus change during a package operation, the return from full screen and the close with pending callbacks.
 
-## Resultado del laboratorio
+## Lab result
 
-En el [registro de validación](validation.md) se distingue el perfil de destino del perfil de control. En esta imagen los menús principales Ajustes e Info vehículo quedaron deshabilitados. En el control anterior con Apps, desde Multimedia se comprobó la lista de gestión, el aviso de USB ausente, las opciones de la demo instalada, el cambio de aplicación y una acción del módulo abierto directamente. Las escrituras del gestor de paquetes se probaron en host.
+In the [validation log](validation.md) the target profile is distinguished from the control profile. In this image the Ajustes and Info vehículo (Vehicle info) main menus were left disabled. In the earlier control with Apps, from Multimedia the management list, the missing-USB warning, the options of the installed demo, the application switch and an action of the directly opened module were checked. The package manager's writes were tested on host.
 
-En la versión sin Apps, el control Multimedia mostró las dos demos directamente. Tras pulsar Abrir en la de tipo exec se verificó el fichero de ejecución dentro de QNX. Al cambiar a Demo native apareció la página del contador sin pasar por otro lanzador. Para repetir la comprobación usa una imagen nueva y confirma que falta el fichero de prueba antes de abrir el ejecutable.
+In the version without Apps, the Multimedia control showed the two demos directly. After pressing Abrir on the exec one, the execution file was verified inside QNX. On switching to Demo native, the counter page appeared without going through another launcher. To repeat the check use a new image and confirm that the test file is missing before opening the executable.
 
-## Pasar de un plugin a su entrada BMW
+## From a plugin to its BMW entry
 
-Para generar el mismo conjunto sin incluir los binarios de ejemplo ejecuta desde la raíz del repositorio
+To generate the same set without including the example binaries run from the repository root
 
 ```powershell
 python tools/build_routes_lab.py examples/hmi-lab/routes/plugin.ini examples/hmi-lab/routes/exec-demo/plugin.ini
 ```
 
-El orden de argumentos determina los alias R00, R01 y siguientes. Conserva el orden si vas a comparar dos imágenes. Esta orden sustituye `routes.zip`. Para recuperar las demos empaquetadas ejecuta de nuevo el generador sin argumentos. Comprueba siempre `routes.json` antes de copiar una prueba.
+The argument order determines the aliases R00, R01 and so on. Keep the order if you are going to compare two images. This command replaces `routes.zip`. To recover the packaged demos run the generator again without arguments. Always check `routes.json` before copying a test.
 
-| Campo | Quién lo utiliza | Efecto |
+| Field | Who uses it | Effect |
 |---|---|---|
-| `id` | Generador y catálogo | Clave estable de la carpeta, del acceso y del registro. De 1 a 31 letras minúsculas ASCII, dígitos o guiones |
-| `name` | Generador y catálogo | Título de la entrada, hasta 31 bytes. Para cambiar el título BMW hay que regenerar el XML |
-| `menu` | Generador | Determina `applicationType`. Se distingue entre mayúsculas y minúsculas |
-| `type`, `lib`, `exec` | Runtime | El tipo de la versión activa elige entre cargar el módulo y ofrecer la ejecución del proceso |
-| `min_framework` | Runtime | Impide abrir una versión que exige una ABI superior |
-| `autostart` | Runtime | Opción del desarrollador para módulos native. Omitirla en exec. No altera el destino del menú |
+| `id` | Generator and catalog | Stable key of the folder, the entry and the registry. 1 to 31 ASCII lowercase letters, digits or hyphens |
+| `name` | Generator and catalog | Entry title, up to 31 bytes. To change the BMW title the XML must be regenerated |
+| `menu` | Generator | Determines `applicationType`. It is case-sensitive |
+| `type`, `lib`, `exec` | Runtime | The type of the active version chooses between loading the module and offering process execution |
+| `min_framework` | Runtime | Prevents opening a version that requires a higher ABI |
+| `autostart` | Runtime | Developer option for native modules. Omit it for exec. It does not alter the menu destination |
 
-El generador comprueba identidad, nombre y destino. La lectura completa del descriptor corresponde al [analizador de CFW](../src/runtime/plugin_ini.c). Una compilación correcta del acceso no acredita que el plugin esté instalado.
+The generator checks identity, name and destination. The full reading of the descriptor belongs to the [CFW parser](../src/runtime/plugin_ini.c). A correct build of the entry does not prove that the plugin is installed.
 
-### Archivos que deben coincidir
+### Files that must match
 
-En la imagen de ejemplo, `R00.manifest` apunta a `R00.so` y `R00.xml` en `/usr/Hmi/data/ro/Plugins/R00/`. El bootstrap conserva el ID `native-demo`. El [catálogo](../src/runtime/catalog.c) busca la versión activa en el HDD.
+In the example image, `R00.manifest` points to `R00.so` and `R00.xml` in `/usr/Hmi/data/ro/Plugins/R00/`. The bootstrap keeps the ID `native-demo`. The [catalog](../src/runtime/catalog.c) looks up the active version on the HDD.
 
 ```text
 /mnt/hbdebug/cicfw/
@@ -98,28 +98,28 @@ En la imagen de ejemplo, `R00.manifest` apunta a `R00.so` y `R00.xml` en `/usr/H
     pkg.sh
     apps/
         native-demo/
-            active                    contiene 1.1.0
+            active                    contains 1.1.0
             1.1.0/
                 plugin.ini
                 native_demo.so
         exec-demo/
-            active                    contiene 1
+            active                    contains 1
             1/
                 plugin.ini
                 demo
 ```
 
-El nombre de carpeta tiene que coincidir con `id` y la versión de `active` con `version`. El ejecutable debe tener permiso de ejecución. Si el catálogo descarta una instalación incoherente, el acceso conserva su ID. La actualización del mismo ID y el alta de un nuevo destino son operaciones distintas.
+The folder name has to match `id` and the version in `active` has to match `version`. The executable must have execute permission. If the catalog discards an inconsistent installation, the entry keeps its ID. Updating the same ID and adding a new destination are different operations.
 
-### Arranque y foco
+### Startup and focus
 
-El [bootstrap](../src/bootstrap/bootstrap.cpp) de CFS espera 10 segundos para solicitar la carga en el hilo HMI mediante `PluginApp::post`. Si el cargador sigue vacío y el runtime no está disponible, programa hasta 36 reintentos separados por 5 segundos. Abrir una entrada también puede iniciar la carga antes. El primer attach prepara el entorno compartido y la notificación de capacidades activa el inicio de módulos. El mecanismo de recuperación de autoarranque se describe en [plugins](plugins.md).
+The CFS [bootstrap](../src/bootstrap/bootstrap.cpp) waits 10 seconds to request loading on the HMI thread through `PluginApp::post`. If the loader is still empty and the runtime is not available, it schedules up to 36 retries separated by 5 seconds. Opening an entry can also start loading earlier. The first attach prepares the shared environment and the capability notification triggers the module start. The autostart recovery mechanism is described in [plugins](plugins.md).
 
-El [runtime](../src/runtime/runtime.c) elige el destino al recibir el foco. El estado 10 y la acción de lista 111 se reutilizan dentro de cada instancia. `cf_hmi_bind` y `cf_mod_bind_app` actualizan el receptor de los modelos y el objeto de los módulos. El [menú](../src/runtime/menu.c) resuelve el ID sobre el catálogo actual. El proceso exec se solicita al pulsar Abrir y se comprueba si ya está en marcha. El mensaje de solicitud confirma el lanzamiento del shell. Para confirmar que el programa llegó a ejecutarse hay que comprobar una salida propia del proceso.
+The [runtime](../src/runtime/runtime.c) chooses the destination on receiving focus. State 10 and list action 111 are reused inside each instance. `cf_hmi_bind` and `cf_mod_bind_app` update the models' receiver and the modules' object. The [menu](../src/runtime/menu.c) resolves the ID against the current catalog. The exec process is requested when Abrir is pressed and it is checked whether it is already running. The request message confirms the launch of the shell. To confirm that the program actually ran, check an output of the process itself.
 
-## Prueba de aceptación y diagnóstico
+## Acceptance test and diagnosis
 
-Usa el perfil de control en una imagen limpia. Desde la consola del emulador comprueba antes de abrir cualquier entrada
+Use the control profile on a clean image. From the emulator console check before opening any entry
 
 ```sh
 pidin -p HmiMain mem | grep -E "CFW|CFS|R00|R01|routes"
@@ -127,19 +127,19 @@ ls -l /mnt/hbdebug/cicfw/apps/exec-demo/1
 ls /tmp/cfw-exec-demo.ok
 ```
 
-1. Espera al arranque. Deben aparecer CFS, R00, R01 y una sola routes.so. El fichero de confirmación de la demo debe estar ausente.
-2. En CD/Multimedia localiza Ajustes CFW, Demo native y Demo exec. Abre Demo exec. Si el foco está en la etiqueta inferior, sube una posición hasta Abrir Demo exec.
-3. Pulsa Abrir y ejecuta `cat /tmp/cfw-exec-demo.ok`. El resultado esperado es `Demo exec OK`. Este fichero pertenece exclusivamente al [ejemplo](../examples/hmi-lab/routes/exec-demo/demo.c).
-4. Vuelve a la columna izquierda y elige Demo native. El contador y las acciones deben aparecer directamente. Entra en Ajustes CFW para revisar las instalaciones. Comprueba el nombre de la fila antes de pulsar, especialmente en imágenes anteriores donde Borrar podía ocupar el primer puesto.
+1. Wait for boot. CFS, R00, R01 and a single routes.so must appear. The demo's confirmation file must be absent.
+2. In CD/Multimedia locate Ajustes CFW, Demo native and Demo exec. Open Demo exec. If focus is on the bottom label, go up one position to Abrir Demo exec.
+3. Press Abrir and run `cat /tmp/cfw-exec-demo.ok`. The expected result is `Demo exec OK`. This file belongs exclusively to the [example](../examples/hmi-lab/routes/exec-demo/demo.c).
+4. Go back to the left column and choose Demo native. The counter and the actions must appear directly. Enter Ajustes CFW to review the installations. Check the row name before pressing, especially on earlier images where Borrar could take the first place.
 
-| Síntoma | Qué comprobar |
+| Symptom | What to check |
 |---|---|
-| Aparece Apps | Imagen anterior o manifiesto de CFW conservado. Repetir con una copia limpia |
-| Ajustes y las demos aparecen juntos | Consultar `routes.json`. El perfil de control los reúne en Multimedia |
-| Ajustes o Info vehículo están en gris | Probar el control y registrar por separado la disponibilidad del menú original |
-| Runtime no disponible | Verificar el montaje, la ruta de `routes.so` y las bibliotecas mapeadas. El paquete USB normal usa `runtime.so` |
-| La app no figura en gestión | Revisar carpeta, `active`, nombre de versión, descriptor y permisos |
-| Se ve Lanzamiento solicitado sin efecto | Revisar el ejecutable, sus dependencias, el log del plugin y el efecto observable del proceso |
-| El USB no aparece | Revisar `plugins` en usb0 o usb1 y el formato de cada descriptor. Una versión diferente puede ser anterior a la instalada |
+| Apps appears | Earlier image or preserved CFW manifest. Repeat with a clean copy |
+| Ajustes and the demos appear together | Consult `routes.json`. The control profile groups them in Multimedia |
+| Ajustes or Info vehículo are greyed out | Try the control and record separately the availability of the original menu |
+| Runtime not available | Verify the mount, the path of `routes.so` and the mapped libraries. The normal USB package uses `runtime.so` |
+| The app is not listed in management | Review folder, `active`, version name, descriptor and permissions |
+| Lanzamiento solicitado (Launch requested) is shown with no effect | Review the executable, its dependencies, the plugin log and the process's observable effect |
+| The USB does not appear | Check `plugins` on usb0 or usb1 and the format of each descriptor. A different version may be older than the installed one |
 
-Para volver al estado inicial, apaga la copia de prueba y restaura la instantánea limpia completa. Evita mezclar los manifiestos de una compilación con bibliotecas o descripciones de otra. Conserva los recibos y los resultados de la [matriz de validación](validation.md).
+To return to the initial state, power off the test copy and restore the complete clean snapshot. Avoid mixing the manifests of one build with libraries or descriptions of another. Keep the receipts and the results of the [validation matrix](validation.md).

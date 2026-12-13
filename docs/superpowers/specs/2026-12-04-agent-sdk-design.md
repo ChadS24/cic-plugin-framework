@@ -1,136 +1,136 @@
-# SDK CFW para agentes y componentes comunes
+# CFW SDK for agents and common components
 
-## Petición y objetivo
+## Request and goal
 
-El usuario solicita un SDK práctico, los componentes comunes propuestos para CIC
-y, sobre todo, documentación Markdown para agentes que desarrollen los plugins.
-El SDK binario actual existe (`out/CFW-lvgl-sdk.zip`), pero no proporciona todavía
-un proyecto gráfico inicial, comandos de trabajo completos ni instrucciones para
-agentes. Este trabajo completa ese recorrido dentro de CFW.
+The user requests a practical SDK, the common components proposed for CIC and,
+above all, Markdown documentation for agents that develop the plugins.
+The current binary SDK exists (`out/CFW-lvgl-sdk.zip`), but it does not yet provide
+an initial graphical project, complete working commands or instructions for
+agents. This work completes that path within CFW.
 
-Resultado esperado: un agente recibe el SDK, lee `AGENTS.md`, genera un plugin,
-construye una interfaz con componentes CFW, la prueba en host y entrega un ZIP
-instalable desde Apps. No necesita consultar el código privado de CFW, firmware,
-clases BMW ni el repositorio N57.
+Expected result: an agent receives the SDK, reads `AGENTS.md`, generates a plugin,
+builds an interface with CFW components, tests it on the host and delivers a ZIP
+that can be installed from Apps. It does not need to consult CFW's private code, firmware,
+BMW classes or the N57 repository.
 
-## Enfoques y propuesta
+## Approaches and proposal
 
-1. **Kit completo y componentes compartidos de CFW (propuesto):** biblioteca UI,
-   cabeceras públicas, plantilla gráfica funcional, CLI y documentación distribuida
-   juntos. Más trabajo inicial; concentra las reglas de navegación y diseño en
-   el framework y deja al plugin su comportamiento específico.
-2. Solo cabeceras, ejemplo y documentos: facilita comenzar, pero cada plugin
-   termina copiando widgets y navegación. Insuficiente para los componentes
-   comunes solicitados.
-3. Generador de pantallas declarativas y editor visual: introduce otro lenguaje
-   y más herramientas. Fuera del alcance; los agentes ya pueden escribir C.
+1. **Complete kit and shared CFW components (proposed):** UI library, public
+   headers, functional graphical template, CLI and documentation distributed
+   together. More initial work; it concentrates the navigation and design rules in
+   the framework and leaves the plugin with its specific behavior.
+2. Headers, example and documents only: makes it easy to get started, but every plugin
+   ends up copying widgets and navigation. Insufficient for the requested common
+   components.
+3. Declarative screen generator and visual editor: introduces another language
+   and more tools. Out of scope; agents can already write C.
 
-La primera opción es la recomendación técnica; no se atribuye al usuario una
-elección de detalles de implementación que todavía no ha revisado.
+The first option is the technical recommendation; the user is not credited with
+choosing implementation details they have not yet reviewed.
 
-## Entregables
+## Deliverables
 
-### SDK distribuible y CLI
+### Distributable SDK and CLI
 
-- ZIP completo `out/CFW-sdk.zip`, utilizable extraído fuera del checkout, con
-  cabeceras, bibliotecas SH4/host disponibles, licencia, documentación, herramientas
-  y plantilla. Manifiesto de integridad para el kit completo, además del contrato
-  gráfico existente. No distribuir fuentes del motor LVGL ni bibliotecas BMW.
-- Python como entrada común: `cfw.py new`, `check`, `build`, `preview` y `package`.
-  Windows con toolchain QNX existente; host GCC para preview/pruebas. Sin introducir
-  Node, CMake, paquetes Python obligatorios ni descargas implícitas en plugins.
-- `new` valida ID/nombre/directorio y nunca sobrescribe un proyecto existente.
-- `check` verifica SDK/dependencias, manifiesto del plugin y herramientas necesarias;
-  distingue host de SH4. Mensajes con la acción para resolver el error.
-- `build` compila únicamente fuentes del plugin contra bibliotecas de CFW.
-- `preview` ejecuta la interfaz real en host y produce capturas a 800×480 y
-  1280×480, con una secuencia reproducible de eventos iDrive para probar navegación.
-  No se exige añadir un editor visual ni una ventana interactiva en esta fase.
-- `package` verifica arquitectura/imports/contratos y emite ZIP `plugins/<id>/`
-  y recibo de hashes. Nunca instala al USB físico, vehículo o flash.
+- Complete ZIP `out/CFW-sdk.zip`, usable when extracted outside the checkout, with
+  headers, available SH4/host libraries, license, documentation, tools
+  and template. Integrity manifest for the complete kit, in addition to the existing
+  graphical contract. Do not distribute LVGL engine sources or BMW libraries.
+- Python as the common entry point: `cfw.py new`, `check`, `build`, `preview` and `package`.
+  Windows with the existing QNX toolchain; host GCC for preview/tests. Without introducing
+  Node, CMake, mandatory Python packages or implicit downloads in plugins.
+- `new` validates ID/name/directory and never overwrites an existing project.
+- `check` verifies SDK/dependencies, plugin manifest and required tools;
+  it distinguishes host from SH4. Messages include the action to resolve the error.
+- `build` compiles only the plugin's sources against CFW libraries.
+- `preview` runs the real interface on the host and produces screenshots at 800×480 and
+  1280×480, with a reproducible sequence of iDrive events to test navigation.
+  Adding a visual editor or an interactive window is not required in this phase.
+- `package` verifies architecture/imports/contracts and emits a ZIP `plugins/<id>/`
+  and a hash receipt. It never installs to the physical USB, vehicle or flash.
 
-### Componentes UI propiedad de CFW
+### UI components owned by CFW
 
-- Biblioteca `libcicfw-ui.so.1` instalada por CFW en HDD. API pública C en
-  `cicfw/ui.h`, enlazada con el LVGL compartido ya existente. Solo renderers;
-  bootstrap, runtime y adaptadores HmiMain no adquieren dependencia LVGL/UI.
-- Tema común legible y escalado para 800×480 y 1280×480, usando las fuentes del SDK.
-  El plugin conserva el contenido y puede personalizar colores/estilos soportados.
-- Primera versión: marco de pantalla con título/estado, lista/menú seleccionable,
-  pestañas, diálogo de confirmación, tarjeta de valor e indicador tipo aguja.
-  Los valores ausentes se representan explícitamente, no como una medición cero.
-- Selección/foco claramente visibles y navegación común con iDrive. No crear un
-  sistema completo de temas, animaciones o nuevos widgets fuera de estos seis tipos.
-- Entrada normalizada `CicFwKeyEventV1`: giro cambia selección; pulsación activa;
-  izquierda/derecha cambia pestaña cuando corresponda; BACK cierra primero el
-  diálogo o vista secundaria y devuelve una solicitud de salida cuando no queda
-  nada que cerrar. La aplicación puede consumir eventos antes del manejo común
-  para comportamientos específicos, sin romper el contrato de salida/foco.
-- Ignorar releases y giros de cero pasos; limitar trabajo por evento, respetar
-  límites de listas y definir el comportamiento de listas vacías y extremos.
-  MENU/PDC se gobiernan por la visibilidad real; no inventar una tecla MENU.
-- No transferir objetos LVGL, estado de UI ni memoria C++ por la ABI del módulo.
+- Library `libcicfw-ui.so.1` installed by CFW on the HDD. Public C API in
+  `cicfw/ui.h`, linked with the already existing shared LVGL. Renderers only;
+  bootstrap, runtime and HmiMain adapters do not acquire an LVGL/UI dependency.
+- Common readable theme, scaled for 800×480 and 1280×480, using the SDK fonts.
+  The plugin keeps the content and can customize supported colors/styles.
+- First version: screen frame with title/status, selectable list/menu,
+  tabs, confirmation dialog, value card and needle-type indicator.
+  Missing values are represented explicitly, not as a zero measurement.
+- Clearly visible selection/focus and common navigation with iDrive. Do not create a
+  complete system of themes, animations or new widgets beyond these six types.
+- Normalized input `CicFwKeyEventV1`: rotation changes the selection; press activates;
+  left/right changes tab when applicable; BACK first closes the
+  dialog or secondary view and returns an exit request when nothing is left
+  to close. The application may consume events before the common handling
+  for specific behaviors, without breaking the exit/focus contract.
+- Ignore releases and zero-step rotations; limit work per event, respect
+  list limits and define the behavior for empty lists and edges.
+  MENU/PDC are governed by actual visibility; do not invent a MENU key.
+- Do not transfer LVGL objects, UI state or C++ memory through the module ABI.
 
-### Proyecto generado y ejemplo de referencia
+### Generated project and reference example
 
-- Plantilla gráfica completa, no pseudocódigo ni funciones pendientes: adaptador
-  native mínimo, renderer separado, transporte de entrada/visibilidad y recuperador
-  sin LVGL. Reutilizar patrones ya contrastados, sin incluir diagnosis de N57.
-- Infraestructura de ciclo de vida suministrada con la plantilla/SDK, claramente
-  separada de los archivos de interfaz que debe editar el agente. No ampliar la ABI
-  HmiMain ni crear otro servicio global en esta fase.
-- Un ejemplo compacto muestra los seis componentes, la interacción iDrive y el
-  cierre de un diálogo. Es también la prueba de extremo a extremo del SDK extraído.
-- No migrar pantallas N57 como parte implícita de este trabajo. N57 0.2.0 debe
-  seguir funcionando con el LVGL existente; no cambiar su navegación.
+- Complete graphical template, no pseudocode or pending functions: minimal native
+  adapter, separate renderer, input/visibility transport and a recoverer
+  without LVGL. Reuse proven patterns, without including N57 diagnostics.
+- Lifecycle infrastructure supplied with the template/SDK, clearly
+  separated from the interface files the agent must edit. Do not extend the HmiMain
+  ABI or create another global service in this phase.
+- A compact example shows the six components, the iDrive interaction and the
+  closing of a dialog. It is also the end-to-end test of the extracted SDK.
+- Do not migrate N57 screens as an implicit part of this work. N57 0.2.0 must
+  keep working with the existing LVGL; do not change its navigation.
 
-### Markdown orientado a agentes (entregable principal)
+### Agent-oriented Markdown (main deliverable)
 
-- `AGENTS.md` en la raíz del SDK: punto de entrada, orden de lectura, comandos,
-  archivos editables, límites de arquitectura y definición de terminado.
-- `AGENTS.md` en cada plugin generado: instrucciones autocontenidas relativas a
-  su SDK/dependencias, sin rutas personales ni referencias obligatorias al checkout.
-- Guías enlazadas: inicio rápido, API de componentes, ciclo de vida/iDrive/foco,
-  build/preview/pruebas, empaquetado y diagnóstico de errores habituales.
-- Recetas y ejemplos compilables: menú, pestañas, confirmación, actualización de
-  un indicador y manejo de datos ausentes. Evitar pseudocódigo presentado como API.
-- Una plantilla de encargo `.md` para un agente: objetivo del plugin, datos que
-  aporta el usuario, restricciones, criterios verificables y comandos de entrega.
-- Reglas concretas: SDK público fijado; no redefinir sus structs, recompilar LVGL,
-  copiar backends privados o bloquear el hilo HMI; permisos de diagnóstico explícitos;
-  no incluir credenciales/firmware; diferenciar pruebas host/SH4 y vehículo real.
-- Las firmas reales viven en cabeceras; la documentación enlaza a ellas y muestra
-  usos compilados en pruebas. Verificar que todas las rutas/comandos documentados
-  existen en el ZIP distribuido.
+- `AGENTS.md` at the SDK root: entry point, reading order, commands,
+  editable files, architecture limits and definition of done.
+- `AGENTS.md` in each generated plugin: self-contained instructions relative to
+  its SDK/dependencies, without personal paths or mandatory references to the checkout.
+- Linked guides: quick start, component API, lifecycle/iDrive/focus,
+  build/preview/tests, packaging and diagnosis of common errors.
+- Recipes and compilable examples: menu, tabs, confirmation, updating
+  an indicator and handling missing data. Avoid pseudocode presented as API.
+- A commission template `.md` for an agent: plugin goal, data supplied
+  by the user, constraints, verifiable criteria and delivery commands.
+- Concrete rules: pinned public SDK; do not redefine its structs, recompile LVGL,
+  copy private backends or block the HMI thread; explicit diagnostic permissions;
+  do not include credentials/firmware; distinguish host/SH4 tests from real vehicle tests.
+- Actual signatures live in headers; the documentation links to them and shows
+  uses compiled in tests. Verify that all documented paths/commands
+  exist in the distributed ZIP.
 
-## Compatibilidad y alcance
+## Compatibility and scope
 
-- Nueva versión de CFW para biblioteca UI/kit; conservar SONAME y contrato LVGL
-  existentes si no cambian sus parámetros. ABI del módulo native sin cambios.
-- Instalar framework y plugins por separado mediante los mecanismos existentes.
-- El ejemplo usa datos locales/demostración. Sin catálogo en red, editor visual,
-  nuevas fuentes de diagnosis, refactor general de N57 o integración Android Auto.
-- Trabajar en una rama de CFW desde `origin/main` actualizado. No modificar otros
-  proyectos para construir el SDK; se admiten proyectos generados de prueba en `out`.
-- No copiar a E:, hacer push ni merge como parte implícita de este diseño.
+- New CFW version for the UI library/kit; keep the SONAME and the existing LVGL
+  contract if their parameters do not change. Native module ABI unchanged.
+- Install framework and plugins separately through the existing mechanisms.
+- The example uses local/demo data. No network catalog, visual editor,
+  new diagnostic sources, general N57 refactor or Android Auto integration.
+- Work on a CFW branch from an updated `origin/main`. Do not modify other
+  projects to build the SDK; generated test projects in `out` are allowed.
+- Do not copy to E:, push or merge as an implicit part of this design.
 
-## Criterios de aceptación
+## Acceptance criteria
 
-1. Extraer el SDK fuera del checkout, generar un proyecto nuevo y compilarlo sin
-   fuentes privadas ni caché LVGL en el proyecto generado.
-2. Ejecutar su UI host en ambas resoluciones y probar selección, pestañas,
-   confirmación/cancelación/BACK, releases, cero pasos, extremos y lista vacía.
-3. Compilar SH4 y verificar NEEDED/RPATH de bibliotecas CFW y ausencia de LVGL/UI
-   en HmiMain y en el recuperador.
-4. Probar pérdida/retorno de foco y muerte de procesos, con recuperación de overlay
-   independiente de la disponibilidad de UI/LVGL.
-5. ZIP de plugin e instalador CFW verificados, incluyendo instalación/desinstalación
-   de la biblioteca UI. Contratos y dependencias incompatibles dan errores claros.
-6. Un SDK alterado y una salida de generador que sobrescriba archivos se rechazan.
-7. El agente puede completar el ejemplo siguiendo únicamente los `.md` del SDK;
-   rutas, comandos y ejemplos documentados se verifican automáticamente.
-8. No afirmar prueba en vehículo por superar las comprobaciones anteriores.
+1. Extract the SDK outside the checkout, generate a new project and compile it without
+   private sources or an LVGL cache in the generated project.
+2. Run its host UI at both resolutions and test selection, tabs,
+   confirmation/cancellation/BACK, releases, zero steps, edges and empty list.
+3. Compile SH4 and verify NEEDED/RPATH of CFW libraries and the absence of LVGL/UI
+   in HmiMain and in the recoverer.
+4. Test focus loss/return and process death, with overlay recovery
+   independent of UI/LVGL availability.
+5. Plugin ZIP and CFW installer verified, including installation/uninstallation
+   of the UI library. Incompatible contracts and dependencies give clear errors.
+6. A tampered SDK and a generator output that overwrites files are rejected.
+7. The agent can complete the example following only the SDK's `.md` files;
+   documented paths, commands and examples are verified automatically.
+8. Do not claim a vehicle test for passing the above checks.
 
-## Estado
+## Status
 
-Diseño aprobado por el usuario en chat el 2026-12-04; implementado y validado en host/SH4; vehículo pendiente.
+Design approved by the user in chat on 2026-12-04; implemented and validated on host/SH4; vehicle pending.

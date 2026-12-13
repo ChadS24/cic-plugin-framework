@@ -1,28 +1,28 @@
-# SDK CFW: entrada para agentes
+# CFW SDK: entry point for agents
 
-Este directorio es el SDK público completo. Puedes desarrollar un plugin con sus
-cabeceras, bibliotecas y herramientas sin acceder al repositorio de CFW, firmware,
-fuentes privadas BMW ni fuentes del motor LVGL.
+This directory is the complete public SDK. You can develop a plugin with its
+headers, libraries and tools without access to the CFW repository, firmware,
+private BMW sources or LVGL engine sources.
 
-## Lee en este orden
+## Read in this order
 
-1. [Inicio rápido](docs/quickstart.md): requisitos y primer proyecto.
-2. [Componentes](docs/components.md): API y recetas compiladas de referencia.
-3. [Ciclo de vida, entrada y foco](docs/lifecycle.md): límites que debes conservar.
-4. [Build, pruebas y preview](docs/build-preview.md): evidencias necesarias.
-5. [Paquete y recuperación de errores](docs/packaging-recovery.md): entrega verificable.
-6. [Plantilla de encargo](docs/agent-task.md): concreta el trabajo antes de editar.
+1. [Quick start](docs/quickstart.md): requirements and first project.
+2. [Components](docs/components.md): API and compiled reference recipes.
+3. [Lifecycle, input and focus](docs/lifecycle.md): limits you must preserve.
+4. [Build, tests and preview](docs/build-preview.md): required evidence.
+5. [Package and error recovery](docs/packaging-recovery.md): verifiable delivery.
+6. [Task template](docs/agent-task.md): specify the work before editing.
 
-Las firmas vigentes están en [ui.h](include/cicfw/ui.h),
-[module.h](include/cicfw/module.h), [lvgl.h](include/cicfw/lvgl.h) y
-[gfx.h](include/cicfw/gfx.h). No redefinas sus estructuras ni inventes servicios.
-La [plantilla gráfica](templates/graphical/app.c) muestra los componentes juntos.
+The current signatures are in [ui.h](include/cicfw/ui.h),
+[module.h](include/cicfw/module.h), [lvgl.h](include/cicfw/lvgl.h) and
+[gfx.h](include/cicfw/gfx.h). Do not redefine their structures nor invent services.
+The [graphical template](templates/graphical/app.c) shows the components together.
 
-## Recorrido mínimo
+## Minimal walkthrough
 
-`SDK` es la carpeta extraída que contiene este archivo y `cfw.py`; `PROJECT` es
-un directorio nuevo. Sustituye ambas rutas y entrecomíllalas si contienen espacios.
-Ejecuta los comandos desde cualquier directorio:
+`SDK` is the extracted folder containing this file and `cfw.py`; `PROJECT` is
+a new directory. Replace both paths and quote them if they contain spaces.
+Run the commands from any directory:
 
 ```text
 python SDK/cfw.py new --id demo --name Demo --output PROJECT
@@ -32,39 +32,39 @@ python SDK/cfw.py preview --project PROJECT
 python SDK/cfw.py package --project PROJECT
 ```
 
-## Qué editar y qué conservar
+## What to edit and what to keep
 
-Edita `app.c`, `app.h` y `plugin.ini` del proyecto generado para su contenido,
-comportamiento y metadatos. Lee antes su propio `AGENTS.md`. El adaptador native,
-renderer, transporte y recuperador son infraestructura suministrada por el SDK:
-conserva su coordinación de procesos, foco y salida. Un cambio a esa
-infraestructura exige una tarea explícita y sus pruebas de ciclo de vida.
+Edit `app.c`, `app.h` and `plugin.ini` of the generated project for its content,
+behavior and metadata. First read its own `AGENTS.md`. The native adapter,
+renderer, transport and recoverer are infrastructure supplied by the SDK:
+keep their coordination of processes, focus and exit. A change to that
+infrastructure requires an explicit task and its lifecycle tests.
 
-`sdk.json` inventaría y verifica todos los archivos distribuidos salvo él mismo;
-`sdk.lock.json` en cada proyecto fija el SHA256 de ese manifiesto. Conserva el
-SDK exacto usado para construir. `lvgl-sdk.json` describe además el inventario
-de cabeceras/bibliotecas gráficas. No desactives la integridad para sortear errores.
+`sdk.json` inventories and verifies all distributed files except itself;
+`sdk.lock.json` in each project pins the SHA256 of that manifest. Keep the
+exact SDK used to build. `lvgl-sdk.json` additionally describes the inventory
+of graphics headers/libraries. Do not disable integrity to work around errors.
 
-## Límites obligatorios
+## Mandatory limits
 
-- Usa la ABI C pública: sin STL, excepciones, objetos BMW ni propiedad de memoria
-  C++ atravesando el contrato del módulo. No copies backends privados.
-- UI y LVGL viven exclusivamente en el renderer y en su hilo de UI. El módulo
-  alojado en HmiMain y el recuperador no dependen de UI/LVGL.
-- No bloquees HmiMain ni el hilo UI con red, archivos, diagnóstico o esperas.
-  Usa trabajo separado y entrega instantáneas de datos al renderer.
-- BACK siempre llega a la navegación común. La visibilidad real gobierna el foco;
-  no inventes una tecla MENU para sustituirla.
-- No recompiles ni copies el motor LVGL al plugin; enlaza las bibliotecas del SDK.
-  No descargues una biblioteca con callbacks, trabajos o instancias pendientes.
-- Datos locales/demo por defecto. Un acceso diagnóstico necesita alcance y permiso
-  explícitos; el SDK no concede permisos ni aporta PRG o firmware.
-- No incluyas credenciales, claves, firmware ni datos privados en fuentes o ZIP.
-  Compilar o empaquetar nunca autoriza desplegar a USB, flash o vehículo.
+- Use the public C ABI: no STL, exceptions, BMW objects or C++ memory
+  ownership crossing the module contract. Do not copy private backends.
+- UI and LVGL live exclusively in the renderer and its UI thread. The module
+  hosted in HmiMain and the recoverer do not depend on UI/LVGL.
+- Do not block HmiMain nor the UI thread with network, files, diagnostics or waits.
+  Use separate work and deliver data snapshots to the renderer.
+- BACK always reaches the common navigation. Real visibility governs focus;
+  do not invent a MENU key to replace it.
+- Do not recompile nor copy the LVGL engine into the plugin; link the SDK libraries.
+  Do not unload a library with pending callbacks, jobs or instances.
+- Local/demo data by default. A diagnostic access needs explicit scope and permission;
+  the SDK does not grant permissions nor provide PRG or firmware.
+- Do not include credentials, keys, firmware or private data in sources or ZIP.
+  Compiling or packaging never authorizes deploying to USB, flash or vehicle.
 
-## Terminado significa
+## Done means
 
-Entrega el código, preview de 800×480 y 1280×480, resultado de los casos de entrada,
-build SH4 y paquete con recibo verificable. Distingue lo comprobado en host, lo
-compilado para SH4 y cualquier prueba real autorizada y realizada. Host y SH4
-no acreditan funcionamiento en el coche. Enumera las verificaciones pendientes.
+Deliver the code, 800×480 and 1280×480 preview, result of the input cases,
+SH4 build and package with a verifiable receipt. Distinguish what was verified on host, what was
+compiled for SH4 and any real test authorized and performed. Host and SH4
+do not prove operation in the car. List the pending verifications.

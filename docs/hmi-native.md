@@ -1,51 +1,51 @@
-# Pantallas BMW de CFW 0.8.5
+# CFW 0.8.5 BMW screens
 
-> **Rama feature/native-hmi.** La [guía de entradas directas](rutas-hmi.md) describe la variante sin Apps. Las menciones a Apps corresponden al paquete estándar o a pruebas anteriores. En el laboratorio actual CFS inicia la carga en segundo plano y los plugins se gestionan desde Ajustes CFW.
+> **Branch feature/native-hmi.** The [direct entries guide](rutas-hmi.md) describes the variant without Apps. Mentions of Apps correspond to the standard package or to earlier tests. In the current lab CFS starts loading in the background and plugins are managed from Ajustes CFW (CFW Settings).
 
-La versión [1512d58](https://github.com/josemalm32/cic-plugin-framework/commit/1512d586138ce329c145ba8294c77f9f5fe0ea59) permite que el módulo activo publique una pantalla BMW compartida. El firmware interpreta una estructura XML fija. Los módulos cambian los valores en ejecución. La investigación de [una descripción independiente por módulo](abi/hmi-plugin-resources.md) continúa.
+Version [1512d58](https://github.com/josemalm32/cic-plugin-framework/commit/1512d586138ce329c145ba8294c77f9f5fe0ea59) lets the active module publish a shared BMW screen. The firmware interprets a fixed XML structure. The modules change the values at runtime. The research into [an independent description per module](abi/hmi-plugin-resources.md) continues.
 
-## Qué interfaz elegir
+## Which interface to choose
 
-| Necesidad | Implementación | Límite |
+| Need | Implementation | Limit |
 |---|---|---|
-| Menú de un plugin | Estado 10, `rows` y `select` | Lista de una columna y etiqueta de estado |
-| Pantalla BMW con controles adicionales | Estado 30, `hmi_page` | Orden, cantidad de controles e iconos fijos |
-| Dibujo propio a pantalla completa | Estado 20, `enter_fullscreen` y [renderer](sdk/gfx-input.md) | El renderer gestiona dibujo y recuperación del overlay |
-| Una entrada BMW por cada aplicación | Investigación del gestor local | Sin API de registro independiente en este build |
+| A plugin's menu | State 10, `rows` and `select` | One-column list and status label |
+| BMW screen with additional controls | State 30, `hmi_page` | Fixed order, number of controls and icons |
+| Own full-screen drawing | State 20, `enter_fullscreen` and [renderer](sdk/gfx-input.md) | The renderer handles drawing and overlay recovery |
+| One BMW entry per application | Investigation of the local manager | No independent registration API in this build |
 
-La demo simula un reproductor. No abre un flujo de audio, controla Spotify ni registra una fuente multimedia. La página puede usarse sin tráfico CAN. La presencia de modelos de datos reservados no acredita que el coche entregue datos.
+The demo simulates a player. It does not open an audio stream, control Spotify or register a media source. The page can be used without CAN traffic. The presence of reserved data models does not prove that the car delivers data.
 
-## De la carga al primer botón
+## From loading to the first button
 
-1. HmiMain lee el [manifiesto](../packaging/flash/CFW.manifest) y el [XML](../packaging/flash/CFW.xml). La fábrica `cf_create` de [bootstrap.cpp](../src/bootstrap/bootstrap.cpp) construye una sola `bmw::PluginApp` con las dependencias y parámetros recibidos de BMW. Conserva los manejadores de acciones y foco.
-2. El [loader](../src/bootstrap/loader.c) obtiene `cicfw_runtime_query` del HDD por apertura o carga diferida. El runtime resuelve los símbolos BMW, prepara el catálogo y recibe las capacidades. El autoarranque espera esa negociación. Ver [estados de carga](sdk/contracts.md).
-3. [modules.c](../src/runtime/modules.c) carga el módulo, valida `cicfw_module_query` y le entrega un host con contexto por módulo. `init` prepara su estado. `rows` genera la lista y el runtime añade Volver. Las bibliotecas permanecen cargadas hasta finalizar el proceso.
-4. Una selección en la lista llega por 111. [runtime.c](../src/runtime/runtime.c) extrae la fila y llama a `select`. El módulo prepara `CicFwHmiPageV1` y llama a `hmi_page`. El adaptador publica el booleano y los siete textos. Al abrir se reserva el módulo activo en `g_full`, se marca `g_native_page` y se difiere el evento 32 hasta liberar el mutex. Esto permite la reentrada de foco.
-5. Una acción 113–117 llega a `event`. El módulo interpreta el ID, modifica su estado y vuelve a publicar la página completa. Al estar ya abierta, se actualizan los modelos sin volver a navegar. `render` vuelve a obtener las filas. El modelo 103 es común a ambas listas.
-6. Volver en la lista o `hmi_page(ctx, NULL)` solicita el evento 24. Al recuperar el foco de Apps, `rt_open` notifica visibilidad 0, libera la pantalla y entrega `CICFW_MOD_EV_FOCUS` con ID 1. La demo vuelve a su menú. Queda por comprobar el orden de foco y Back físico en CIC. `g_entering` permite ignorar una apertura transitoria durante la entrada.
+1. HmiMain reads the [manifest](../packaging/flash/CFW.manifest) and the [XML](../packaging/flash/CFW.xml). The `cf_create` factory in [bootstrap.cpp](../src/bootstrap/bootstrap.cpp) builds a single `bmw::PluginApp` with the dependencies and parameters received from BMW. It keeps the action and focus handlers.
+2. The [loader](../src/bootstrap/loader.c) obtains `cicfw_runtime_query` from the HDD by opening or deferred loading. The runtime resolves the BMW symbols, prepares the catalog and receives the capabilities. Autostart waits for that negotiation. See [loading states](sdk/contracts.md).
+3. [modules.c](../src/runtime/modules.c) loads the module, validates `cicfw_module_query` and gives it a host with per-module context. `init` prepares its state. `rows` generates the list and the runtime adds Volver (Back). The libraries stay loaded until the process ends.
+4. A selection in the list arrives through 111. [runtime.c](../src/runtime/runtime.c) extracts the row and calls `select`. The module prepares `CicFwHmiPageV1` and calls `hmi_page`. The adapter publishes the boolean and the seven texts. On opening, the active module is reserved in `g_full`, `g_native_page` is set and event 32 is deferred until the mutex is released. This allows focus reentry.
+5. An action 113–117 arrives at `event`. The module interprets the ID, modifies its state and republishes the complete page. Since it is already open, the models are updated without navigating again. `render` obtains the rows again. Model 103 is common to both lists.
+6. Volver in the list or `hmi_page(ctx, NULL)` requests event 24. On regaining Apps focus, `rt_open` notifies visibility 0, releases the screen and delivers `CICFW_MOD_EV_FOCUS` with ID 1. The demo returns to its menu. The order of focus and physical Back in the CIC remains to be checked. `g_entering` allows ignoring a transient opening during entry.
 
-## Inventario del XML
+## XML inventory
 
-| Estado o componente | ID | Modelo | Acción o evento |
+| State or component | ID | Model | Action or event |
 |---|---:|---|---|
-| Apps | 10 | título fijo | foco de entrada al runtime |
-| Lista Apps / etiqueta | 14 / 12 | 103 / 102 | 111 / sin acción |
-| Terminal | 20 | propiedad 26 con valor `2,0,8` | 112, evento 23 → acción 21 |
-| Página con barra | 30 | 150 título | evento 32 → acción 31 |
-| Etiqueta / separador | 33 / 34 | 151 / ninguno | sin acción |
-| Botón | 35 | 152 | 113 `CICFW_HMI_BUTTON` |
-| Opción | 36 | 157 booleano y 153 texto | 114 `CICFW_HMI_RADIO` |
-| Lista de la página | 37 | 103 | 111 → `select` |
-| Herramienta 1 | 38 | 158 icono 56992 y 154 ayuda | 115 `CICFW_HMI_TOOL1` |
-| Herramienta 2 | 39 | 159 icono 57350 y 155 ayuda | 116 `CICFW_HMI_TOOL2` |
-| Herramienta 3 | 40 | 160 icono 56991 y 156 ayuda | 117 `CICFW_HMI_TOOL3` |
-| Retorno a Apps | 10 | — | evento 24 → acción 22 |
+| Apps | 10 | fixed title | entry focus to the runtime |
+| Apps list / label | 14 / 12 | 103 / 102 | 111 / no action |
+| Terminal | 20 | property 26 with value `2,0,8` | 112, event 23 → action 21 |
+| Page with bar | 30 | 150 title | event 32 → action 31 |
+| Label / separator | 33 / 34 | 151 / none | no action |
+| Button | 35 | 152 | 113 `CICFW_HMI_BUTTON` |
+| Option | 36 | 157 boolean and 153 text | 114 `CICFW_HMI_RADIO` |
+| Page list | 37 | 103 | 111 → `select` |
+| Tool 1 | 38 | 158 icon 56992 and 154 help | 115 `CICFW_HMI_TOOL1` |
+| Tool 2 | 39 | 159 icon 57350 and 155 help | 116 `CICFW_HMI_TOOL2` |
+| Tool 3 | 40 | 160 icon 56991 and 156 help | 117 `CICFW_HMI_TOOL3` |
+| Return to Apps | 10 | — | event 24 → action 22 |
 
-101 y 110 continúan reservados sin botón visible en esta versión. Los modelos 230–243 y sus tipos están en [reserved.h](../src/bootstrap/reserved.h). Los iconos son referencias preinstaladas de PIM. El aspecto y la correspondencia visual con anterior, pausa y siguiente están pendientes.
+101 and 110 remain reserved without a visible button in this version. Models 230–243 and their types are in [reserved.h](../src/bootstrap/reserved.h). The icons are preinstalled PIM references. The appearance and the visual correspondence with previous, pause and next are pending.
 
-## Contrato de un plugin
+## A plugin's contract
 
-Distinguir ABI de framework 4, ABI de módulo 1 y versión de entrega 0.8.5. `min_framework=4` por sí solo también acepta 0.8.4. La extensión está al final de [CicFwHostV1](../include/cicfw/module.h). Comprobar primero el tamaño, después el puntero y el bit de capacidad. Ofrecer el menú normal si falta soporte. La demo conserva `min_framework=2` gracias a esta comprobación.
+Distinguish framework ABI 4, module ABI 1 and delivery version 0.8.5. `min_framework=4` on its own also accepts 0.8.4. The extension is at the end of [CicFwHostV1](../include/cicfw/module.h). Check the size first, then the pointer and the capability bit. Offer the normal menu if support is missing. The demo keeps `min_framework=2` thanks to this check.
 
 ```c
 #include <stddef.h>
@@ -70,13 +70,13 @@ int mostrar_pista(const CicFwHostV1 *h, const char *titulo, int pausa)
 }
 ```
 
-- Invocar desde `select` o `event` de tipo `CICFW_MOD_EV_ACTION` en el hilo HMI. El contexto es el recibido del host. `init`, `rows`, temporizadores y workers quedan fuera del contrato. `refresh` repinta la lista, sin volver a enviar los campos de la página. Un progreso periódico autónomo requeriría trabajo adicional.
-- Los textos UTF-8 son prestados durante la llamada. Cada publicación reemplaza todos los campos. `NULL` en una cadena la vacía. [cic_hmi.c](../src/runtime/cic_hmi.c) usa un búfer de 96 unidades UTF-16 incluido el terminador y conversión limitada al BMP. Las filas admiten 64 bytes incluido el terminador, hasta 32 filas del módulo. Respetar siempre el máximo recibido.
-- `0` indica solicitud enviada. `-1` puede indicar falta de capacidad, turno incorrecto, módulo inactivo, otra pantalla ocupada, retorno sin página o fallo del adaptador booleano. El bit 4 se anuncia desde el bootstrap al registrar la entrada mediante mapas. La disponibilidad de `updateModel(unsigned,bool)` se comprueba por separado al publicar.
-- Al cambiar de página, devolver `CICFW_SEL_STAY` y adaptar `rows` al nuevo contexto. La opción de selección requiere que el módulo actualice `checked`. Para volver mediante una acción, pasar `NULL` como página. Evitar pedir simultáneamente pantalla completa.
-- Las operaciones lentas van fuera de HmiMain. El contrato de registro y procesos hijos figura en [SDK](sdk/contracts.md). No conservar un Parcel pasado a un callback.
+- Invoke from `select` or `event` of type `CICFW_MOD_EV_ACTION` on the HMI thread. The context is the one received from the host. `init`, `rows`, timers and workers are outside the contract. `refresh` repaints the list, without resending the page fields. An autonomous periodic progress would require additional work.
+- The UTF-8 texts are borrowed during the call. Each publication replaces all the fields. `NULL` in a string empties it. [cic_hmi.c](../src/runtime/cic_hmi.c) uses a buffer of 96 UTF-16 units including the terminator and conversion limited to the BMP. Rows allow 64 bytes including the terminator, up to 32 module rows. Always respect the maximum received.
+- `0` indicates request sent. `-1` can indicate missing capability, wrong turn, inactive module, another screen busy, return without a page or failure of the boolean adapter. Bit 4 is announced from the bootstrap when registering the entry through maps. The availability of `updateModel(unsigned,bool)` is checked separately on publishing.
+- When changing page, return `CICFW_SEL_STAY` and adapt `rows` to the new context. The selection option requires the module to update `checked`. To go back through an action, pass `NULL` as the page. Avoid requesting full screen simultaneously.
+- Slow operations go outside HmiMain. The contract for registration and child processes is in the [SDK](sdk/contracts.md). Do not keep a Parcel passed to a callback.
 
-Ver [demo completa](../examples/native-demo/native_demo.c), [prueba con host simulado](../tests/host/test_modules.c) y [procedimiento de validación](hmi-validation.md).
+See the [complete demo](../examples/native-demo/native_demo.c), [test with simulated host](../tests/host/test_modules.c) and [validation procedure](hmi-validation.md).
 
 
-Consulta [los componentes nativos y sus variantes](componentes-cic.md) y [la guía de iconos preinstalados](recursos-cic.md).
+See [the native components and their variants](componentes-cic.md) and [the guide to preinstalled icons](recursos-cic.md).

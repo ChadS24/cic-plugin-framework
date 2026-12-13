@@ -1,33 +1,33 @@
-# LVGL compartido de CFW 0.7
+# CFW 0.7 shared LVGL
 
-CFW construye LVGL 8.3.11 y lo instala en HDD como
-`/mnt/hbdebug/cicfw/libcicfw-lvgl8.so.1`. Los plugins compilan su interfaz usando
-`out/sdk/include` y enlazan contra `out/sdk/lib/sh4/libcicfw-lvgl8.so.1` con RPATH
-`/mnt/hbdebug/cicfw`. No compilan el motor LVGL.
+CFW builds LVGL 8.3.11 and installs it on the HDD as
+`/mnt/hbdebug/cicfw/libcicfw-lvgl8.so.1`. Plugins compile their interface using
+`out/sdk/include` and link against `out/sdk/lib/sh4/libcicfw-lvgl8.so.1` with RPATH
+`/mnt/hbdebug/cicfw`. They do not build the LVGL engine.
 
-SDK independiente: `out/CFW-lvgl-sdk.zip`, con cabeceras, biblioteca real SH4,
-licencia y `lvgl-sdk.json` (revisión CFW, contrato, hashes). Generar host con
-`python tools/build_lvgl.py --host`; generar SH4 y USB con `python tools/build.py`.
-El SDK conserva bibliotecas host ya generadas en `lib/windows` o `lib/linux`.
-El build del consumidor valida el manifiesto y fija la revisión CFW.
+Standalone SDK: `out/CFW-lvgl-sdk.zip`, with headers, the real SH4 library,
+license and `lvgl-sdk.json` (CFW revision, contract, hashes). Generate host with
+`python tools/build_lvgl.py --host`; generate SH4 and USB with `python tools/build.py`.
+The SDK keeps already-generated host libraries in `lib/windows` or `lib/linux`.
+The consumer's build validates the manifest and pins the CFW revision.
 
-Incluir `<lvgl/lvgl.h>` y `<cicfw/lvgl.h>`, con `LV_CONF_INCLUDE_SIMPLE`.
-Antes de `lv_init`, comparar `cicfw_lvgl_contract()` con
-`CICFW_LVGL_CONTRACT`. Un cambio incompatible requiere otro SONAME. Esta versión
-fija la revisión LVGL y el hash de `lv_conf.h` en el contrato; cambiar configuración
-exige actualizar también el SDK y los consumidores.
+Include `<lvgl/lvgl.h>` and `<cicfw/lvgl.h>`, with `LV_CONF_INCLUDE_SIMPLE`.
+Before `lv_init`, compare `cicfw_lvgl_contract()` with
+`CICFW_LVGL_CONTRACT`. An incompatible change requires another SONAME. This version
+pins the LVGL revision and the `lv_conf.h` hash in the contract; changing the configuration
+also requires updating the SDK and the consumers.
 
-Configuración común: color 32 bits, malloc/free/realloc, fuentes Montserrat
-14/20/28/40/48 y tema básico. La UI, estilos y lógica pertenecen al plugin.
-Cada proceso renderer tiene su propio estado LVGL y llama a LVGL desde un hilo.
-No pasar objetos LVGL por la ABI de módulos ni cargar esta biblioteca en HmiMain.
+Common configuration: 32-bit color, malloc/free/realloc, Montserrat fonts
+14/20/28/40/48 and basic theme. The UI, styles and logic belong to the plugin.
+Each renderer process has its own LVGL state and calls LVGL from a single thread.
+Do not pass LVGL objects through the module ABI or load this library in HmiMain.
 
-El proveedor `libcicfw-gfx.so` conserva el acceso a GF/layermanager y los píxeles;
-también puede usarse sin LVGL. La demo y el splash autónomo conservan su motor
-integrado para funcionar antes de instalar la biblioteca compartida.
+The `libcicfw-gfx.so` provider keeps access to GF/layermanager and the pixels;
+it can also be used without LVGL. The demo and the standalone splash keep their
+built-in engine so they work before the shared library is installed.
 
-Pruebas host y SH4 no acreditan el cargador dinámico ni el mando en el CIC real.
+Host and SH4 tests do not prove the dynamic loader or the controller on the real CIC.
 
-Para crear plugins con agentes, usar el kit completo `out/CFW-sdk.zip` y su
-`AGENTS.md`. El ZIP LVGL es un artefacto de bajo nivel; ver
-[SDK para agentes](agent-sdk.md).
+To create plugins with agents, use the complete kit `out/CFW-sdk.zip` and its
+`AGENTS.md`. The LVGL ZIP is a low-level artifact; see
+[SDK for agents](agent-sdk.md).

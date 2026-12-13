@@ -1,26 +1,26 @@
-# Componentes CFW y recetas
+# CFW components and recipes
 
-La autoridad es [cicfw/ui.h](../include/cicfw/ui.h). El ejemplo compilable está en
-[templates/graphical/app.c](../templates/graphical/app.c), con sus declaraciones en
-[app.h](../templates/graphical/app.h). Genera un proyecto y ejecuta preview para
-probar esas recetas juntas. Los fragmentos siguientes se ejecutan dentro de los
-callbacks del renderer; no constituyen otro `main` ni crean un segundo contexto.
+The authority is [cicfw/ui.h](../include/cicfw/ui.h). The compilable example is in
+[templates/graphical/app.c](../templates/graphical/app.c), with its declarations in
+[app.h](../templates/graphical/app.h). Generate a project and run preview to
+test these recipes together. The following fragments run inside the
+renderer callbacks; they are not another `main` nor do they create a second context.
 
-## Contexto y marco
+## Context and frame
 
-La infraestructura crea `CicFwUi` mediante `cicfw_ui_create(width, height, title)`
-y lo entrega a `app_init(CicFwUi *ui)`. No crees ni destruyas ese contexto desde
-la aplicación: el renderer controla su vida. Obtén la pantalla con
-`cicfw_ui_screen(ui)` y el contenedor de contenido con `cicfw_ui_content(ui)` si
-necesitas objetos LVGL adicionales. Mantén esos objetos dentro del renderer.
-Los objetos devueltos pertenecen a la UI y se destruyen con ella. El contexto
-requiere LVGL inicializado y display registrado; la plantilla se encarga de ello.
+The infrastructure creates `CicFwUi` through `cicfw_ui_create(width, height, title)`
+and hands it to `app_init(CicFwUi *ui)`. Do not create or destroy that context from
+the application: the renderer controls its lifetime. Get the screen with
+`cicfw_ui_screen(ui)` and the content container with `cicfw_ui_content(ui)` if
+you need additional LVGL objects. Keep those objects inside the renderer.
+The returned objects belong to the UI and are destroyed with it. The context
+requires LVGL initialized and a registered display; the template takes care of that.
 
 ```c
 cicfw_ui_status(ui, "Datos de demostracion");
 ```
 
-## Lista y pestañas
+## List and tabs
 
 ```c
 static const char * const items[] = { "Resumen", "Detalle", "Salir" };
@@ -29,16 +29,16 @@ cicfw_ui_menu(ui, items, 3);
 cicfw_ui_tabs(ui, tabs, 2);
 ```
 
-Menú y pestañas admiten hasta 32 entradas, copian los textos y reinician su
-selección al reemplazar entradas. Devuelven 0 en éxito y -1 con argumentos
-inválidos: comprueba ese resultado, como hace la plantilla compilada.
-Usa `cicfw_ui_selected(ui)` al recibir `CICFW_UI_ACTIVATE` y
-`cicfw_ui_tab(ui)` al recibir `CICFW_UI_TAB`. La selección se limita a los
-extremos, sin dar vueltas. Una lista vacía devuelve selección 0 y no activa nada.
-No interpretes ese 0 como una fila existente. Giro mueve la selección;
-izquierda/derecha permite la navegación de pestañas definida por la biblioteca.
+Menu and tabs support up to 32 entries, copy the texts and reset their
+selection when entries are replaced. They return 0 on success and -1 with invalid
+arguments: check that result, as the compiled template does.
+Use `cicfw_ui_selected(ui)` when receiving `CICFW_UI_ACTIVATE` and
+`cicfw_ui_tab(ui)` when receiving `CICFW_UI_TAB`. The selection is clamped to the
+ends, without wrapping. An empty list returns selection 0 and activates nothing.
+Do not interpret that 0 as an existing row. Rotation moves the selection;
+left/right allows the tab navigation defined by the library.
 
-## Tarjeta y dato ausente
+## Card and missing data
 
 ```c
 lv_obj_t *card;
@@ -47,10 +47,10 @@ cicfw_ui_card_set(card, "83", "C", 1);
 cicfw_ui_card_set(card, "", "C", 0);
 ```
 
-`valid=0` expresa dato ausente, caducado o no disponible. No conviertas una
-lectura inválida en cero. Conserva el puntero solo durante la vida del contexto UI.
+`valid=0` expresses missing, expired or unavailable data. Do not turn an invalid
+reading into zero. Keep the pointer only for the lifetime of the UI context.
 
-## Indicador
+## Gauge
 
 ```c
 lv_obj_t *gauge;
@@ -59,29 +59,29 @@ cicfw_ui_gauge_set(gauge, 65, 1);
 cicfw_ui_gauge_set(gauge, 0, 0);
 ```
 
-Define un intervalo con mínimo menor que máximo y usa unidades coherentes en los
-datos. Actualiza el indicador desde `app_tick`, al aplicar una instantánea nueva;
-ningún trabajador debe llamar a esta API.
+Define a range with minimum less than maximum and use consistent units in the
+data. Update the gauge from `app_tick`, when applying a new snapshot;
+no worker should call this API.
 
-## Confirmación y vista secundaria
+## Confirmation and secondary view
 
 ```c
 cicfw_ui_confirm(ui, "Confirmar", "Aplicar el cambio local?");
 ```
 
-La creación del diálogo devuelve 0 en éxito o -1 si falla, y reemplaza un modal
-anterior. Comprueba el resultado antes de asumir que está abierto.
-El diálogo empieza en Cancelar. Giro/izquierda/derecha eligen y PUSH devuelve
-`CICFW_UI_CONFIRM` o `CICFW_UI_CANCEL`. Ejecuta la acción solo tras CONFIRM.
-`cicfw_ui_dialog_open(ui)` consulta su estado. BACK lo cancela antes de cerrar
-una vista secundaria o solicitar salir.
+Creating the dialog returns 0 on success or -1 on failure, and replaces a previous
+modal. Check the result before assuming it is open.
+The dialog starts on Cancelar. Rotation/left/right choose and PUSH returns
+`CICFW_UI_CONFIRM` or `CICFW_UI_CANCEL`. Run the action only after CONFIRM.
+`cicfw_ui_dialog_open(ui)` queries its state. BACK cancels it before closing
+a secondary view or requesting exit.
 
-Marca una vista secundaria con `cicfw_ui_set_secondary(ui, 1)`. La navegación
-común devuelve `CICFW_UI_BACK` al cerrarla; restaura entonces el contenido
-principal en `app_action`. Sin diálogo ni vista secundaria, BACK devuelve
-`CICFW_UI_EXIT`, que atiende la infraestructura de salida.
+Mark a secondary view with `cicfw_ui_set_secondary(ui, 1)`. The common navigation
+returns `CICFW_UI_BACK` on closing it; then restore the main content
+in `app_action`. With no dialog or secondary view, BACK returns
+`CICFW_UI_EXIT`, which the exit infrastructure handles.
 
-## Contrato de la aplicación
+## Application contract
 
 ```c
 int app_init(CicFwUi *ui);
@@ -91,13 +91,13 @@ void app_tick(uint32_t elapsed_ms);
 void app_shutdown(void);
 ```
 
-`app_key` devuelve 1 si consume una tecla específica y 0 para navegación común.
-BACK siempre pasa a la navegación común. No vuelvas a llamar a `cicfw_ui_key`
-desde `app_key`: el renderer ya despacha el evento. `app_action` recibe acciones
-comunes; `CICFW_UI_NONE` indica que no hay acción. `app_tick` actualiza datos sin
-bloquear. Libera recursos propios en `app_shutdown` antes de destruirse la UI.
+`app_key` returns 1 if it consumes a specific key and 0 for common navigation.
+BACK always goes to the common navigation. Do not call `cicfw_ui_key` again
+from `app_key`: the renderer already dispatches the event. `app_action` receives
+common actions; `CICFW_UI_NONE` indicates there is no action. `app_tick` updates data without
+blocking. Release your own resources in `app_shutdown` before the UI is destroyed.
 
-La biblioteca publica `cicfw_ui_contract()` y el contrato
-`CICFW_UI_CONTRACT` (`"cfw-ui-1:" CICFW_LVGL_CONTRACT`). Comprueba LVGL antes de
-crear objetos. Un fallo de contrato requiere un conjunto SDK/runtime compatible;
-no se resuelve eliminando la comprobación.
+The library publishes `cicfw_ui_contract()` and the contract
+`CICFW_UI_CONTRACT` (`"cfw-ui-1:" CICFW_LVGL_CONTRACT`). Check LVGL before
+creating objects. A contract failure requires a compatible SDK/runtime set;
+it is not solved by removing the check.

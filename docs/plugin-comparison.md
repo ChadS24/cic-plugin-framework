@@ -1,44 +1,44 @@
-# Comparación con el plugin CIC funcional
+# Comparison with the working CIC plugin
 
-Revisión de código local: 2026-12-02. El usuario confirma que el plugin funciona.
-Esta revisión no repite pruebas de coche ni extiende esa confirmación a capacidades
-que el plugin no utiliza. Procedencia y hashes: [ABI](abi/cic-sh4.md).
+Local code review: 2026-12-02. The user confirms the plugin works.
+This review does not repeat car tests nor extend that confirmation to capabilities
+the plugin does not use. Provenance and hashes: [ABI](abi/cic-sh4.md).
 
-## Resultado
+## Result
 
-La separación flash/HDD y la ABI propuestas encajan. El diseño inicial necesitaba
-corregir carga en factory, apertura posterior y descripción del threading/build.
-Ya están corregidas en especificación, contratos y plan. No se modificó Android Auto.
+The proposed flash/HDD split and ABI fit. The initial design needed
+corrections for factory loading, later opening and the description of threading/build.
+They are already corrected in the specification, contracts and plan. Android Auto was not modified.
 
-| Tema | Evidencia del plugin | Resultado para framework |
+| Topic | Plugin evidence | Result for framework |
 |---|---|---|
-| Descriptor | AAPlugin.cpp: CicPluginAppInfo, assert 20 bytes, create+12/destroy+16 | conservar exactamente el patrón CIC |
-| Creación | aap_create construye PluginApp nativa y registra handlers | bootstrap hace lo mismo; no subclass/vtable NBT |
-| Carga HDD | onConnect hace dlopen(AAP_LIB, 2), luego dlsym de funciones C | corregido: cargar al entrar en Apps (foco del estado) o al pulsar Abrir, no en factory |
-| UI inicial | create evita updateModel antes del inicio del adaptador | preservar texto XML y actualizar al abrir |
-| Apertura runtime | AA onConnect actúa inmediatamente tras cargar biblioteca | añadido open explícito después de attach; no esperar otro foco |
-| Errores de biblioteca | onConnect informa de archivo ausente/carga fallida/incompatibilidad | bootstrap necesita updateModel y handler propio; no es solo constructor/dlopen |
-| Persistencia de código | biblioteca AA permanece cargada | coherente: sin hot unload en V1 |
-| Destrucción | aap_destroy invoca deleting destructor nativo vtable[1] | conservar; detener runtime antes |
-| UI desde workers | ui/UiGuard usa mutex, no dispatch universal | UI-only del framework es política nueva; dispatcher por validar |
-| Llamadas HMI privadas | ejecutor IBA captura/verifica ProcUnit y perfil | no copiar direcciones ni exportar detalles a apps |
-| Build | GCC 3.3.5, SH4 LE, sin RTTI/excepciones, ld -z defs | adoptar método probado, sin libstdc++ ajena |
-| Tamaño ELF | build_plugin no invoca strip sobre AAPlugin.so | 81 KiB no es mínimo ni tamaño stripped demostrado |
-| Instalación | .so/XML/manifest en EFS; biblioteca/ejecutables HDD | mantener reparto, cero crecimiento flash por app |
-| Variante ro | instalador replica XML/manifest bajo hbuser cuando existe | comprobar ro efectivo; no asumir EFS único punto de descubrimiento |
-| Menús | XML fijo con botones/label/terminalUI | lista dinámica con DataTable probada en emulador (abi/cic-sh4.md); coche pendiente |
+| Descriptor | AAPlugin.cpp: CicPluginAppInfo, assert 20 bytes, create+12/destroy+16 | keep exactly the CIC pattern |
+| Creation | aap_create builds a native PluginApp and registers handlers | bootstrap does the same; no NBT subclass/vtable |
+| HDD loading | onConnect does dlopen(AAP_LIB, 2), then dlsym of C functions | corrected: load on entering Apps (state focus) or on pressing Open, not in factory |
+| Initial UI | create avoids updateModel before the adapter starts | preserve XML text and update on open |
+| Runtime opening | AA onConnect acts immediately after loading the library | added explicit open after attach; do not wait for another focus |
+| Library errors | onConnect reports missing file/failed load/incompatibility | bootstrap needs updateModel and its own handler; it is not just constructor/dlopen |
+| Code persistence | AA library stays loaded | consistent: no hot unload in V1 |
+| Destruction | aap_destroy invokes native deleting destructor vtable[1] | keep; stop the runtime beforehand |
+| UI from workers | ui/UiGuard uses a mutex, not a universal dispatch | framework UI-only is a new policy; dispatcher to be validated |
+| Private HMI calls | IBA executor captures/verifies ProcUnit and profile | do not copy addresses nor export details to apps |
+| Build | GCC 3.3.5, SH4 LE, no RTTI/exceptions, ld -z defs | adopt the proven method, no foreign libstdc++ |
+| ELF size | build_plugin does not run strip on AAPlugin.so | 81 KiB is not a minimum nor a demonstrated stripped size |
+| Installation | .so/XML/manifest in EFS; library/executables on HDD | keep the split, zero flash growth per app |
+| ro variant | installer replicates XML/manifest under hbuser when it exists | check effective ro; do not assume EFS is the only discovery point |
+| Menus | fixed XML with buttons/label/terminalUI | dynamic list with DataTable tested in emulator (abi/cic-sh4.md); car pending |
 
-## Capacidades respaldadas y trabajo nuevo
+## Supported capabilities and new work
 
-Respaldado por el patrón funcional: plugin mínimo nativo, acciones, modelos de texto,
-carga SH4 desde HDD y llamadas entre bibliotecas mediante símbolos C.
+Backed by the working pattern: minimal native plugin, actions, text models,
+SH4 loading from HDD and calls between libraries through C symbols.
 
-Nuevo: loader genérico versionado, catálogo HDD, listas nativas, asignación de IDs,
-contrato de módulos, recuperación del runtime y protocolo de servicios. Requieren
-implementación/pruebas propias; el funcionamiento de AA no las demuestra.
+New: generic versioned loader, HDD catalog, native lists, ID assignment,
+module contract, runtime recovery and service protocol. They require
+their own implementation/tests; AA working does not prove them.
 
-## Límite del objetivo de tamaño
+## Limit of the size target
 
-16 KiB es un objetivo propuesto, no un resultado obtenido del plugin. El coste ELF,
-constructor, imports, handler y XML debe medirse con el build real. La captura
-histórica de flash al 99% no sustituye df actual ni el margen para escritura temporal.
+16 KiB is a proposed target, not a result obtained from the plugin. The cost of ELF,
+constructor, imports, handler and XML must be measured with the real build. The historical
+flash capture at 99% does not replace the current df nor the margin for temporary writes.

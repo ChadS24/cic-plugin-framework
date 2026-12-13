@@ -1,202 +1,202 @@
-# Plugins CFW: formato, catálogo e instalación desde USB
+# CFW plugins: format, catalog and installation from USB
 
-> **Rama feature/native-hmi.** La [guía de entradas directas](rutas-hmi.md) describe la variante sin Apps. Las menciones a Apps corresponden al paquete estándar o a pruebas anteriores. En el laboratorio actual CFS inicia la carga en segundo plano y los plugins se gestionan desde Ajustes CFW.
+> **Branch feature/native-hmi.** The [direct entries guide](rutas-hmi.md) describes the variant without Apps. Mentions of Apps correspond to the standard package or to earlier tests. In the current laboratory CFS starts loading in the background and plugins are managed from Ajustes CFW (CFW Settings).
 
-Estado: especificación v1 (2026-12-03). Nada de esto está probado en coche.
+Status: specification v1 (2026-12-03). None of this is tested in a car.
 
-## Decisiones del usuario (2026-12-03)
+## User decisions (2026-12-03)
 
-- Un plugin mínimo declara id, nombre, versión y, opcionalmente, requisitos.
-- El runtime instala, actualiza y desinstala desde su propio menú.
-- USB: carpeta `/plugins`, una subcarpeta por plugin.
-- Instalar si no existe; actualizar si la versión es **distinta** (sin orden de
-  versiones); desinstalar desde el menú (elegir app → "Desinstalar").
-- Al actualizar se borra la versión anterior cuando la nueva queda activa.
-- Android Auto debe poder ser un plugin con el mismo menú que tiene hoy.
+- A minimal plugin declares id, name, version and, optionally, requirements.
+- The runtime installs, updates and uninstalls from its own menu.
+- USB: `/plugins` folder, one subfolder per plugin.
+- Install if it does not exist; update if the version is **different** (no version
+  ordering); uninstall from the menu (choose app → "Desinstalar" (Uninstall)).
+- On update the previous version is deleted once the new one is active.
+- Android Auto must be able to be a plugin with the same menu it has today.
 
-## Descriptor `plugin.ini`
+## `plugin.ini` descriptor
 
-INI de una sección. Se eligió INI y no JSON: el runtime es C sin dependencias y vive
-dentro de HmiMain; el parser INI es pequeño y fácil de acotar.
+Single-section INI. INI was chosen over JSON: the runtime is C without dependencies and lives
+inside HmiMain; the INI parser is small and easy to bound.
 
 ```ini
 [plugin]
-id=lvgl-demo          ; obligatorio. [a-z0-9-], 1..31, igual al nombre de la carpeta
-name=Demo LVGL        ; obligatorio. Texto de la fila (ASCII/Latin-1), 1..31
-version=1.0.0         ; obligatorio. Texto opaco 1..15 [A-Za-z0-9._-]; solo se compara por igualdad
-type=exec             ; opcional. exec (defecto) | native
-exec=run.sh 15        ; type=exec: comando relativo a la carpeta del plugin
-lib=module.so         ; type=native: biblioteca relativa a la carpeta del plugin
-min_framework=1       ; opcional. ABI mínima del runtime CFW (entero)
-autostart=1           ; opcional, solo native. Cargar al encender (0 por defecto)
+id=lvgl-demo          ; required. [a-z0-9-], 1..31, equal to the folder name
+name=Demo LVGL        ; required. Row text (ASCII/Latin-1), 1..31
+version=1.0.0         ; required. Opaque text 1..15 [A-Za-z0-9._-]; only compared for equality
+type=exec             ; optional. exec (default) | native
+exec=run.sh 15        ; type=exec: command relative to the plugin folder
+lib=module.so         ; type=native: library relative to the plugin folder
+min_framework=1       ; optional. Minimum ABI of the CFW runtime (integer)
+autostart=1           ; optional, native only. Load at power-on (0 by default)
 ```
 
-Reglas: líneas `clave=valor`; `;` o `#` inician comentario; espacios alrededor de
-clave y valor se recortan; claves desconocidas se ignoran (compatibilidad hacia
-delante); una clave obligatoria ausente o inválida hace el plugin **inválido** y no
-instalable. Tamaño máximo del archivo 2 KiB.
+Rules: `key=value` lines; `;` or `#` start a comment; spaces around
+key and value are trimmed; unknown keys are ignored (forward
+compatibility); a missing or invalid required key makes the plugin **invalid** and not
+installable. Maximum file size 2 KiB.
 
-Requisitos: solo `min_framework` en v1. Es un mínimo: un plugin con
-`min_framework=1` sigue funcionando con runtime 2, 3... Si es mayor que la ABI del
-runtime, en el USB no se ofrece instalarlo, y si ya está instalado (p.ej. tras bajar
-de versión el framework) la fila de Apps muestra `Nombre (requiere CFW N)`, no se
-abre ni se autoarranca y la etiqueta pide actualizar CFW.
+Requirements: only `min_framework` in v1. It is a minimum: a plugin with
+`min_framework=1` keeps working with runtime 2, 3... If it is greater than the runtime
+ABI, installing it is not offered from the USB, and if it is already installed (e.g. after
+downgrading the framework) the Apps row shows `Nombre (requiere CFW N)` (Name (requires CFW N)), it is not
+opened or autostarted and the label asks to update CFW.
 
-Compatibilidad entre versiones: subir el framework (ABI 1 -> 2 -> ...) solo para
-añadir cosas compatibles; actualizar CFW con el instalador no toca `apps/`. Un cambio
-incompatible del contrato native exige subir `CICFW_MODULE_ABI_MAJOR`: los native
-viejos siguen en la lista, pero al abrirlos la etiqueta dice `requiere actualizar la
-app`. Los `exec` no dependen de esa ABI. Otros requisitos (variante CIC, espacio)
-se añadirán como claves nuevas cuando exista un caso real.
+Compatibility between versions: raise the framework (ABI 1 -> 2 -> ...) only to
+add compatible things; updating CFW with the installer does not touch `apps/`. An
+incompatible change to the native contract requires raising `CICFW_MODULE_ABI_MAJOR`: the old
+natives stay in the list, but when opened the label says `requiere actualizar la
+app` (requires updating the app). `exec` plugins do not depend on that ABI. Other requirements (CIC variant, space)
+will be added as new keys when a real case exists.
 
-## Tipos
+## Types
 
-| Tipo | Dónde corre | Para qué | Riesgo |
+| Type | Where it runs | What for | Risk |
 |---|---|---|---|
-| `exec` | proceso propio lanzado por el runtime | demos LVGL, herramientas, servicios | aislado: si cae, HmiMain sigue |
-| `native` | `.so` cargado en HmiMain por el runtime | apps que necesitan menú, terminalUI, eventos o datos del coche (AA) | un fallo puede reiniciar el CIC; solo plugins de confianza |
+| `exec` | own process launched by the runtime | LVGL demos, tools, services | isolated: if it dies, HmiMain keeps going |
+| `native` | `.so` loaded in HmiMain by the runtime | apps that need menu, terminalUI, events or car data (AA) | a failure may restart the CIC; trusted plugins only |
 
-El módulo `native` exporta `cicfw_module_query` y devuelve `CicFwModuleV1`.
-El contrato V1 aparece en la ABI de framework 2. La ABI 3 añade gráficos y
-entrada, la 4 centraliza logs y procesos hijos. La página BMW llegó en 0.8.5
-sin cambiar el número de ABI. Ver [compatibilidad](historial.md) y comprobar
-tamaño y capacidades del host antes de usar extensiones.
+The `native` module exports `cicfw_module_query` and returns `CicFwModuleV1`.
+The V1 contract appears in framework ABI 2. ABI 3 adds graphics and
+input, 4 centralizes logs and child processes. The BMW page arrived in 0.8.5
+without changing the ABI number. See [compatibility](historial.md) and check
+the size and capabilities of the host before using extensions.
 
-| Función | Cuándo |
+| Function | When |
 |---|---|
-| `init(host, &self)` | autoarranque o primera apertura (o tras borrarlo y reinstalar la misma versión) |
-| `rows(self, rows, max)` | cada repintado de su página; el runtime añade `« Volver` |
-| `select(self, fila)` | fila pulsada; `CICFW_SEL_BACK` vuelve a Apps |
-| `event(self, kind, id, parcel)` | acciones 112–117, teclas y visibilidad normalizadas, datos 230..243, `FOCUS` al volver de pantalla completa |
-| `shutdown(self)` | al borrar el plugin o cerrar el runtime |
+| `init(host, &self)` | autostart or first opening (or after deleting it and reinstalling the same version) |
+| `rows(self, rows, max)` | each repaint of its page; the runtime adds `« Volver` (« Back) |
+| `select(self, fila)` | row pressed; `CICFW_SEL_BACK` returns to Apps |
+| `event(self, kind, id, parcel)` | actions 112–117, normalized keys and visibility, data 230..243, `FOCUS` on returning from fullscreen |
+| `shutdown(self)` | on deleting the plugin or closing the runtime |
 
-Servicios del runtime (`CicFwHostV1`): `refresh` (cualquier hilo), `enter_fullscreen`
-/ `leave_fullscreen` (dispara eventos 23 / 24; solo desde callbacks), `set_message`
-(etiqueta, solo errores), `log`, `parcel_bytes`, `dir` y `native_app`
-(`bmw::PluginApp*`, para módulos como AA que hablan con el framework BMW).
+Runtime services (`CicFwHostV1`): `refresh` (any thread), `enter_fullscreen`
+/ `leave_fullscreen` (fires events 23 / 24; only from callbacks), `set_message`
+(label, errors only), `log`, `parcel_bytes`, `dir` and `native_app`
+(`bmw::PluginApp*`, for modules such as AA that talk to the BMW framework).
 
-Reglas: todas las llamadas al módulo llegan en el hilo HMI, nunca a la vez. El `.so`
-nunca se descarga (sin `dlclose` en HmiMain): actualizar un native ya cargado da
-`reinicio pendiente` hasta reiniciar HmiMain. Ejemplo: `examples/native-demo`
-(contador, pantalla completa, teclas); el build lo deja en
-`out/pkg/usb/plugins/native-demo`. Así AA conservará su menú (Connect, Disconnect,
-Zoom Mode, Switch Audio, Logging, "Screen: …") como filas del módulo y su vídeo en el
-terminalUI reservado. Migrar AA es un trabajo aparte; `cic-aa-plugin` no se modifica
-desde aquí.
+Rules: all calls to the module arrive on the HMI thread, never at the same time. The `.so`
+is never unloaded (no `dlclose` in HmiMain): updating an already loaded native gives
+`reinicio pendiente` (restart pending) until HmiMain is restarted. Example: `examples/native-demo`
+(counter, fullscreen, keys); the build leaves it in
+`out/pkg/usb/plugins/native-demo`. This way AA will keep its menu (Connect, Disconnect,
+Zoom Mode, Switch Audio, Logging, "Screen: …") as module rows and its video in the
+reserved terminalUI. Migrating AA is a separate job; `cic-aa-plugin` is not modified
+from here.
 
-## Autoarranque (`autostart=1`)
+## Autostart (`autostart=1`)
 
-Para servicios que deben correr sin abrir el menú (autoconexión de AA). El bootstrap
-crea un hilo en factory que espera 10 s y pide con `PluginApp::post` una carga del
-runtime sin `open` en el hilo HMI; si falta el HDD reintenta cada 5 s (hasta 36 reintentos). Tras el primer aviso de capacidades
-del bootstrap, incluso si vale cero, el runtime intenta abrir los módulos native
-compatibles con `autostart=1`. Volver a abrir uno ya iniciado reutiliza la instancia.
-Sin `post` la carga depende de entrar en Apps.
+For services that must run without opening the menu (AA autoconnect). The bootstrap
+creates a thread in factory that waits 10 s and uses `PluginApp::post` to request a runtime
+load without `open` on the HMI thread; if the HDD is missing it retries every 5 s (up to 36 retries). After the first capabilities notice
+from the bootstrap, even if it is zero, the runtime tries to open the native modules
+compatible with `autostart=1`. Opening one that has already started again reuses the instance.
+Without `post` the load depends on entering Apps.
 
-Salvaguardas contra un bucle de reinicios por un módulo roto:
+Safeguards against a restart loop caused by a broken module:
 
-- Archivo vacío `cicfw-noautostart` en la raíz del USB: se omite el autoarranque si el fichero está visible en `/fs/usb0` o `/fs/usb1` durante la comprobación. La apertura manual sigue disponible.
-- `cicfw/autostart.fail` cuenta arranques con autoarranque que no llegaron a 2 min
-  estables. Con 2 seguidos se desactiva; la etiqueta de Apps lo avisa. Instalar,
-  actualizar o borrar cualquier plugin (`pkg.sh`) borra la cuenta.
-- Es un contador global. No identifica qué módulo falló. Si no se puede programar el temporizador, se elimina el contador para evitar un bloqueo artificial. Buscar `autostart` en `framework.log` y correlacionar el ID con el log del plugin.
+- Empty file `cicfw-noautostart` at the USB root: autostart is skipped if the file is visible at `/fs/usb0` or `/fs/usb1` during the check. Manual opening remains available.
+- `cicfw/autostart.fail` counts autostart boots that did not reach 2 min
+  stable. With 2 in a row it is disabled; the Apps label warns about it. Installing,
+  updating or deleting any plugin (`pkg.sh`) clears the count.
+- It is a global counter. It does not identify which module failed. If the timer cannot be scheduled, the counter is removed to avoid an artificial lockout. Search for `autostart` in `framework.log` and correlate the ID with the plugin log.
 
-Pendiente de emulador/coche: que `post` desde un hilo propio funcione antes de
-entrar en Apps, y qué hace `enter_fullscreen` si se pide fuera de la pantalla Apps.
+Pending emulator/car: that `post` from its own thread works before
+entering Apps, and what `enter_fullscreen` does if requested outside the Apps screen.
 
-## Reserva en la flash para `native`
+## Flash reserve for `native`
 
-El XML de la flash solo se lee al arrancar HmiMain. Para no reflashear al migrar AA,
-`CFW.xml` reserva desde ya (IDs de `reserved.h`):
+The flash XML is only read when HmiMain starts. To avoid reflashing when migrating AA,
+`CFW.xml` reserves from now on (IDs from `reserved.h`):
 
-| Elemento | ID | Uso |
+| Element | ID | Use |
 |---|---|---|
-| `terminalUI` | 20 | pantalla completa con entrada iDrive (property 26 = `2,0,8`, como AA) |
-| `raAction` del terminalUI | 112 | teclas/giro hacia el runtime (trampolín ya registrado) |
-| `hmiAction` → 20 / → 10 | 21 / 22 | entrar en terminalUI / volver a Apps |
-| `actionEvent` | 23 / 24 | el runtime los dispara con `triggerEvent` para 21 / 22 |
-| Estado de barra / acción de navegación / evento | 30 / 31 / 32 | [Página compartida de 0.8.5](hmi-native.md) |
-| Acciones de página | 113–117 | botón, opción y tres herramientas |
-| Modelos de página | 150–160 | textos, booleano e iconos |
+| `terminalUI` | 20 | fullscreen with iDrive input (property 26 = `2,0,8`, like AA) |
+| `raAction` of the terminalUI | 112 | keys/rotation to the runtime (trampoline already registered) |
+| `hmiAction` → 20 / → 10 | 21 / 22 | enter terminalUI / return to Apps |
+| `actionEvent` | 23 / 24 | the runtime fires them with `triggerEvent` for 21 / 22 |
+| Bar state / navigation action / event | 30 / 31 / 32 | [Shared page from 0.8.5](hmi-native.md) |
+| Page actions | 113–117 | button, option and three tools |
+| Page models | 150–160 | texts, boolean and icons |
 
-## Disposición en HDD
+## HDD layout
 
 ```text
 /mnt/hbdebug/cicfw/
   runtime.so
-  pkg.sh                     # instalador (proceso aparte)
-  pkg.status                 # estado de la última operación (lo escribe pkg.sh)
-  apps/<id>/active           # una línea: versión activa
-  apps/<id>/<version>/       # copia literal de /plugins/<id> del USB
+  pkg.sh                     # installer (separate process)
+  pkg.status                 # status of the last operation (written by pkg.sh)
+  apps/<id>/active           # one line: active version
+  apps/<id>/<version>/       # literal copy of /plugins/<id> from the USB
 ```
 
-## Operaciones
+## Operations
 
-Las ejecuta `pkg.sh` en un proceso aparte lanzado por el runtime; el hilo HMI nunca
-copia ni borra. Una operación a la vez (lock `pkg.lock`).
+They are run by `pkg.sh` in a separate process launched by the runtime; the HMI thread never
+copies or deletes. One operation at a time (lock `pkg.lock`).
 
-- **Instalar / actualizar** `<id>`:
-  1. Copiar `USB/plugins/<id>` a `apps/<id>/<version>.tmp`.
-  2. Renombrar a `apps/<id>/<version>`.
-  3. Escribir `active.tmp` y renombrarlo a `active`.
-  4. Borrar las demás carpetas de versión de `<id>`.
-  Un corte antes de 3 deja activa la versión anterior; restos `.tmp` se borran en la
-  siguiente operación sobre ese id.
-- **Desinstalar** `<id>`: si es `exec` y está en marcha, se termina antes; borrar
-  `apps/<id>`. Un `native` cargado recibe `shutdown` y no se descarga hasta reiniciar
-  HmiMain; reinstalar otra versión muestra `reinicio pendiente` al abrirla.
+- **Install / update** `<id>`:
+  1. Copy `USB/plugins/<id>` to `apps/<id>/<version>.tmp`.
+  2. Rename to `apps/<id>/<version>`.
+  3. Write `active.tmp` and rename it to `active`.
+  4. Delete the other version folders of `<id>`.
+  A cut before 3 leaves the previous version active; `.tmp` leftovers are deleted on the
+  next operation on that id.
+- **Uninstall** `<id>`: if it is `exec` and running, it is terminated first; delete
+  `apps/<id>`. A loaded `native` receives `shutdown` and is not unloaded until HmiMain
+  restarts; reinstalling another version shows `reinicio pendiente` when opening it.
 
-`pkg.status`: una línea `ok|error <op> <id> <detalle>`; el runtime la muestra en la
-siguiente actualización de la lista.
+`pkg.status`: one line `ok|error <op> <id> <detail>`; the runtime shows it on the
+next update of the list.
 
-USB: primero `/fs/usb0/plugins`, luego `/fs/usb1/plugins` (pendiente de confirmar
-montajes reales en coche).
+USB: first `/fs/usb0/plugins`, then `/fs/usb1/plugins` (pending confirmation of real
+mounts in the car).
 
-## Menú (una sola lista, páginas del runtime)
+## Menu (a single list, runtime pages)
 
-Diseño del usuario (2026-12-03). La pantalla Apps de la flash solo tiene la lista
-y una etiqueta de mensajes (vacía salvo error; el progreso va en la fila `Operación en curso...`); sin botones.
+User design (2026-12-03). The flash Apps screen only has the list
+and a message label (empty except on error; progress goes in the row `Operación en curso...` (Operation in progress...)); no buttons.
 
-| Página | Filas | Al pulsar |
+| Page | Rows | On press |
 |---|---|---|
-| Apps | una por app instalada; `Reiniciar CIC (aplicar cambios)` solo si hay un native nuevo o actualizado desde el arranque; al final `Gestionar apps` | app: abrir; Reiniciar: confirmación; `Gestionar apps`: ir a Gestionar |
-| Reiniciar | `Reiniciar ahora`, `« Volver` | `sync` + `sysmgr_reboot()` (igual que `dspload sysreboot` de AA); Volver: Apps |
-| Gestionar | primero `+ Nombre` (solo en el USB, instalable); luego las instaladas, con `• ` delante si el USB trae otra versión; al final `« Volver` | `+`: instalar; instalada: Opciones; Volver: Apps |
-| Opciones | `Actualizar a <versión>` (solo si el USB trae otra versión), `Borrar <nombre>` y `« Volver` | ejecuta (o no) y vuelve a Gestionar |
+| Apps | one per installed app; `Reiniciar CIC (aplicar cambios)` (Restart CIC (apply changes)) only if there is a native that is new or updated since boot; at the end `Gestionar apps` (Manage apps) | app: open; Restart: confirmation; `Gestionar apps`: go to Manage |
+| Reiniciar (Restart) | `Reiniciar ahora` (Restart now), `« Volver` | `sync` + `sysmgr_reboot()` (same as AA's `dspload sysreboot`); Back: Apps |
+| Gestionar (Manage) | first `+ Nombre` (Name) (only on the USB, installable); then the installed ones, with `• ` in front if the USB brings another version; at the end `« Volver` | `+`: install; installed: Options; Back: Apps |
+| Opciones (Options) | `Actualizar a <versión>` (Update to <version>) (only if the USB brings another version), `Borrar <nombre>` (Delete <name>) and `« Volver` | executes (or not) and returns to Manage |
 
-Mientras `pkg.sh` trabaja, Gestionar muestra `Operación en curso...` arriba y no
-acepta instalar ni borrar. El runtime sondea `pkg.lock` con `PluginApp::post` y
-repinta al terminar (sin validar en emulador). No se listan plugins del USB
-inválidos ni los que requieren un CFW más nuevo. BACK del iDrive sale de Apps
-(vuelve a CD/Multimedia): por eso las páginas interiores tienen `« Volver`.
-Validado en IDEmu 2026-12-03: instalar desde USB, repintado automático al acabar
-(`poll done`), abrir la demo LVGL y borrar. `« Volver` solo en tests de host.
+While `pkg.sh` works, Manage shows `Operación en curso...` at the top and does not
+accept installing or deleting. The runtime polls `pkg.lock` with `PluginApp::post` and
+repaints when it finishes (not validated in the emulator). Invalid USB plugins and
+those that require a newer CFW are not listed. iDrive BACK leaves Apps
+(returns to CD/Multimedia): that is why the inner pages have `« Volver`.
+Validated in IDEmu 2026-12-03: install from USB, automatic repaint on finishing
+(`poll done`), open the LVGL demo and delete. `« Volver` only in host tests.
 
-## HMI BMW 0.8.5
+## BMW HMI 0.8.5
 
-Instalar juntos bootstrap, XML y runtime. Reiniciar HmiMain tras actualizar.
-ABI 4 aditiva. Antes de leer hmi_page comprobar struct_size con offsetof
-(ver examples/native-demo/native_demo.c), puntero y CICFW_HOST_CAP_HMI_PAGE.
-Solo llamar desde select o event de tipo CICFW_MOD_EV_ACTION del módulo en primer
-plano. La primera llamada abre la página 30, las siguientes reemplazan el contenido.
-Pasar NULL para volver. El retorno 0 significa enviado, -1 indica rechazo local.
-La navegación se difiere hasta salir del callback. FOCUS 1 indica regreso al módulo.
+Install bootstrap, XML and runtime together. Restart HmiMain after updating.
+ABI 4 is additive. Before reading hmi_page check struct_size with offsetof
+(see examples/native-demo/native_demo.c), pointer and CICFW_HOST_CAP_HMI_PAGE.
+Only call from select or event of type CICFW_MOD_EV_ACTION of the module in the
+foreground. The first call opens page 30, later ones replace the content.
+Pass NULL to return. Return 0 means sent, -1 indicates local rejection.
+Navigation is deferred until the callback exits. FOCUS 1 indicates return to the module.
 
-CicFwHmiPageV1 presta título, etiqueta, botón, texto de opción y tres ayudas UTF-8
-durante la llamada. NULL vacía el campo. El adaptador limita cada texto a 95 unidades
-UTF-16 y sustituye los caracteres fuera del BMP. checked controla el radiobutton.
-La lista usa rows/select y Volver. Las acciones BUTTON, RADIO y TOOL1..3 usan
-CICFW_HMI_* (113..117). El plugin decide el nuevo valor al recibir la acción.
-Los tres iconos fijos proceden de referencias de PIM, su aspecto queda por verificar.
+CicFwHmiPageV1 lends title, label, button, option text and three UTF-8 helps
+for the duration of the call. NULL empties the field. The adapter limits each text to 95 UTF-16
+units and replaces characters outside the BMP. checked controls the radiobutton.
+The list uses rows/select and Back. The BUTTON, RADIO and TOOL1..3 actions use
+CICFW_HMI_* (113..117). The plugin decides the new value on receiving the action.
+The three fixed icons come from PIM references, their appearance remains to be verified.
 
-El XML reserva la estructura de toolbarHmiState, separator y controles. PluginApp
-expone updateModel para BasicString, DataTableBase y bool en libAppFramework.A.so.
-No se identificó un constructor público de controles en ejecución. HmiMain contiene
-también image, gauge, input, checkbox, chart y locationInput. El gauge de PIM es
-Date. Falta validar tipos, transporte de imágenes y esquemas antes de exponerlos.
-La demo simula pistas y cambios de estado sin reproducir audio.
+The XML reserves the structure of toolbarHmiState, separator and controls. PluginApp
+exposes updateModel for BasicString, DataTableBase and bool in libAppFramework.A.so.
+No public constructor of controls at runtime was identified. HmiMain also contains
+image, gauge, input, checkbox, chart and locationInput. The PIM gauge is
+Date. Types, image transport and schemas remain to be validated before exposing them.
+The demo simulates tracks and state changes without playing audio.
 
 
-Para elegir la ubicación de un plugin en el laboratorio consulta [menús y gestión desde Ajustes](rutas-hmi.md).
+To choose the location of a plugin in the laboratory see [menus and management from Settings](rutas-hmi.md).
 
-Consulta [los componentes nativos y sus variantes](componentes-cic.md) y [la guía de iconos preinstalados](recursos-cic.md).
+See [the native components and their variants](componentes-cic.md) and [the guide to preinstalled icons](recursos-cic.md).

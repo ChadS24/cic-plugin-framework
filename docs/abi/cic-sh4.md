@@ -1,11 +1,11 @@
-# ABI CIC SH4: referencia inicial
+# CIC SH4 ABI: initial reference
 
-## Fuente primaria local
+## Local primary source
 
-Repositorio hermano `../cic-aa-plugin`, HEAD observado
-`3beb36b662a29a30fc43fc75e68edef694ede9a4`, rama `feature/c13-e90`.
-El árbol tenía cambios locales; HEAD no identifica por sí solo todos los bytes leídos.
-No se ha modificado ese árbol.
+Sibling repository `../cic-aa-plugin`, observed HEAD
+`3beb36b662a29a30fc43fc75e68edef694ede9a4`, branch `feature/c13-e90`.
+The tree had local changes; HEAD alone does not identify all the bytes read.
+That tree has not been modified.
 
 `src/plugin/AAPlugin.cpp` SHA256:
 `9c39ef2026c132b41c8c28156e2f7e8978a47387e057dc04456ba776cfbaaa5a`.
@@ -13,21 +13,21 @@ No se ha modificado ese árbol.
 `src/plugin/AAPlugin.manifest` SHA256:
 `36dd545c4f91de527627649b39561b39e246fc537637608088d004629f90601e`.
 
-Referencias complementarias: `../04_analysis/PLUGIN_SYSTEM_RECONSTRUCTION.md`,
-`../04_analysis/LIBAPPFRAMEWORK_ANALISIS.md` y `../cic-aa-plugin/tools/build.py`.
-Los documentos de análisis describen evidencia estática; no reemplazan un recibo de coche.
+Complementary references: `../04_analysis/PLUGIN_SYSTEM_RECONSTRUCTION.md`,
+`../04_analysis/LIBAPPFRAMEWORK_ANALISIS.md` and `../cic-aa-plugin/tools/build.py`.
+The analysis documents describe static evidence; they do not replace a car receipt.
 
-## Layout utilizado por el plugin existente
+## Layout used by the existing plugin
 
-| Offset | Campo | Tratamiento |
+| Offset | Field | Handling |
 |---|---|---|
-| 0..11 | tres palabras opacas | conservar ceros; no inventar nombres/versiones |
-| 12 | create | puntero función de factory |
-| 16 | destroy | puntero función de destrucción |
+| 0..11 | three opaque words | keep zeros; do not invent names/versions |
+| 12 | create | factory function pointer |
+| 16 | destroy | destruction function pointer |
 
-La estructura exportada por el plugin actual ocupa 20 bytes; el análisis del
-cargador demuestra consumo de esos campos, no el tamaño universal del SDK BMW.
-Punteros y unsigned int de 32 bits; SH4 little-endian.
+The structure exported by the current plugin occupies 20 bytes; the loader
+analysis demonstrates consumption of those fields, not the universal size of the BMW SDK.
+Pointers and unsigned int are 32-bit; SH4 little-endian.
 
 ```cpp
 void* create(bmw::IDispatcher&, const char* name,
@@ -35,99 +35,99 @@ void* create(bmw::IDispatcher&, const char* name,
 void destroy(void* native_app);
 ```
 
-El constructor nativo de PluginApp recibe BasicString<char> por valor. La declaración
-local de BasicString contiene un puntero. Delegate utilizado: objeto + stub, 8 bytes.
-El plugin reserva 128 palabras para PluginApp: es un almacenamiento sobredimensionado,
-**no prueba del tamaño real de la clase**. No copiar una vtable NBT de 34 slots.
-La destrucción existente invoca el deleting destructor nativo en vtable[1]; no usar
-delete de una declaración incompleta ni un allocator C++ diferente.
+The native PluginApp constructor receives BasicString<char> by value. The local
+declaration of BasicString contains a pointer. Delegate used: object + stub, 8 bytes.
+The plugin reserves 128 words for PluginApp: this is oversized storage,
+**not proof of the real size of the class**. Do not copy a 34-slot NBT vtable.
+The existing destruction invokes the native deleting destructor at vtable[1]; do not use
+delete on an incomplete declaration or a different C++ allocator.
 
-`addHandlerWithMap` falta en el framework C13/2010; mantener detección de capacidades
-y la ruta de handlers Parcel. No imponer esa exportación como dependencia del loader.
-updateModel no debe ejecutarse desde create antes de que el adaptador esté iniciado.
+`addHandlerWithMap` is missing from the C13/2010 framework; keep capability detection
+and the Parcel handlers path. Do not impose that export as a dependency of the loader.
+updateModel must not be executed from create before the adapter has been started.
 
-## Uso en este repositorio (`src/cic/cic_plugin_abi.h`)
+## Use in this repository (`src/cic/cic_plugin_abi.h`)
 
-Solo se declaran: ctor de PluginApp, `addHandler(unsigned, Delegate)`,
-`updateModel(unsigned, const char*)`, ctor/dtor de `BasicString<char>` y
-`operator new` (`_Znwj`, libecpp-ne.so.4). Asserts de compilación: punteros 32 bits,
-Delegate 8 B, `CicPluginAppInfo` 20 B. Bibliotecas enlazadas por stubs (nunca
-empaquetados): libCoreFramework.A.so, libAppFramework.A.so, libecpp-ne.so.4; real: libc.so.2.
+Only these are declared: PluginApp ctor, `addHandler(unsigned, Delegate)`,
+`updateModel(unsigned, const char*)`, ctor/dtor of `BasicString<char>` and
+`operator new` (`_Znwj`, libecpp-ne.so.4). Compile-time asserts: 32-bit pointers,
+Delegate 8 B, `CicPluginAppInfo` 20 B. Libraries linked through stubs (never
+packaged): libCoreFramework.A.so, libAppFramework.A.so, libecpp-ne.so.4; real: libc.so.2.
 
-Datos de libAppFramework relevantes (`../04_analysis/LIBAPPFRAMEWORK_ANALISIS.md`, estático):
-- `Delegate::empty()` es cierto si object o stub son 0: el object puede ser cualquier
-  puntero no nulo. Los trampolines usan como object una entrada `{kind, id}` propia.
-- `addHandler(id, d)` inserta en un mapa de PluginApp (+72); `invokeCommand` lo busca en
-  cada despacho y devuelve 0 si no hay handler.
-- `addDataUpdateHandler(id, d)` (mapa +120) **no se importa**: se resuelve con
-  `dlsym(dlopen(0, 2), ...)` como hace AAPlugin con `vehicle.location`; si falta, los
-  data updates no se registran. check_elf rechaza una importación directa.
-- `PluginApp::start` lee DescFile en el bucle de arranque de HmiMain (§8.1): el XML
-  debe estar en flash.
+Relevant libAppFramework data (`../04_analysis/LIBAPPFRAMEWORK_ANALISIS.md`, static):
+- `Delegate::empty()` is true if object or stub are 0: the object can be any
+  non-null pointer. The trampolines use as object an entry `{kind, id}` of their own.
+- `addHandler(id, d)` inserts into a PluginApp map (+72); `invokeCommand` looks it up on
+  each dispatch and returns 0 if there is no handler.
+- `addDataUpdateHandler(id, d)` (map +120) **is not imported**: it is resolved with
+  `dlsym(dlopen(0, 2), ...)` as AAPlugin does with `vehicle.location`; if it is missing, the
+  data updates are not registered. check_elf rejects a direct import.
+- `PluginApp::start` reads DescFile in HmiMain's startup loop (§8.1): the XML
+  must be in flash.
 
-HmiMain no ejecuta constructores estáticos de plugins (lección cic-aa-plugin v25):
-globales solo POD con inicialización cero o constante; check_elf rechaza `.ctors`.
-gcc 3.3.5 prohíbe convertir `void*` a puntero a función: usar memcpy.
+HmiMain does not run plugins' static constructors (lesson from cic-aa-plugin v25):
+globals only POD with zero or constant initialization; check_elf rejects `.ctors`.
+gcc 3.3.5 forbids converting `void*` to a function pointer: use memcpy.
 
-## Herramientas
+## Tools
 
-Base existente: `ntosh-g++-3.3.5`, `-m4 -ml -fPIC -Os -fno-exceptions -fno-rtti`.
-No requerir C++11/17, std::filesystem, std::thread ni runtime .NET. Verificar los flags
-de enlace y SONAME contra build.py antes de crear el build propio.
-Los stubs de enlace nunca deben incluirse en el paquete del vehículo.
+Existing base: `ntosh-g++-3.3.5`, `-m4 -ml -fPIC -Os -fno-exceptions -fno-rtti`.
+Do not require C++11/17, std::filesystem, std::thread or a .NET runtime. Verify the link
+flags and SONAME against build.py before creating the own build.
+Link stubs must never be included in the vehicle package.
 
-## Compatibilidad
+## Compatibility
 
-Primera referencia: HmiMain 9283417A según cabecera del plugin. C13 y otras variantes
-son perfiles a comprobar, no compatibilidad heredada automáticamente de Android Auto.
-Las llamadas por dirección requerirán perfil exacto y firmas verificadas. V1 debe
-preferir exportaciones ya utilizadas y no necesita hooks de vídeo/teclas específicos AA.
+First reference: HmiMain 9283417A according to the plugin header. C13 and other variants
+are profiles to be checked, not compatibility automatically inherited from Android Auto.
+Calls by address will require an exact profile and verified signatures. V1 should
+prefer already used exports and does not need AA-specific video/key hooks.
 
-## Hallazgos del contraste directo con el build
+## Findings from direct comparison with the build
 
-build_plugin usa además -fcheck-new y enlaza con ntosh-ld -EL -shared -z defs,
-libc.so.2 y pic/libgcc.a. Ese método evita introducir libstdc++ de otro entorno.
-El build actual NO ejecuta ntosh-strip sobre AAPlugin.so (sí en otras bibliotecas).
-Los 82658 bytes del paquete local no son una medida stripped demostrada; el objetivo
-16 KiB del nuevo bootstrap requiere un build y recibo propio.
+build_plugin also uses -fcheck-new and links with ntosh-ld -EL -shared -z defs,
+libc.so.2 and pic/libgcc.a. That method avoids introducing libstdc++ from another environment.
+The current build does NOT run ntosh-strip on AAPlugin.so (it does on other libraries).
+The 82658 bytes of the local package are not a demonstrated stripped measure; the
+16 KiB target for the new bootstrap requires its own build and receipt.
 
-onConnect carga libcicaa desde HDD con dlopen(..., 2), resuelve símbolos C y mantiene
-la biblioteca cargada. Este patrón funcional es la referencia de apertura diferida.
+onConnect loads libcicaa from the HDD with dlopen(..., 2), resolves C symbols and keeps the
+library loaded. This working pattern is the reference for deferred opening.
 
-UiGuard del plugin serializa ciertas actualizaciones desde workers con un mutex;
-no las traslada al hilo HMI. Las llamadas nativas de vídeo usan otro ejecutor ProcUnit
-con comprobaciones. La política UI-only del framework es una decisión nueva: no
-atribuir al plugin existente un único dispatcher universal ni copiar post/Runnable
-ARM. Validar un dispatcher CIC antes de aplicar resultados asíncronos de listas.
+The plugin's UiGuard serializes certain updates from workers with a mutex;
+it does not move them to the HMI thread. The native video calls use another ProcUnit
+executor with checks. The framework's UI-only policy is a new decision: do not
+attribute to the existing plugin a single universal dispatcher or copy the ARM post/Runnable.
+Validate a CIC dispatcher before applying asynchronous list results.
 
-## Foco de estado y listas nativas (QNX emulado, 2026-12-03)
+## State focus and native lists (emulated QNX, 2026-12-03)
 
-Verificado en IDEmu (HmiMain E9x, `REMOTE_HMI=aktiv`). Sin prueba de coche.
+Verified in IDEmu (HmiMain E9x, `REMOTE_HMI=aktiv`). No car test.
 
-**Foco.** `PluginApp::addHandler(unsigned comp, unsigned type, const Delegate&)`
-(libAppFramework 0xb568, mapa `Map<Pair<uint,uint>,Delegate>` en +144) con
-`comp` = id del `hmiState` y `type` = 1 se invoca al entrar en el estado. El
-bootstrap lo registra para el estado Apps (10) con el mismo handler que Abrir (101, ya sin botón), así
-que el runtime se carga al entrar sin pulsar nada. Patrón tomado de la referencia
-NBT (`SecurityMenu`, solo como pista de semántica). No se usó el contenido del
-Parcel de foco; el handler es idempotente (segunda apertura = `open` sin `attach`).
+**Focus.** `PluginApp::addHandler(unsigned comp, unsigned type, const Delegate&)`
+(libAppFramework 0xb568, map `Map<Pair<uint,uint>,Delegate>` at +144) with
+`comp` = id of the `hmiState` and `type` = 1 is invoked on entering the state. The
+bootstrap registers it for the Apps state (10) with the same handler as Open (101, now without a button), so
+the runtime is loaded on entry without pressing anything. Pattern taken from the NBT
+reference (`SecurityMenu`, only as a hint of semantics). The content of the focus
+Parcel was not used; the handler is idempotent (second opening = `open` without `attach`).
 
-**Rellenar una `raListModel`.** Todo resuelto con `dlsym` desde el runtime; si falta
-un símbolo no se toca el HMI.
+**Filling a `raListModel`.** Everything resolved with `dlsym` from the runtime; if a
+symbol is missing the HMI is not touched.
 
-| Pieza | Símbolo / layout |
+| Piece | Symbol / layout |
 |---|---|
-| Mapa de celdas | `Map<unsigned,Variant>`: ctor `_ZN3bmw3MapIjNS_7VariantEEC1Ei(map, 10)`, 24 B; `operator[](const unsigned&)` devuelve `Variant&` |
-| Celda | `Variant` = un puntero a `IObjectContainer`; se asigna el puntero en la celda vacía |
-| Texto | `ObjectContainer<BasicString<ushort>>`: 8 B (`new`), vptr = `_ZTVN3bmw7Variant15ObjectContainerINS_11BasicStringItEEEE` + 8 (exportada por HmiMain), `BasicString<ushort>` en +4 (`_ZN3bmw11BasicStringItEC1EPKt`); `type()` = 37; `clone()` hace `new(8)` y copia +4 |
-| Tabla | `DataTableBase(Map*, columnas)` (libCoreFramework 0x1106c, 14 B); clave de celda = fila * columnas + columna |
-| Envío | `PluginApp::updateModel(unsigned, const DataTableBase&)` (libAppFramework 0xae92) |
+| Cell map | `Map<unsigned,Variant>`: ctor `_ZN3bmw3MapIjNS_7VariantEEC1Ei(map, 10)`, 24 B; `operator[](const unsigned&)` returns `Variant&` |
+| Cell | `Variant` = a pointer to `IObjectContainer`; the pointer is assigned in the empty cell |
+| Text | `ObjectContainer<BasicString<ushort>>`: 8 B (`new`), vptr = `_ZTVN3bmw7Variant15ObjectContainerINS_11BasicStringItEEEE` + 8 (exported by HmiMain), `BasicString<ushort>` at +4 (`_ZN3bmw11BasicStringItEC1EPKt`); `type()` = 37; `clone()` does `new(8)` and copies +4 |
+| Table | `DataTableBase(Map*, columns)` (libCoreFramework 0x1106c, 14 B); cell key = row * columns + column |
+| Send | `PluginApp::updateModel(unsigned, const DataTableBase&)` (libAppFramework 0xae92) |
 
-Probado con 1 columna y 3 filas de texto ASCII ampliado a UTF-16; el HMI muestra
-la lista. El mapa se conserva (no se destruye tras `updateModel`): no se ha
-verificado si HmiMain copia la tabla, ni el refresco repetido, ni listas vacías.
+Tested with 1 column and 3 rows of ASCII text widened to UTF-16; the HMI shows
+the list. The map is kept (not destroyed after `updateModel`): it has not been
+verified whether HmiMain copies the table, nor repeated refresh, nor empty lists.
 
-**Selección.** `<list model="103" action="111">` invoca la acción 111 con un Parcel
-de 6 B, big-endian: `u16` id de acción (`006f`) + `u32` fila desde 0. Observado
-con las tres filas: `00000000`, `00000001`, `00000002`. Lectura segura del Parcel en
-pruebas: `Parcel::size() const` y `Parcel::operator[](unsigned)`.
+**Selection.** `<list model="103" action="111">` invokes action 111 with a 6 B Parcel,
+big-endian: `u16` action id (`006f`) + `u32` row counted from 0. Observed
+with the three rows: `00000000`, `00000001`, `00000002`. Safe reading of the Parcel in
+tests: `Parcel::size() const` and `Parcel::operator[](unsigned)`.

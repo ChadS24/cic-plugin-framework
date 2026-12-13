@@ -1,66 +1,66 @@
-# Entrega, integridad y recuperación
+# Delivery, integrity and recovery
 
 ```text
 python SDK/cfw.py package --project PROJECT
 ```
 
-Ejecuta antes check, preview y build SH4 como indica [la guía de pruebas](build-preview.md).
-La salida `dist/<id>.zip` contiene `plugins/<id>/` y se acompaña de
-`dist/receipt.json`, el recibo de hashes. Ambas rutas son relativas al proyecto.
-Conserva ZIP, recibo y evidencias de prueba. El SDK y el framework se distribuyen
-por separado del plugin; no añadas al ZIP bibliotecas privadas BMW, firmware,
-PRG, credenciales ni claves.
+It first runs check, preview and SH4 build as indicated by [the testing guide](build-preview.md).
+The output `dist/<id>.zip` contains `plugins/<id>/` and is accompanied by
+`dist/receipt.json`, the hash receipt. Both paths are relative to the project.
+Keep the ZIP, receipt and test evidence. The SDK and the framework are distributed
+separately from the plugin; do not add to the ZIP private BMW libraries, firmware,
+PRG, credentials or keys.
 
-Declara `min_framework=4` si la app usa `host->spawn_logged`. El framework
-captura la salida de esos procesos y los mensajes de `host->log` en el mismo
-`logs/<id>/plugin.log`. Comprueba `struct_size` antes de leer el callback.
+Declare `min_framework=4` if the app uses `host->spawn_logged`. The framework
+captures the output of those processes and the `host->log` messages in the same
+`logs/<id>/plugin.log`. Check `struct_size` before reading the callback.
 
-## Qué fija cada manifiesto
+## What each manifest pins
 
-| Archivo | Responsabilidad |
+| File | Responsibility |
 |---|---|
-| `SDK/sdk.json` | Inventario y hashes del SDK completo, excepto el propio manifiesto |
-| `PROJECT/sdk.lock.json` | Fija el SHA256 de `sdk.json` usado por ese proyecto |
-| `SDK/lvgl-sdk.json` | Inventario gráfico de cabeceras y bibliotecas LVGL |
-| `PROJECT/plugin.ini` | Identidad, metadatos y archivos del plugin según el esquema suministrado |
-| Recibo de paquete | Hashes de la entrega construida |
+| `SDK/sdk.json` | Inventory and hashes of the whole SDK, except the manifest itself |
+| `PROJECT/sdk.lock.json` | Pins the SHA256 of the `sdk.json` used by that project |
+| `SDK/lvgl-sdk.json` | Graphics inventory of LVGL headers and libraries |
+| `PROJECT/plugin.ini` | Identity, metadata and plugin files according to the supplied schema |
+| Package receipt | Hashes of the built delivery |
 
-Los hashes detectan cambios respecto al kit fijado; conserva también la
-procedencia del ZIP del SDK. No mezcles cabeceras y bibliotecas de exportaciones
-distintas, aunque coincidan sus nombres. El contrato UI incorpora el contrato
-LVGL. Una incompatibilidad debe impedir crear UI, no silenciarse.
+The hashes detect changes with respect to the pinned kit; also keep the
+provenance of the SDK ZIP. Do not mix headers and libraries from different
+exports, even if their names match. The UI contract incorporates the LVGL
+contract. An incompatibility must prevent creating the UI, not be silenced.
 
-## Errores habituales
+## Common errors
 
-| Síntoma | Acción concreta |
+| Symptom | Concrete action |
 |---|---|
-| `new` rechaza el destino | Usa un directorio nuevo; no borres un proyecto con trabajo para regenerarlo |
-| ID/nombre inválido | Corrige los metadatos con las reglas que informa la CLI; conserva el ID entre entregas del mismo plugin |
-| Falla integridad o lock | Restaura el SDK exacto desde su distribución íntegra; si buscas migrar, revisa el cambio de versión y genera una base aparte |
-| Falta Python o GCC | Instala/configura la herramienta del destino; no añadas dependencias Python para resolverlo |
-| Falta biblioteca host | Usa una exportación con bibliotecas de tu plataforma; una `.so` Linux no sustituye una DLL Windows |
-| No encuentra QNX/compiler | Revisa `QNX_HOST`, `QNX_TARGET`, herramientas SH4 y sysroot; ejecuta `check --target sh4` |
-| Cabecera compila pero falla contrato | Revisa conjunto de headers/bibliotecas/runtime; no modifiques el contrato ni el SONAME para forzar la carga |
-| ZIP rechazado por arquitectura/imports | Reconstruye SH4, revisa destino y dependencias; no empaquetes el ejecutable host |
-| Preview correcto pero cierre/foco falla | Revisa infraestructura y prueba muerte/ocultación; no atribuyas el fallo al dato de una tarjeta sin evidencia |
-| Dato ausente aparece como cero | Propaga la validez hasta `cicfw_ui_card_set` o `cicfw_ui_gauge_set` |
+| `new` rejects the destination | Use a new directory; do not delete a project with work in it to regenerate it |
+| Invalid ID/name | Fix the metadata with the rules the CLI reports; keep the ID across deliveries of the same plugin |
+| Integrity or lock fails | Restore the exact SDK from its intact distribution; if you want to migrate, review the version change and generate a separate base |
+| Python or GCC missing | Install/configure the tool for the target; do not add Python dependencies to solve it |
+| Host library missing | Use an export with libraries for your platform; a Linux `.so` does not replace a Windows DLL |
+| QNX/compiler not found | Check `QNX_HOST`, `QNX_TARGET`, SH4 tools and sysroot; run `check --target sh4` |
+| Header compiles but contract fails | Check the set of headers/libraries/runtime; do not modify the contract or the SONAME to force loading |
+| ZIP rejected for architecture/imports | Rebuild SH4, check the target and dependencies; do not package the host executable |
+| Preview correct but close/focus fails | Check the infrastructure and test death/hiding; do not attribute the failure to a card's data without evidence |
+| Missing data appears as zero | Propagate validity up to `cicfw_ui_card_set` or `cicfw_ui_gauge_set` |
 
-Ante un error conserva comando, mensaje completo, plataforma, SDK fijado y cambio
-mínimo que lo reproduce. No publiques registros que contengan información privada.
-Vuelve a ejecutar el paso fallido después de corregir la causa y registra la nueva
-evidencia; una explicación plausible no sustituye una ejecución correcta.
+On an error keep the command, full message, platform, pinned SDK and the minimal
+change that reproduces it. Do not publish logs containing private information.
+Re-run the failed step after fixing the cause and record the new
+evidence; a plausible explanation does not replace a correct run.
 
-## Entrega revisable
+## Reviewable delivery
 
-Comprueba que el ZIP solo contiene archivos previstos para el plugin y que el
-recibo corresponde a esa compilación. Adjunta instrucciones para revisar su
-contenido y las limitaciones conocidas. No copies a USB físico ni instales en
-HDD, flash o vehículo durante `build`, `preview` o `package`. Una instalación
-requiere una instrucción separada del usuario y su procedimiento concreto.
+Check that the ZIP contains only files intended for the plugin and that the
+receipt corresponds to that build. Attach instructions to review its
+content and the known limitations. Do not copy to a physical USB nor install on
+HDD, flash or vehicle during `build`, `preview` or `package`. An installation
+requires a separate user instruction and its specific procedure.
 
-## Limitación menor conocida
+## Known minor limitation
 
-Si se vuelve a abrir la app justo mientras termina el renderer de la apertura
-anterior, esa petición puede perderse. Repetir la apertura una vez terminado el
-cierre. No afecta al retorno normal de foco; esta ventana queda pendiente de una
-mejora específica del adaptador, con su prueba de sesiones superpuestas.
+If the app is reopened just as the renderer of the previous opening is finishing,
+that request may be lost. Repeat the opening once the close has finished. It does not
+affect the normal focus return; this window is pending a specific adapter
+improvement, with its overlapping-sessions test.

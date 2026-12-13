@@ -1,245 +1,245 @@
-# Diseño del framework CIC
+# CIC framework design
 
-Fecha: 2026-12-02. Estado: propuesta documentada para revisión; implementación pendiente.
+Date: 2026-12-02. Status: documented proposal for review; implementation pending.
 
-## Intención y requisitos
+## Intent and requirements
 
-Crear un repositorio independiente, inspirado en el SDK NBT EVO, con la ABI CIC ya
-utilizada por Android Auto. Una aplicación inicial de relojes/diagnóstico motivará el
-framework, pero no formará parte de su cargador. Funcionamiento totalmente autónomo.
-El usuario confirma que existe un servidor diagnóstico probado; este diseño lo trata
-como infraestructura existente. No equipara esa afirmación a cobertura de todas las ECU.
+Create an independent repository, inspired by the NBT EVO SDK, with the CIC ABI already
+used by Android Auto. An initial clocks/diagnostics application will motivate the
+framework, but will not be part of its loader. Fully standalone operation.
+The user confirms that a tested diagnostic server exists; this design treats it
+as existing infrastructure. It does not equate that claim with coverage of all ECUs.
 
-La flash EFS_RO estaba al 99% en las capturas iniciales: 1050 unidades libres sobre
-65024. No hay medida actual. El diseño evita crecimiento de flash al añadir apps.
+The EFS_RO flash was at 99% in the initial captures: 1050 free units out of
+65024. There is no current measurement. The design avoids flash growth when adding apps.
 
-## Enfoques
+## Approaches
 
-1. Un plugin completo por aplicación en flash: sencillo pero repite integración y
-   consume el recurso limitado. Descartado por el requisito del usuario.
-2. Solo manifiesto en flash, biblioteca y XML en HDD: menor ocupación, pero el
-   arranque depende del HDD y no ofrece una pantalla local de recuperación.
-3. **Cargador fijo y pantalla mínima en flash, runtime y módulos en HDD:** propuesta
-   recomendada. La disponibilidad del HDD no impide construir la aplicación base.
-   Cuesta algunos KiB más, pero permite informar de un runtime ausente o incompatible.
+1. One complete plugin per application in flash: simple but repeats integration and
+   consumes the limited resource. Discarded due to the user's requirement.
+2. Only manifest in flash, library and XML on HDD: lower footprint, but
+   boot depends on the HDD and it offers no local recovery screen.
+3. **Fixed loader and minimal screen in flash, runtime and modules on HDD:** recommended
+   proposal. HDD availability does not prevent building the base application.
+   It costs a few KiB more, but allows reporting a missing or incompatible runtime.
 
-El usuario ha solicitado el framework con módulos HDD; el detalle de la opción 3 es
-una decisión propuesta por el diseño, no una opción de recuperación ya probada.
+The user requested the framework with HDD modules; the detail of option 3 is
+a decision proposed by the design, not a recovery option already tested.
 
-## Partes y responsabilidades
+## Parts and responsibilities
 
 ```text
 HmiMain
   -> CFW.manifest + CFW.xml + CFW.so                 FLASH
-       -> releases/<version>/libcicfw.so         HDD, dentro de HmiMain
-            -> adaptador CIC + catálogo + UI
-            -> apps/<id>/<version>/module.so     HDD, dentro de HmiMain
-            -> IPC -> servicios independientes  HDD, otros procesos
-                       -> diagnóstico C++ -> servidor CIC existente
+       -> releases/<version>/libcicfw.so         HDD, inside HmiMain
+            -> CIC adapter + catalog + UI
+            -> apps/<id>/<version>/module.so     HDD, inside HmiMain
+            -> IPC -> independent services  HDD, other processes
+                       -> C++ diagnostics -> existing CIC server
 ```
 
-El directorio corto `CFW` evita repetir los problemas históricos del escáner CIC con
-nombres largos. `CFW.so` exporta `pluginAppInfo`, construye una `bmw::PluginApp` nativa,
-registra trampolines para todos los IDs reservados (ver "Trampolines"); el de «Abrir aplicaciones» carga el runtime por ruta
-absoluta desde HDD y le entrega un contexto prestado. Siempre
-devuelve la app nativa si pudo construirla, aunque falle el runtime. El XML fijo
-contiene el acceso y una pantalla inicial con texto de indisponibilidad por defecto.
-El XML incluye un botón de apertura. El runtime sustituye el estado tras abrirse.
-No actualiza modelos desde la factory antes de que arranque el adaptador HMI.
+The short directory `CFW` avoids repeating the historical problems of the CIC scanner with
+long names. `CFW.so` exports `pluginAppInfo`, builds a native `bmw::PluginApp`,
+registers trampolines for all reserved IDs (see "Trampolines"); the one for «Abrir aplicaciones» (Open applications) loads the runtime by absolute
+path from HDD and hands it a borrowed context. It always
+returns the native app if it could build it, even if the runtime fails. The fixed XML
+contains the entry point and an initial screen with default unavailability text.
+The XML includes an open button. The runtime replaces the state after opening.
+It does not update models from the factory before the HMI adapter starts.
 
-El bootstrap utiliza constructor/destructor nativos, addHandler/Delegate, updateModel
-para estado y errores, y el enlace del runtime. El handler de apertura es del bootstrap. La localización del texto básico, si precisa lógica adicional, se pospone;
-no se importa el sistema completo de traducciones de Android Auto.
+The bootstrap uses native constructor/destructor, addHandler/Delegate, updateModel
+for state and errors, and the runtime link. The open handler belongs to the bootstrap. Localization of the basic text, if it needs additional logic, is postponed;
+the complete Android Auto translation system is not imported.
 
-El runtime implementa toda la lógica ampliable: validación de módulos, selección,
-despacho de eventos, actualización de modelos, servicios y perfiles CIC. Las apps
-no acceden a direcciones HMI ni a clases BMW. El diagnóstico no vive en HmiMain.
+The runtime implements all the extensible logic: module validation, selection,
+event dispatch, model updates, services and CIC profiles. The apps
+do not access HMI addresses or BMW classes. Diagnostics does not live in HmiMain.
 
-## Menús y controles
+## Menus and controls
 
-V1 propone un XML fijo compacto con tres estados: lista de aplicaciones, lista de
-elementos de una app y detalle/estado. Sus modelos se rellenan dinámicamente desde
-HDD; identificadores nativos reservados al host, claves lógicas por app. Esto permite
-añadir aplicaciones que usen esas plantillas sin tocar flash ni reiniciar HmiMain,
-si la actualización de listas se valida en CIC.
+V1 proposes a compact fixed XML with three states: application list, list of
+items of an app and detail/status. Their models are filled dynamically from
+HDD; native identifiers reserved for the host, logical keys per app. This allows
+adding applications that use those templates without touching flash or restarting HmiMain,
+if the list update is validated on the CIC.
 
-**Puerta técnica:** la API DataTable/list y su ABI deben verificarse primero en CIC.
-El SDK ARM es una referencia, no prueba de compatibilidad. Si esta puerta falla,
-no se entrega un framework supuestamente dinámico: se revisa el diseño antes de
-implementar el catálogo. No se amplía silenciosamente el XML de flash por cada app.
+**Technical gate:** the DataTable/list API and its ABI must first be verified on the CIC.
+The ARM SDK is a reference, not proof of compatibility. If this gate fails,
+a supposedly dynamic framework is not delivered: the design is revised before
+implementing the catalog. The flash XML is not silently extended for each app.
 
-### XML genérico reservado (sin XML por app)
+### Reserved generic XML (no XML per app)
 
-`PluginApp::start` lee DescFile durante el bucle de arranque de HmiMain
-(LIBAPPFRAMEWORK_ANALISIS §8.1), antes de que hbdebug esté garantizado montado:
-el XML vive siempre en flash. Para no añadir un XML por app, `CFW.xml` declara un
-conjunto fijo de elementos reservados que el runtime asigna a módulos:
+`PluginApp::start` reads DescFile during HmiMain's startup loop
+(LIBAPPFRAMEWORK_ANALISIS §8.1), before hbdebug is guaranteed to be mounted:
+the XML always lives in flash. To avoid adding an XML per app, `CFW.xml` declares a
+fixed set of reserved elements that the runtime assigns to modules:
 
-| Reservado | Uso | Consumidor previsto |
+| Reserved | Use | Intended consumer |
 |---|---|---|
-| estado lista apps + lista elementos + detalle | plantillas SDK | apps SDK (Tarea 2) |
-| N `raAction` + N `raDataModel` | botones y textos con modelo | SDK y nativos |
-| 1 `terminalUI` con `property 26` | vídeo/teclas a pantalla completa | nativo (p. ej. AA) |
-| 14 `raDataRequestModel` (230-243): `vehicle.*` location/speed/parkingbrake/speedlock/acceleration/mileage_in_km/tankrange/vin, `mmi.*` language/units/timezone, DateTime, `office.*` messagescount/tts | datos del vehículo y HMI | runtime, nativos y servicios |
-| `actionEvent` -> `hmiAction` | navegación desde código (`triggerEvent`) | runtime |
+| apps list state + items list + detail | SDK templates | SDK apps (Task 2) |
+| N `raAction` + N `raDataModel` | buttons and texts with model | SDK and natives |
+| 1 `terminalUI` with `property 26` | video/keys at fullscreen | native (e.g. AA) |
+| 14 `raDataRequestModel` (230-243): `vehicle.*` location/speed/parkingbrake/speedlock/acceleration/mileage_in_km/tankrange/vin, `mmi.*` language/units/timezone, DateTime, `office.*` messagescount/tts | vehicle and HMI data | runtime, natives and services |
+| `actionEvent` -> `hmiAction` | navigation from code (`triggerEvent`) | runtime |
 
-El texto `text=` de botones es fijo; lo dinámico va en listas o etiquetas con modelo.
-Una app nativa no obtiene entrada propia en el menú principal: se abre desde la lista
-de "Apps" y navega a los estados reservados. N y los IDs exactos se fijan en Tarea 2
-con medida de bytes; coste previsto 1-2 KiB dentro del presupuesto de flash.
-Ampliar el conjunto reservado exige nueva versión del paquete de flash, no por app.`nLos tipos de datos son todos los encontrados (XML BMW extraído + strings de HmiMain);`nacceleration, mileage_in_km, tankrange y vin solo aparecen en el binario. Si un tipo`ndesconocido hace que HmiMain rechace CFW.xml, retirarlo (prueba de coche Tarea 1).
+The `text=` of buttons is fixed; dynamic content goes in lists or labels with a model.
+A native app does not get its own entry in the main menu: it is opened from the "Apps"
+list and navigates to the reserved states. N and the exact IDs are fixed in Task 2
+with a byte measurement; expected cost 1-2 KiB within the flash budget.
+Extending the reserved set requires a new version of the flash package, not one per app.`nThe data types are all those found (extracted BMW XML + HmiMain strings);`nacceleration, mileage_in_km, tankrange and vin only appear in the binary. If an unknown`ntype makes HmiMain reject CFW.xml, remove it (car test Task 1).
 
-### Trampolines de handlers en el bootstrap
+### Handler trampolines in the bootstrap
 
-`addHandler` solo inserta en un mapa de `PluginApp` (+72) y `invokeCommand` lo busca
-en cada despacho (análisis estático), así que un registro tardío probablemente
-funciona, pero no hay prueba en coche y registrar desde dentro de un handler del
-mismo mapa podría reubicarlo durante el despacho. Por eso el bootstrap registra en
-la factory un trampolín para **cada** ID reservado de `CFW.xml`: acciones
-(`addHandler`), eventos de componente (`addHandler(comp, ev)`, si existe en el
-perfil) y data updates (`addDataUpdateHandler`, resuelto por dlsym, opcional).
-Cada trampolín reenvía `(tipo, id, Parcel prestado)` al runtime si está en ATTACHED
-y devuelve false sin efecto en otro caso. El runtime nunca llama a addHandler; los
-IDs reservados son la única superficie de eventos. Coste previsto: cientos de bytes.
+`addHandler` only inserts into a map of `PluginApp` (+72) and `invokeCommand` looks it up
+on each dispatch (static analysis), so a late registration probably
+works, but there is no car proof and registering from inside a handler of the
+same map could relocate it during dispatch. That is why the bootstrap registers in
+the factory a trampoline for **every** reserved ID of `CFW.xml`: actions
+(`addHandler`), component events (`addHandler(comp, ev)`, if it exists in the
+profile) and data updates (`addDataUpdateHandler`, resolved by dlsym, optional).
+Each trampoline forwards `(type, id, borrowed Parcel)` to the runtime if it is ATTACHED
+and returns false with no effect otherwise. The runtime never calls addHandler; the reserved
+IDs are the only event surface. Expected cost: hundreds of bytes.
 
-La creación arbitraria de estados/controles nativos, cargar XML adicionales en vivo
-y reutilizar el remoting A4A son investigación posterior, no requisitos de V1.
-Un SDK de dibujo para relojes personalizados es una extensión posterior en HDD;
-no se incluye un renderizador ni se promete funcionalidad de gauges en la V1.
+Arbitrary creation of native states/controls, loading additional XMLs live
+and reusing A4A remoting are later research, not V1 requirements.
+A drawing SDK for custom clocks is a later extension on HDD;
+no renderer is included and no gauge functionality is promised in V1.
 
-### Proyecto posterior: gfx LVGL (overlay por layermanager)
+### Later project: gfx LVGL (overlay via layermanager)
 
-Gráficos propios a pantalla completa con LVGL (MIT, C) en un **proceso aparte** en
-HDD, `cicfw-gfx`, dibujando por encima del HMI mediante el cliente del layermanager.
-Un fallo del proceso no derriba HmiMain. No forma parte de V1.
+Own fullscreen graphics with LVGL (MIT, C) in a **separate process** on
+HDD, `cicfw-gfx`, drawing on top of the HMI through the layermanager client.
+A process failure does not bring down HmiMain. It is not part of V1.
 
-Actualización 2026-12-02: el usuario autoriza adelantar una demo autónoma de LVGL
-en HDD antes de las puertas de coche del framework. Implementación local en
-`src/gfx/`, LVGL 8.3.11 fijado por commit y SHA256, adaptador GF privado y launcher
-manual de recuperación. No cambia el contrato V1 ni declara superadas las pruebas
-de vehículo; [detalles y límites](../../gfx-lvgl.md).
+Update 2026-12-02: the user authorizes bringing forward a standalone LVGL demo
+on HDD before the framework's car gates. Local implementation in
+`src/gfx/`, LVGL 8.3.11 pinned by commit and SHA256, private GF adapter and manual
+recovery launcher. It does not change the V1 contract nor declare the
+vehicle tests passed; [details and limits](../../gfx-lvgl.md).
 
-Base ya probada en coche (cic-aa-plugin, aapsplash del instalador, PR #34, 2b79e8e):
+Base already tested in the car (cic-aa-plugin, installer's aapsplash, PR #34, 2b79e8e):
 `lmgrComponentConnect` -> `lmgrRegisterDisplayable(cid 300, w, h)` -> `lmgrGetVfb`
-(VFB doble buffer: pintar todas las superficies, si no hay franjas/parpadeo) ->
-`lmgrUpdateVfb` -> `lmgrShowDisplayables({300})`; al terminar restaurar `{256}`.
-Sin parpadeo confirmado. Descartado: `gf_layer_attach` exclusivo en capas 3-7
-(GF_ERR_IODISPLAY, las posee layermanager). Referencia externa coherente: IDEmu
-issue #5 (mismas llamadas lmgr*, LVGL en QNX 6.3 SH-4A, solo emulador; licencia
-PolyForm Noncommercial: no copiar código).
+(double-buffer VFB: paint all surfaces, otherwise stripes/flicker) ->
+`lmgrUpdateVfb` -> `lmgrShowDisplayables({300})`; on finishing restore `{256}`.
+No flicker confirmed. Discarded: exclusive `gf_layer_attach` on layers 3-7
+(GF_ERR_IODISPLAY, they are owned by layermanager). Consistent external reference: IDEmu
+issue #5 (same lmgr* calls, LVGL on QNX 6.3 SH-4A, emulator only; PolyForm
+Noncommercial license: do not copy code).
 
 ```text
-CFW (flash) -- trampolines / terminalUI reservado -- teclas iDrive
-  runtime (HDD) -- app nativa "Gráficos": spawn + memoria compartida
-    cicfw-gfx (proceso HDD) -- LVGL -- lmgr* -- pantalla
+CFW (flash) -- trampolines / reserved terminalUI -- iDrive keys
+  runtime (HDD) -- native app "Gráficos" (Graphics): spawn + shared memory
+    cicfw-gfx (HDD process) -- LVGL -- lmgr* -- screen
 ```
 
-- Entrada: la app abre el terminalUI reservado (captura teclas, como AA) y el runtime
-  reenvía teclas por memoria compartida; LVGL las consume como indev **encoder**
-  (giro, pulsación) + teclas dirección/BACK.
-- Salida: BACK/MENU, pérdida de foco o fin del proceso -> `ShowDisplayables({256})`
-  y `UnregisterDisplayable`; el runtime vigila el proceso y restaura si muere.
-- Riesgos abiertos: HMI reafirmando cid 256 con uso normal (AA reafirma cada
-  500 ms); fps/CPU de LVGL a 1280x480 en SH4; LVGL v9 exige C99 (gcc 3.3.5 con
-  gnu99, si no v8.3); orden de píxel del VFB (IDEmu indica A,B,G,R: verificar).
+- Input: the app opens the reserved terminalUI (captures keys, like AA) and the runtime
+  forwards keys through shared memory; LVGL consumes them as an **encoder** indev
+  (rotation, press) + direction/BACK keys.
+- Exit: BACK/MENU, loss of focus or end of the process -> `ShowDisplayables({256})`
+  and `UnregisterDisplayable`; the runtime watches the process and restores if it dies.
+- Open risks: HMI reasserting cid 256 under normal use (AA reasserts every
+  500 ms); LVGL fps/CPU at 1280x480 on SH4; LVGL v9 requires C99 (gcc 3.3.5 with
+  gnu99, otherwise v8.3); VFB pixel order (IDEmu indicates A,B,G,R: verify).
 
-## Límites de ABI
+## ABI limits
 
-Dos contratos diferentes: ABI privada BMW/CIC (bootstrap/adaptador) y ABI C propia
-(bootstrap-runtime y runtime-app). Ambos contratos propios tienen versión mayor,
-tamaño de estructura y capacidades. Las versiones mayores desconocidas se rechazan
-antes de invocar callbacks. No se exponen detalles de layout de BMW a las apps.
-Ver documentos de ABI y contratos para propiedad y ciclo de vida.
+Two different contracts: private BMW/CIC ABI (bootstrap/adapter) and own C ABI
+(bootstrap-runtime and runtime-app). Both own contracts have a major version,
+structure size and capabilities. Unknown major versions are rejected
+before invoking callbacks. BMW layout details are not exposed to the apps.
+See the ABI and contract documents for ownership and lifecycle.
 
-### Niveles de módulo y modelo de confianza
+### Module levels and trust model
 
-Runtime y módulos se cargan con dlopen dentro de HmiMain: mismo proceso, permisos
-y memoria que el HMI. No hay aislamiento; cualquier módulo cargado puede técnicamente
-llamar símbolos o direcciones privadas, igual que Android Auto. Un fallo derriba
-HmiMain. La política limita lo que el framework soporta, no lo que el código puede hacer:
+Runtime and modules are loaded with dlopen inside HmiMain: same process, permissions
+and memory as the HMI. There is no isolation; any loaded module can technically
+call private symbols or addresses, just like Android Auto. A failure brings down
+HmiMain. The policy limits what the framework supports, not what the code can do:
 
-1. **SDK** (por defecto): solo `CicFwHostV1`. Sin tipos BMW ni perfil de firmware;
-   portable entre variantes CIC soportadas por el runtime.
-2. **Nativo** (confianza): declara `CICFW_CAP_NATIVE` y un perfil HmiMain exacto.
-   El runtime solo lo carga si el perfil detectado coincide; si no, aparece como
-   no disponible sin invocar callbacks. Puede usar ABI privada (hooks, vídeo, teclas,
-   datos de vehículo) bajo su propia responsabilidad: comprobación de firmas antes de
-   cada parche, restauración en close/destroy y ejecución en el hilo correcto.
+1. **SDK** (default): only `CicFwHostV1`. No BMW types or firmware profile;
+   portable across CIC variants supported by the runtime.
+2. **Native** (trust): declares `CICFW_CAP_NATIVE` and an exact HmiMain profile.
+   The runtime only loads it if the detected profile matches; otherwise it appears as
+   unavailable without invoking callbacks. It may use private ABI (hooks, video, keys,
+   vehicle data) at its own responsibility: signature checks before
+   each patch, restoration on close/destroy and execution on the correct thread.
 
-Solo módulos propios revisados en ambos niveles; no se cargan módulos de terceros.
-Lo que varios módulos nativos repitan se promueve a capacidad del SDK con sus
-comprobaciones de perfil centralizadas en el adaptador. V1 implementa solo el nivel SDK;
-el nivel nativo se diseña tras las puertas de Tarea 2.
+Only own reviewed modules at both levels; third-party modules are not loaded.
+What several native modules repeat is promoted to an SDK capability with its profile
+checks centralized in the adapter. V1 implements only the SDK level;
+the native level is designed after the Task 2 gates.
 
-## Ciclo de vida y fallos
+## Lifecycle and failures
 
-1. HMI crea la app nativa y registra el handler de apertura. No lee HDD ni carga
-   runtime en la factory. Devuelve la app nativa sin updateModel prematuro, igual
-   que create del plugin funcional antes de que su onConnect cargue libcicaa.
-2. Al pulsar «Abrir aplicaciones», lee active y carga el runtime con dlopen modo 2,
-   como el plugin. Valida descriptor y ejecuta attach. La lectura y dlopen son E/S
-   síncrona en el handler: medir latencia y revisar carga asíncrona si perjudica la
-   navegación. Se evita el coste en arranque, no se garantiza una carga sin bloqueo.
-   attach prepara y valida todo antes de registrar handlers. El primer registro es
-   el punto de compromiso: después no puede devolver fallo ni liberar su contexto;
-   cualquier fallo posterior se representa como estado degradado con callbacks válidos.
-   No se presupone una API CIC para retirar handlers. Incluso un runtime rechazado
-   después de dlopen queda cargado hasta terminar el proceso; query y constructores
-   no pueden registrar tareas ni handlers.
-3. Tras attach correcto se invoca open del runtime explícitamente: no se depende
-   de otro evento de foco que quizá ya ocurrió. El escaneo y los procesos se preparan
-   fuera del hilo UI y sus resultados usan dispatch CIC validado, no post de NBT.
-4. Descubrir un módulo lee metadatos; no hace dlopen de todas las apps. Abrir una
-   app valida y carga su ELF. Los constructores ELF también deben ser triviales.
-5. Cambiar de app cierra su vista y suscripciones. No hace dlclose. Las bibliotecas
-   quedan fijadas hasta el reinicio de HmiMain para evitar referencias colgantes.
-6. La destrucción detiene el reenvío, invalida tokens de tareas y suscripciones,
-   ejecuta shutdown del runtime y finalmente usa el destructor nativo. No se descarga
-   código en la secuencia de cierre; las tareas diferidas deben detectar el cierre
-   sin acceder a la app destruida. Estado de guardia vive hasta terminar el proceso.
+1. HMI creates the native app and registers the open handler. It does not read the HDD or load the
+   runtime in the factory. It returns the native app without a premature updateModel, like
+   the create of the functional plugin before its onConnect loads libcicaa.
+2. On pressing «Abrir aplicaciones», it reads active and loads the runtime with dlopen mode 2,
+   like the plugin. It validates the descriptor and runs attach. The read and dlopen are synchronous
+   I/O in the handler: measure latency and review asynchronous loading if it harms
+   navigation. The cost at boot is avoided; non-blocking loading is not guaranteed.
+   attach prepares and validates everything before registering handlers. The first registration is
+   the commitment point: after it, it cannot return failure or free its context;
+   any later failure is represented as a degraded state with valid callbacks.
+   No CIC API to remove handlers is presumed. Even a runtime rejected
+   after dlopen stays loaded until the process ends; query and constructors
+   cannot register tasks or handlers.
+3. After a successful attach the runtime's open is invoked explicitly: it does not depend
+   on another focus event that may have already happened. Scanning and processes are prepared
+   off the UI thread and their results use validated CIC dispatch, not NBT post.
+4. Discovering a module reads metadata; it does not dlopen all the apps. Opening an
+   app validates and loads its ELF. ELF constructors must also be trivial.
+5. Switching apps closes its view and subscriptions. It does no dlclose. The libraries
+   stay pinned until HmiMain restarts to avoid dangling references.
+6. Destruction stops forwarding, invalidates task and subscription tokens,
+   runs the runtime shutdown and finally uses the native destructor. No code is
+   unloaded in the shutdown sequence; deferred tasks must detect the shutdown
+   without accessing the destroyed app. Guard state lives until the process ends.
 
-Fallo al abrir: estado legible desde bootstrap. Ausencia de archivo o dlopen fallido
-permite reintento con otra pulsación tras restaurar HDD. Un ELF cargado incompatible
-se mantiene fijado y exige reinicio: no acumular cargas ni sustituirlo en sesión. Runtime y módulos no
-se actualizan en memoria: una nueva versión de módulo ya cargado requiere reinicio.
-Las apps nuevas pueden descubrirse con una acción de refresco.
+Failure on open: readable state from the bootstrap. A missing file or failed dlopen
+allows retry with another press after restoring the HDD. A loaded incompatible ELF
+stays pinned and requires a restart: do not accumulate loads or replace it in session. Runtime and modules are not
+updated in memory: a new version of an already loaded module requires a restart.
+New apps can be discovered with a refresh action.
 
-Un fallo de un módulo UI puede derribar HmiMain: dlopen no es aislamiento. La V1
-admite módulos propios de confianza. Servicios intensivos o susceptibles de bloqueo
-van en otros procesos, con IPC acotado y estados explícitos de indisponibilidad.
+A failure of a UI module can bring down HmiMain: dlopen is not isolation. V1
+admits own trusted modules. Intensive or blocking-prone services
+go in other processes, with bounded IPC and explicit unavailability states.
 
-## Almacenamiento y actualización
+## Storage and update
 
-Objetivo total flash: <= 16 KiB de archivos stripped, más medida de bloques reales.
-Si se supera, revisar símbolos, dependencias y separación antes de desplegar.
-No es una garantía de que un CIC concreto tenga ese espacio disponible.
-Cada nueva aplicación aporta cero archivos a EFS_RO.
+Total flash target: <= 16 KiB of stripped files, plus a measurement of real blocks.
+If exceeded, review symbols, dependencies and separation before deploying.
+It is not a guarantee that a specific CIC has that space available.
+Each new application contributes zero files to EFS_RO.
 
-HDD raíz `/mnt/hbdebug/cicfw`. Un archivo `active` contiene un identificador de release
-validado (sin barras ni puntos de traversal); bootstrap compone una ruta absoluta.
-No se depende de symlinks. Las versiones se publican en directorios nuevos y se
-activa `active` con rename dentro del mismo filesystem. Se conserva la anterior.
-Durante una sesión no se sobrescribe ningún ELF cargado. Ver despliegue.
+HDD root `/mnt/hbdebug/cicfw`. A file `active` contains a validated release identifier
+(no slashes or traversal dots); the bootstrap composes an absolute path.
+Symlinks are not relied upon. Versions are published in new directories and
+`active` is switched with rename within the same filesystem. The previous one is kept.
+During a session no loaded ELF is overwritten. See deployment.
 
-## Alcance y orden
+## Scope and order
 
-V1 entrega bootstrap mínimo, runtime, plantillas, catálogo HDD y app ejemplo de
-estado. No entrega intérprete EDIABAS, control de centralitas, motor AA, hot unload,
-tienda, scripting, networking externo ni compatibilidad universal CIC.
+V1 delivers minimal bootstrap, runtime, templates, HDD catalog and a status
+example app. It does not deliver an EDIABAS interpreter, control unit control, AA engine, hot unload,
+store, scripting, external networking or universal CIC compatibility.
 
-Primero demostrar presupuesto/arranque y listas nativas con nuestra ABI; después
-congelar contratos V1 e implementar catálogo y ejemplo. EDIABAS es un consumidor
-posterior del framework y se planificará por separado.
+First demonstrate budget/boot and native lists with our ABI; then
+freeze the V1 contracts and implement the catalog and example. EDIABAS is a later
+consumer of the framework and will be planned separately.
 
-## Criterios de aceptación
+## Acceptance criteria
 
-- Construcción SH4 con herramientas existentes y descriptor CIC comprobado.
-- Paquete de flash medido y dentro de presupuesto; instalación condicionada al
-  espacio real observado, incluyendo margen para operaciones del filesystem.
-- Runtime ausente/incompatible no impide navegar por el HMI original.
-- Una app ejemplo se añade solo por HDD y aparece al refrescar.
-- Abrir, cerrar, salir con MENU y volver no deja callbacks sobre objetos destruidos.
-- Un servicio caído marca los datos como no disponibles; no congela HmiMain.
-- Rollback HDD restaura la versión anterior tras reiniciar sin reescribir flash.
+- SH4 build with existing tools and verified CIC descriptor.
+- Flash package measured and within budget; installation conditioned on the
+  actual observed space, including margin for filesystem operations.
+- A missing/incompatible runtime does not prevent navigating the original HMI.
+- An example app is added by HDD only and appears on refresh.
+- Opening, closing, leaving with MENU and returning leaves no callbacks on destroyed objects.
+- A dead service marks the data as unavailable; it does not freeze HmiMain.
+- HDD rollback restores the previous version after restart without rewriting flash.
 
-Las pruebas host/build y las pruebas de coche se registran por separado.
+Host/build tests and car tests are recorded separately.

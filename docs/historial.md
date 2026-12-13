@@ -1,55 +1,55 @@
-# Historia y compatibilidad de CFW
+# CFW history and compatibility
 
-La versión procede de `CF_VERSION_TEXT` en [runtime.c](../src/runtime/runtime.c). La ABI mínima de `plugin.ini` usa `CF_FRAMEWORK_ABI`. Son independientes de las ABI mayores del [runtime](../include/cicfw/runtime.h) y del [módulo](../include/cicfw/module.h), ambas V1 en 0.8.5. Los commits identifican cambios de código y no acreditan publicaciones, instalación ni pruebas en un vehículo.
+The version comes from `CF_VERSION_TEXT` in [runtime.c](../src/runtime/runtime.c). The minimum ABI in `plugin.ini` uses `CF_FRAMEWORK_ABI`. They are independent from the major ABIs of the [runtime](../include/cicfw/runtime.h) and the [module](../include/cicfw/module.h), both V1 in 0.8.5. Commits identify code changes and do not prove releases, installation or tests in a vehicle.
 
-## Evolución experimental de los menús BMW
+## Experimental evolution of the BMW menus
 
-Estos cambios de `feature/native-hmi` no modifican la versión del paquete USB ni la ABI pública. El orden permite distinguir los resultados de imágenes de prueba diferentes.
+These changes in `feature/native-hmi` do not change the USB package version or the public ABI. The order makes it possible to tell apart the results of different test images.
 
-| Commit | Alcance |
+| Commit | Scope |
 |---|---|
-| [83259b0](https://github.com/josemalm32/cic-plugin-framework/commit/83259b0) | [Reproductor Sonora](player-lab.md) con datos simulados y controles BMW |
-| [653bf5a](https://github.com/josemalm32/cic-plugin-framework/commit/653bf5a) | [Índice de imágenes](recursos-cic.md) y [reglas de componentes](componentes-cic.md) |
-| [fdabed6](https://github.com/josemalm32/cic-plugin-framework/commit/fdabed6) | Primer gestor CFS con Apps y runtime compartido |
-| [72da0a4](https://github.com/josemalm32/cic-plugin-framework/commit/72da0a4) | [Entradas directas](rutas-hmi.md), traslado del arranque a CFS y ejemplo exec |
+| [83259b0](https://github.com/josemalm32/cic-plugin-framework/commit/83259b0) | [Sonora player](player-lab.md) with simulated data and BMW controls |
+| [653bf5a](https://github.com/josemalm32/cic-plugin-framework/commit/653bf5a) | [Image index](recursos-cic.md) and [component rules](componentes-cic.md) |
+| [fdabed6](https://github.com/josemalm32/cic-plugin-framework/commit/fdabed6) | First CFS manager with Apps and shared runtime |
+| [72da0a4](https://github.com/josemalm32/cic-plugin-framework/commit/72da0a4) | [Direct entries](rutas-hmi.md), startup moved to CFS and exec example |
 
-## Cronología verificada
+## Verified chronology
 
-| Versión | ABI de framework | Commit | Qué cambió |
+| Version | Framework ABI | Commit | What changed |
 |---|---:|---|---|
-| Prototipo | — | `d901dba`, `22a6cd0`, `e2d8de3` | Loader portable, bootstrap SH4, runtime de prueba y cambio de nombre de CF a CFW |
-| Integración inicial | — | `0ede5de`, `2e9b81a`, `67fb116`, `cad9c46` | Eventos reservados, peticiones de datos, ensayo de LVGL y menú en IDEmu, carga por foco y lista nativa |
-| 0.2 | 1 | `9e0e09a`, `2564010`, `1ee9457` | Catálogo, instalación USB, actualización, retirada de la versión activa y etiqueta de errores |
-| 0.3 | 2 | `e04366a`, `293e250` | Módulos native, demo y oferta de reinicio tras instalar o actualizar |
-| 0.4 | 2 | `243683a`, `4f68c95` | Carga diferida con autoarranque y primer instalador USB del framework |
-| 0.5 | 2 | `eed1947` | Splash con progreso y comprobación de versiones de plugins instalados |
-| 0.6 | 3 | `a5725cb` | Interfaz gráfica pública, entrada normalizada, visibilidad y ciclo de vida |
-| 0.7 | 3 | `cd491f7`, `c3c3f55` | LVGL compartido, SDK exportable y evidencias de validación |
-| 0.8 | 3 | `417f9d8`, `0f0853e` | SDK para agentes, UI compartida y corrección de la comprobación de espacio con la shell del instalador |
-| 0.8.3 | 3 | `5121f6f` | Presentación de rectángulos y reutilización del búfer de preparación por VFB |
-| 0.8.4 | 4 | `00ee040` | Registro centralizado del framework, plugins y procesos hijos |
-| 0.8.5 | 4 | `1512d58`, `36d3f91` | Página BMW compartida, demo y análisis de recursos locales y remotos |
+| Prototype | — | `d901dba`, `22a6cd0`, `e2d8de3` | Portable loader, SH4 bootstrap, test runtime and rename from CF to CFW |
+| Initial integration | — | `0ede5de`, `2e9b81a`, `67fb116`, `cad9c46` | Reserved events, data requests, LVGL trial and menu in IDEmu, loading by focus and native list |
+| 0.2 | 1 | `9e0e09a`, `2564010`, `1ee9457` | Catalog, USB installation, update, removal of the active version and error label |
+| 0.3 | 2 | `e04366a`, `293e250` | Native modules, demo and restart offer after installing or updating |
+| 0.4 | 2 | `243683a`, `4f68c95` | Deferred loading with autostart and first USB installer of the framework |
+| 0.5 | 2 | `eed1947` | Splash with progress and version check of installed plugins |
+| 0.6 | 3 | `a5725cb` | Public graphical interface, normalized input, visibility and lifecycle |
+| 0.7 | 3 | `cd491f7`, `c3c3f55` | Shared LVGL, exportable SDK and validation evidence |
+| 0.8 | 3 | `417f9d8`, `0f0853e` | SDK for agents, shared UI and fix of the space check with the installer shell |
+| 0.8.3 | 3 | `5121f6f` | Rectangle presentation and reuse of the preparation buffer per VFB |
+| 0.8.4 | 4 | `00ee040` | Centralized logging of the framework, plugins and child processes |
+| 0.8.5 | 4 | `1512d58`, `36d3f91` | Shared BMW page, demo and analysis of local and remote resources |
 
-No aparecen valores intermedios 0.8.1 o 0.8.2 en el historial consultado de la constante. Para reproducir la comparación desde la raíz usar `git log --reverse -p -G "CF_VERSION_TEXT|CF_FRAMEWORK_ABI " -- src/runtime/runtime.c` y `git show <commit>`.
+Intermediate values 0.8.1 or 0.8.2 do not appear in the consulted history of the constant. To reproduce the comparison from the root use `git log --reverse -p -G "CF_VERSION_TEXT|CF_FRAMEWORK_ABI " -- src/runtime/runtime.c` and `git show <commit>`.
 
-## Migrar un plugin
+## Migrating a plugin
 
-1. **Identificar dependencias.** Una app ejecutable usa su proceso. Un módulo native depende de ABI de framework 2 o superior y se carga en HmiMain. Ver [formato y ciclo de vida](plugins.md). Actualizar la versión de la app cuando cambie el contenido. El menú detecta diferencias de versión sin ordenar semánticamente los números.
-2. **Comprobar extensiones.** Una aplicación que requiere la API gráfica de 0.6 declara al menos 3. Para funciones de registro de procesos de 0.8.4 requiere 4. Comprobar siempre tamaño y función opcional. Para 0.8.5 verificar además `CICFW_HOST_CAP_HMI_PAGE`. Si se permite una versión anterior, ofrecer un camino de uso sin esa extensión.
-3. **Mantener los contratos gráficos.** Consultar [entrada y gráficos](sdk/gfx-input.md), [LVGL](sdk/lvgl.md) y [SDK de agentes](sdk/agent-sdk.md). Validar el SDK fijado por el proyecto. El entero de ABI del plugin no certifica por sí solo la versión de los componentes gráficos.
-4. **Preservar datos.** El instalador de plugins activa la nueva carpeta y limpia versiones anteriores. Usar `data_dir` para almacenamiento persistente. El directorio de instalación no es un almacén persistente. Antes de volver a una versión anterior comprobar también la compatibilidad del formato de datos.
-5. **Comprobar el resultado.** Conservar el recibo del paquete, la versión activa y el registro de arranque. Un cambio de `active` no descarga una biblioteca mapeada. Ver [operación y recuperación](deployment.md) y [prueba de 0.8.5](hmi-validation.md).
+1. **Identify dependencies.** An executable app uses its own process. A native module depends on framework ABI 2 or higher and is loaded in HmiMain. See [format and lifecycle](plugins.md). Update the app version when the content changes. The menu detects version differences without semantically ordering the numbers.
+2. **Check extensions.** An application that requires the 0.6 graphics API declares at least 3. For the process registration functions of 0.8.4 it requires 4. Always check size and the optional function. For 0.8.5 also verify `CICFW_HOST_CAP_HMI_PAGE`. If an earlier version is allowed, offer a usage path without that extension.
+3. **Keep the graphics contracts.** See [input and graphics](sdk/gfx-input.md), [LVGL](sdk/lvgl.md) and [agent SDK](sdk/agent-sdk.md). Validate the SDK pinned by the project. The plugin's ABI integer alone does not certify the version of the graphics components.
+4. **Preserve data.** The plugin installer activates the new folder and cleans up previous versions. Use `data_dir` for persistent storage. The installation directory is not a persistent store. Before going back to an earlier version also check the compatibility of the data format.
+5. **Check the result.** Keep the package receipt, the active version and the boot log. A change of `active` does not unload a mapped library. See [operation and recovery](deployment.md) and the [0.8.5 test](hmi-validation.md).
 
-## Evidencias y límites
+## Evidence and limits
 
-| Subsistema | Dónde contrastarlo | Qué sigue abierto |
+| Subsystem | Where to cross-check it | What remains open |
 |---|---|---|
-| Carga y ABI SH4 | [Análisis de ABI](abi/cic-sh4.md), [loader](../tests/host/test_loader.c) | El emulador con archivos en RAM no reproduce el montaje real del HDD |
-| Catálogo y callbacks | [Plugins](../tests/host/test_plugins.c), [módulos](../tests/host/test_modules.c) | El host no ejecuta la integración BMW real |
-| Instalador y recuperación | [Pruebas del script](../tests/host/test_installer.py), [matriz histórica](validation.md) | Rutas simuladas, comportamiento real de EFS y shell del CIC |
-| Gráficos | [Pruebas históricas de LVGL](gfx-lvgl.md), [SDK gráfico](../tests/host/test_gfx_sdk.c) | La demo autónoma en IDEmu no valida todos los renderers ni su recuperación física |
-| iDrive y foco | [Entrada](../tests/host/test_input.c), [mapas](../tests/host/test_input_map.c), [solicitudes](../tests/host/test_requests.c) | Orden de foco y teclas en el vehículo |
-| Kit y UI | [Exportación](../tests/host/test_sdk_export.py), [ciclo de vida](../tests/host/test_agent_sdk_lifecycle.py), [UI](../tests/host/test_ui.c) | Un proyecto empaquetado puede seguir requiriendo prueba en QNX |
-| Alta de una app por plugin | [Análisis del conector local](abi/hmi-plugin-resources.md) | [Dos instancias en IDEmu](hmi-lab.md). Pendientes HDD físico, alta y baja sin reinicio |
+| SH4 loading and ABI | [ABI analysis](abi/cic-sh4.md), [loader](../tests/host/test_loader.c) | The emulator with files in RAM does not reproduce the real HDD mount |
+| Catalog and callbacks | [Plugins](../tests/host/test_plugins.c), [modules](../tests/host/test_modules.c) | The host does not run the real BMW integration |
+| Installer and recovery | [Script tests](../tests/host/test_installer.py), [historical matrix](validation.md) | Simulated paths, real EFS behavior and CIC shell |
+| Graphics | [Historical LVGL tests](gfx-lvgl.md), [graphics SDK](../tests/host/test_gfx_sdk.c) | The standalone demo in IDEmu does not validate all renderers nor their physical recovery |
+| iDrive and focus | [Input](../tests/host/test_input.c), [maps](../tests/host/test_input_map.c), [requests](../tests/host/test_requests.c) | Focus order and keys in the vehicle |
+| Kit and UI | [Export](../tests/host/test_sdk_export.py), [lifecycle](../tests/host/test_agent_sdk_lifecycle.py), [UI](../tests/host/test_ui.c) | A packaged project may still require testing on QNX |
+| Registering an app per plugin | [Local connector analysis](abi/hmi-plugin-resources.md) | [Two instances in IDEmu](hmi-lab.md). Pending: physical HDD, registration and removal without restart |
 
-Los documentos de `docs/superpowers/` conservan propuestas y tareas de su época. Para determinar qué está implementado, contrastar las cabeceras públicas, el XML y el instalador de la revisión elegida. Los tamaños de flash, pruebas y resultados históricos solo corresponden a su build.
+The documents in `docs/superpowers/` keep proposals and tasks from their time. To determine what is implemented, check the public headers, the XML and the installer of the chosen revision. Flash sizes, tests and historical results only correspond to their build.

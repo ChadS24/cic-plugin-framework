@@ -1,45 +1,45 @@
-# Reproductor BMW experimental en IDEmu
+# Experimental BMW player in IDEmu
 
-El [generador](../tools/build_player_lab.py) crea `out/hmi-lab/player.zip` con manifiestos, bibliotecas SH4, XML y sumas SHA-256. Ejecutar `python tools/build_player_lab.py` desde la raíz y aplicar el procedimiento de [laboratorio](hmi-lab.md) en una imagen limpia. No mezclar con mixed.zip porque se reutilizan HLA y HLB. El ZIP no contiene instalador de vehículo.
+The [generator](../tools/build_player_lab.py) creates `out/hmi-lab/player.zip` with manifests, SH4 libraries, XML and SHA-256 sums. Run `python tools/build_player_lab.py` from the root and apply the [laboratory](hmi-lab.md) procedure on a clean image. Do not mix it with mixed.zip because HLA and HLB are reused. The ZIP does not contain a vehicle installer.
 
-El XML base usa toolbarHmiState, una barra de tres acciones y modelos de título, artista y álbum. Las reglas de generación del CIC definen CHmiGauge de tipo Progress entre 0 y 100. El código usa updateModel(unsigned,int) para la posición y bmw::Image para la ilustración PNG. Las acciones 113, 114, 115 y 116 corresponden a anterior, reproducción simulada, siguiente y avance manual. La 117 replica reproducción en el cuerpo de la pantalla.
+The base XML uses toolbarHmiState, a three-action bar and title, artist and album models. The CIC generation rules define a CHmiGauge of type Progress between 0 and 100. The code uses updateModel(unsigned,int) for the position and bmw::Image for the PNG illustration. Actions 113, 114, 115 and 116 correspond to previous, simulated playback, next and manual advance. Action 117 replicates playback in the body of the screen.
 
-| Nombre | Distribución solicitada | Iconos |
+| Name | Requested layout | Icons |
 |---|---|---|
-| HLA / Sonora | Posición y tamaño explícitos | PNG propios |
-| HLB / Portada | Igual, XML externo | Preinstalados de PIM |
-| HLC / Estudio | Posición y tamaño, propiedad 35 activa | PNG propios |
-| HLD / Disco | Posición y tamaño, propiedad 35 activa | Preinstalados de PIM |
-| HLE / Artista | Flujo vertical, portada primero | PNG propios |
-| HLF / Radio | Flujo vertical, portada primero | Preinstalados de PIM |
+| HLA / Sonora | Explicit position and size | Own PNGs |
+| HLB / Portada (Cover) | Same, external XML | Preinstalled from PIM |
+| HLC / Estudio (Studio) | Position and size, property 35 active | Own PNGs |
+| HLD / Disco (Disc) | Position and size, property 35 active | Preinstalled from PIM |
+| HLE / Artista (Artist) | Vertical flow, cover first | Own PNGs |
+| HLF / Radio | Vertical flow, cover first | Preinstalled from PIM |
 
-Los pares aíslan el origen de los iconos. HLB es la única descripción externa y usa el mismo alias de RAM que la prueba mixta. El resto de descripciones se leen junto a cada biblioteca.
+The pairs isolate the origin of the icons. HLB is the only external description and uses the same RAM alias as the mixed test. The remaining descriptions are read next to each library.
 
-El nombre del manifiesto es independiente del título del menú. Cada ELF guarda estado de demostración en su propia biblioteca. Las pistas y el avance son simulados. No hay reloj de reproducción ni conexión a un servicio de audio.
-
-
-## Evolución en IDEmu
-
-En la primera prueba se mapearon las bibliotecas pero faltaron las entradas en Multimedia. Al regenerar las descripciones con cabecera XML entre comillas dobles, una etiqueta por línea y salto de línea final aparecieron las entradas. También se añadieron controles de comparación, por lo que queda sin aislar qué detalle de formato fue decisivo.
-
-En la primera versión visible de Portada, el HMI dibujó la barra, tres textos, progreso y un botón. La imagen al final del flujo quedó recortada. La selección central cambió Reproducir a Pausa y la inferior cambió Horizonte / Vega Norte / Costa azul a Kilometro cero / Nadia Sol / Asfalto. El indicador pasó de 32 a 0. La siguiente serie coloca primero la imagen.
-
-## Recursos gráficos y límites de la ABI
-
-El script genera el PNG RGB de portada de 160 × 160 y cuatro PNG RGBA de 40 × 40 para anterior, reproducir, pausa y siguiente. Se incorporan como arrays constantes en cada ELF que los necesita. La variante con imágenes propias convierte los modelos de barra 120, 121 y 122 en `raImageModel`. El modelo 106 recibe la ilustración. El cambio entre reproducir y pausa reutiliza el modelo 121.
-
-Se contrastaron los imports de las aplicaciones con las bibliotecas SH4 de la extracción local. En libCoreFramework.A.so el constructor `_ZN3bmw5ImageC1EPKhj` recibe datos y longitud. En libAppFramework.A.so se usan `_ZN3bmw9PluginApp11updateModelEjRKNS_5ImageE` y `_ZN3bmw9PluginApp11updateModelEji`. No se publica el objeto BMW en el SDK. La reserva de 128 bytes para la clase privada es experimental. La prueba mantiene una portada y hasta cuatro iconos en memoria durante la vida del proceso. Falta resolver su destrucción antes de ofrecer una API para imágenes arbitrarias o carátulas cambiantes.
-
-La primera variante con propiedad 3 a false ocultó las imágenes y textos correspondientes. Los botones de la barra sí mostraron los PNG propios. En la variante final se pide true. La posición solicitada por cada XML se debe comparar con la salida real. El generador comprueba referencias de acciones y modelos, permite repetir IDs de propiedades en controles distintos y registra el hash de cada fichero en `sha256.json`.
+The manifest name is independent of the menu title. Each ELF keeps demo state in its own library. The tracks and the progress are simulated. There is no playback clock or connection to an audio service.
 
 
-## Resultado final en IDEmu
+## Evolution in IDEmu
 
-Los 18 ficheros de la imagen de prueba coincidieron con el recibo del ZIP. En Sonora se vio la portada completa a la izquierda, tres líneas a la derecha y una barra de progreso debajo de ellas. El HMI respetó la separación de columnas solicitada mediante las propiedades 20 y 21. Las propiedades 9 y 10 se enviaron como dimensiones del control. La imagen de 160 píxeles conservó su tamaño dentro del espacio solicitado de 240. La propiedad 3 activa hizo visibles los componentes.
+In the first test the libraries were mapped but the entries were missing from Multimedia. After regenerating the descriptions with the XML header in double quotes, one tag per line and a trailing newline, the entries appeared. Comparison controls were also added, so it remains unisolated which formatting detail was decisive.
 
-Se observó el cambio del icono central al pulsar reproducir, la etiqueta Pausa y, al pasar a la pista siguiente, Kilometro cero / Nadia Sol / Asfalto con el indicador vacío. Las actualizaciones de modelos se dibujan por separado y pueden aparecer estados intermedios. El icono enfocado se ve oscuro sobre el fondo gris. En Portada se comprobó también la distribución con el XML externo en RAM y los iconos de PIM. No se verificó individualmente cada una de las otras cuatro variantes.
+In the first visible version of Portada, the HMI drew the bar, three texts, progress and a button. The image at the end of the flow was cropped. The central selection changed Reproducir (Play) to Pausa (Pause) and the lower one changed Horizonte / Vega Norte / Costa azul to Kilometro cero / Nadia Sol / Asfalto. The indicator went from 32 to 0. The next series places the image first.
 
-La portada es común a las tres pistas. Esto demuestra presentación de PNG y sustitución de iconos en la aplicación BMW experimental. No demuestra reproducción, registro en caliente, integración en la API pública de CFW ni funcionamiento en vehículo.
+## Graphic resources and ABI limits
+
+The script generates the 160 × 160 RGB cover PNG and four 40 × 40 RGBA PNGs for previous, play, pause and next. They are embedded as constant arrays in each ELF that needs them. The variant with own images turns bar models 120, 121 and 122 into `raImageModel`. Model 106 receives the illustration. The switch between play and pause reuses model 121.
+
+The imports of the applications were checked against the SH4 libraries of the local extraction. In libCoreFramework.A.so the constructor `_ZN3bmw5ImageC1EPKhj` receives data and length. In libAppFramework.A.so `_ZN3bmw9PluginApp11updateModelEjRKNS_5ImageE` and `_ZN3bmw9PluginApp11updateModelEji` are used. The BMW object is not published in the SDK. The 128-byte reservation for the private class is experimental. The test keeps one cover and up to four icons in memory for the lifetime of the process. Their destruction remains to be resolved before offering an API for arbitrary images or changing cover art.
+
+The first variant with property 3 set to false hid the corresponding images and texts. The bar buttons did show the own PNGs. In the final variant true is requested. The position requested by each XML must be compared with the actual output. The generator checks action and model references, allows property IDs to repeat in different controls and records the hash of each file in `sha256.json`.
 
 
-Consulta [los componentes nativos y sus variantes](componentes-cic.md) y [la guía de iconos preinstalados](recursos-cic.md).
+## Final result in IDEmu
+
+The 18 files of the test image matched the ZIP receipt. In Sonora the full cover was seen on the left, three lines on the right and a progress bar below them. The HMI respected the requested column separation through properties 20 and 21. Properties 9 and 10 were sent as control dimensions. The 160-pixel image kept its size inside the requested space of 240. Active property 3 made the components visible.
+
+The central icon change on pressing play was observed, as was the Pausa label and, on moving to the next track, Kilometro cero / Nadia Sol / Asfalto with the indicator empty. Model updates are drawn separately and intermediate states may appear. The focused icon looks dark on the gray background. In Portada the layout with the external XML in RAM and the PIM icons was also checked. Each of the other four variants was not verified individually.
+
+The cover is common to the three tracks. This demonstrates PNG presentation and icon substitution in the experimental BMW application. It does not demonstrate playback, hot registration, integration into the public CFW API or operation in a vehicle.
+
+
+See [the native components and their variants](componentes-cic.md) and [the guide to preinstalled icons](recursos-cic.md).
