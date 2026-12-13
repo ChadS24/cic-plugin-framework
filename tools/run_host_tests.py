@@ -17,6 +17,8 @@ TESTS = {
     "test_gfx_pixels": ["tests/host/test_gfx_pixels.c", "src/gfx/pixels.c"],
     "test_gfx_lmgr": ["tests/host/test_gfx_lmgr.c", "src/gfx/lmgr.c", "src/gfx/pixels.c"],
     "test_gfx_qnx": ["tests/host/test_gfx_qnx.c"],
+    "test_routes": ["tests/host/test_routes.c", "src/runtime/menu.c",
+                    "src/runtime/catalog.c", "src/runtime/plugin_ini.c"],
     "test_plugins": ["tests/host/test_plugins.c", "src/runtime/plugin_ini.c",
                      "src/runtime/catalog.c", "src/runtime/menu.c", "src/runtime/cic_hmi.c"],
     "test_modules": ["tests/host/test_modules.c", "src/runtime/modules.c",
@@ -33,6 +35,8 @@ def main() -> int:
     for name, srcs in TESTS.items():
         exe = OUT / (name + ".exe")
         extra = ["-std=gnu99"] if name in ("test_gfx_qnx", "test_gfx_sdk") else []
+        if name == "test_routes":
+            extra = ["-DCF_ROUTE_LAB"]
         if name == "test_plugins":
             extra = ["-Wno-pedantic"]  # cic_hmi.c convierte dlsym a punteros a función
         cmd = ["gcc", *FLAGS, *extra, *[str(ROOT / s) for s in srcs], "-o", str(exe)]

@@ -45,6 +45,12 @@ static CfEntry g_inst[CF_MAX_ENTRIES];
 static CfEntry g_usb[CF_MAX_ENTRIES];
 static char g_usb_root[CF_PATH_MAX];
 static CfMenu g_menu;
+#ifdef CF_ROUTE_LAB
+#include "bootstrap/route_lab.h"
+void cf_hmi_bind(void *);
+static CfRoute *active_route;
+static unsigned route_count;
+#endif
 
 /* Natives instalados al arrancar HmiMain (attach): id + versión. Uno nuevo o con otra
  * versión no puede sustituir al ya mapeado -> ofrecer reinicio. */
@@ -276,6 +282,10 @@ static void render(void)
     /* Etiqueta vacía salvo mensaje de la última acción. */
     label[0] = 0;
     strncat(label, g_msg, sizeof label - 1);
+#ifdef CF_ROUTE_LAB
+    if (!label[0] && g_menu.target && !strcmp(g_menu.target, "@settings"))
+        strcpy(label, g_menu.nusb < 0 ? "Sin USB de aplicaciones" : "USB de aplicaciones detectado");
+#endif
     cf_hmi_set_text(CF_MODEL_STATUS, label);
 }
 
@@ -543,6 +553,12 @@ static void requests_poll(void)
 static CicFwStatus rt_attach(void *context, void *native_app)
 {
     (void)context;
+#ifdef CF_ROUTE_LAB
+    if (route_count) {
+        ++route_count;
+        return CICFW_OK;
+    }
+#endif
     cf_log_start();
     memset(&g_menu, 0, sizeof g_menu);
     g_menu.installed = g_inst;
@@ -574,6 +590,10 @@ static CicFwStatus rt_attach(void *context, void *native_app)
             cf_requests_stop();
         cf_mod_set_env(&env);
     }
+#ifdef CF_ROUTE_LAB
+    route_count = 1;
+    active_route = (CfRoute *)context;
+#endif
     boot_snapshot();
     rlog("attach", CF_VERSION_TEXT);
     return CICFW_OK;
@@ -583,6 +603,22 @@ static CicFwStatus rt_open(void *context)
 {
     (void)context;
     rt_lock();
+#ifdef CF_ROUTE_LAB
+    if (active_route != context) {
+        if (g_full >= 0) {
+            cf_mod_event(g_full, CICFW_MOD_EV_VISIBILITY, 0, 0);
+            g_full = -1;
+            g_entering = g_native_page = 0;
+        }
+        active_route = (CfRoute *)context;
+        cf_hmi_bind(active_route->app);
+        cf_mod_bind_app(active_route->app);
+        g_native_cap = (active_route->caps & CICFW_HOST_CAP_HMI_PAGE) != 0;
+        cf_mod_set_capabilities(active_route->caps);
+    }
+    g_menu.target = active_route->target;
+    rlog("route focus", *g_menu.target ? g_menu.target : "Apps");
+#endif
     if (g_entering && g_full >= 0) {
         g_entering = 0;
         rlog("open", "ignored: entering module screen");
@@ -608,6 +644,14 @@ static CicFwStatus rt_open(void *context)
     if (g_auto_blocked && !g_msg[0])
         msg(CF_AUTO_BLOCKED_TEXT, 0);
     scan();
+#ifdef CF_ROUTE_LAB
+    if (g_menu.page == CF_PAGE_APPS && *g_menu.target && *g_menu.target != '@') {
+        CfCmd cmd = cf_menu_select(&g_menu, 0);
+        if (cmd.kind == CF_CMD_NEEDS_FW ||
+            (cmd.kind == CF_CMD_OPEN && g_inst[cmd.index].p.type == CF_TYPE_NATIVE))
+            run_cmd(cmd);
+    }
+#endif
     render();
     rt_unlock();
     return CICFW_OK;
@@ -616,6 +660,15 @@ static CicFwStatus rt_open(void *context)
 static void rt_shutdown(void *context)
 {
     (void)context;
+#ifdef CF_ROUTE_LAB
+    if (active_route == context) {
+        active_route = 0;
+        g_menu.target = 0;
+        cf_hmi_bind(0);
+        cf_mod_bind_app(0);
+    }
+    if (--route_count) return;
+#endif
     cf_requests_stop();
     cf_mod_shutdown_all();
     rlog("shutdown", 0);
@@ -624,6 +677,11 @@ static void rt_shutdown(void *context)
 static int32_t rt_dispatch(void *context, uint32_t kind, uint32_t id, const void *parcel)
 {
     (void)context;
+#ifdef CF_ROUTE_LAB
+    if (kind == CICFW_EV_CAPABILITIES)
+        ((CfRoute *)context)->caps = id;
+    if (active_route != context) return 0;
+#endif
     if (kind == CICFW_EV_CAPABILITIES) {
         rt_lock();
         g_native_cap = (id & CICFW_HOST_CAP_HMI_PAGE) != 0;
@@ -682,6 +740,11 @@ static int32_t rt_dispatch(void *context, uint32_t kind, uint32_t id, const void
         /* Seleccionar contra el estado que se pintó; después volver a leer. */
         int was_busy = g_menu.busy;
         CfCmd c = cf_menu_select(&g_menu, cf_hmi_parcel_row(parcel));
+#ifdef CF_ROUTE_LAB
+        if (c.kind == CF_CMD_INSTALL || c.kind == CF_CMD_REMOVE)
+            rlog(c.kind == CF_CMD_INSTALL ? "settings install" : "settings remove",
+                 c.kind == CF_CMD_INSTALL ? g_usb[c.index].p.id : g_inst[c.index].p.id);
+#endif
         run_cmd(c);
         scan();
         if (c.kind == CF_CMD_INSTALL || c.kind == CF_CMD_REMOVE) {

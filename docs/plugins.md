@@ -195,4 +195,6 @@ Date. Falta validar tipos, transporte de imágenes y esquemas antes de exponerlo
 La demo simula pistas y cambios de estado sin reproducir audio.
 
 
+Para elegir la ubicación de un plugin en el laboratorio consulta [menús y gestión desde Ajustes](rutas-hmi.md).
+
 Consulta [los componentes nativos y sus variantes](componentes-cic.md) y [la guía de iconos preinstalados](recursos-cic.md).

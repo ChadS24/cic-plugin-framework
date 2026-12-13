@@ -31,7 +31,13 @@ void *dlopen(const char *, int);
 void *dlsym(void *, const char *);
 }
 
+#ifdef CF_ROUTE_LAB
+#include "bootstrap/route_lab.h"
+static CfRoute route = {0, CF_TARGET, 0};
+#define CF_RUNTIME_PATH "/mnt/hbdebug/cicfw/routes.so"
+#else
 #define CF_RUNTIME_PATH "/mnt/hbdebug/cicfw/runtime.so"
+#endif
 
 static void *op_load(void *, const char *path) { return dlopen(path, 2 /* RTLD_NOW */); }
 static void *op_sym(void *, void *lib, const char *name) { return dlsym(lib, name); }
@@ -66,10 +72,15 @@ static bool on_open(void *obj, const bmw::Parcel &)
     bmw::PluginApp *app = static_cast<bmw::PluginApp *>(obj);
     CicFwStatus rc = cicfw_loader_open(&g_loader, CF_RUNTIME_PATH);
     if (rc == CICFW_OK) input_capabilities();
+#ifdef CF_ROUTE_LAB
+    if (rc != CICFW_OK)
+        app->updateModel(CF_MODEL_STATUS, fallback_text(rc));
+#else
     if (rc == CICFW_OK)
         app->updateModel(CF_MODEL_STATUS, "Runtime cargado");
     else if (g_loader.state != CICFW_LOADER_ATTACHED)
         app->updateModel(CF_MODEL_STATUS, fallback_text(rc));
+#endif
     return true;
 }
 
@@ -217,7 +228,12 @@ extern "C" void *cf_create(bmw::IDispatcher &dispatcher, const char *name,
                                              dependencies, parameters);
     if (!app)
         return 0;
+#ifdef CF_ROUTE_LAB
+    route.app = app;
+    cicfw_loader_init(&g_loader, &g_ops, &route, app, CICFW_CAP_NONE);
+#else
     cicfw_loader_init(&g_loader, &g_ops, &g_loader, app, CICFW_CAP_NONE);
+#endif
     CicHandler h;
     h.object = app;
     h.stub = &on_open;
@@ -225,6 +241,9 @@ extern "C" void *cf_create(bmw::IDispatcher &dispatcher, const char *name,
     app->addHandler(CF_STATE_APPS, CF_EVENT_FOCUS, h);
     register_trampolines(app);
     register_input(app);
+#ifdef CF_ROUTE_LAB
+    if (!route.target[0])
+#endif
     start_background(app);
     return app;
 }

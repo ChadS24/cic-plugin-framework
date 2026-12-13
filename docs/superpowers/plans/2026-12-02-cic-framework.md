@@ -240,3 +240,6 @@ publica las capacidades genéricas; no incorpora diagnosis ni parámetros de mot
 - [ ] Validar el reproductor con audio y HDD reales.
 
 - [x] Inventariar ResDB.bitmap, cruzar los usos XML y documentar las reglas de componentes nativos. Ver [catálogo](../../recursos-cic.md) y [componentes](../../componentes-cic.md).
+
+- [x] Generar [rutas BMW](../../rutas-hmi.md) con Apps, gestor de instalaciones en Settings y accesos por ID compartiendo runtime. Comprobar navegación y comandos en host.
+- [ ] Validar acceso desde los destinos Settings y VehicleInformation habilitados y operaciones de escritura con HDD de prueba.

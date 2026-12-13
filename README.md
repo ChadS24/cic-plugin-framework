@@ -20,6 +20,7 @@ No requiere teléfono, PC ni servidor externo durante su funcionamiento.
 
 | Parte | Estado |
 |---|---|
+| [Distribución de menús](docs/rutas-hmi.md) | Laboratorio SH4 con gestión en Settings y accesos por plugin. Destinos BMW pendientes de validación en vehículo |
 | [Iconos](docs/recursos-cic.md) y [componentes BMW](docs/componentes-cic.md) | Galería local, 2.821 IDs y 45 reglas de generación |
 | [Reproductor de laboratorio](docs/player-lab.md) | Build separado para IDEmu. Controles BMW y pistas simuladas |
 | Laboratorio HLA y HLB | Carga y acciones independientes en IDEmu con XML externo en RAM. Solo build separado |

@@ -122,6 +122,23 @@ int cf_menu_rows(const CfMenu *m, char rows[][CF_ROW_MAX], int max)
         set(rows[n++], CF_BACK_TEXT, 0);
         return n;
     }
+#ifdef CF_ROUTE_LAB
+    if (m->target && *m->target) {
+        if (strcmp(m->target, "@settings") == 0) {
+            set(rows[n++], "Instalar y gestionar apps", 0);
+            if (m->restart)
+                set(rows[n++], CF_RESTART_TEXT, 0);
+        } else {
+            for (i = 0; i < m->ninstalled; ++i)
+                if (!strcmp(m->installed[i].p.id, m->target)) {
+                    set(rows[n++], "Abrir ", m->installed[i].p.name);
+                    return n;
+                }
+            set(rows[n++], "No instalada. Ver Ajustes CFW", 0);
+        }
+        return n;
+    }
+#endif
     for (i = 0; i < m->ninstalled && n < max - 2; ++i) {
         char need[32];
         need[0] = 0;
@@ -129,9 +146,14 @@ int cf_menu_rows(const CfMenu *m, char rows[][CF_ROW_MAX], int max)
             needs_text(need, m->installed[i].p.min_framework);
         set(rows[n++], m->installed[i].p.name, need);
     }
+#ifdef CF_ROUTE_LAB
+    if (!n)
+        set(rows[n++], "Sin apps. Ver Ajustes CFW", 0);
+#else
     if (m->restart)
         set(rows[n++], CF_RESTART_TEXT, 0);
     set(rows[n++], "Gestionar apps", 0);
+#endif
     return n;
 }
 
@@ -142,9 +164,28 @@ CfCmd cf_menu_select(CfMenu *m, int row)
     c.kind = CF_CMD_NONE;
     c.index = -1;
     cf_menu_fix(m);
+#ifdef CF_ROUTE_LAB
+    if ((m->busy && m->page == CF_PAGE_RESTART) || (m->page != CF_PAGE_APPS &&
+        (!m->target || strcmp(m->target, "@settings")))) return c;
+#endif
     if (row < 0)
         return c;
     if (m->page == CF_PAGE_APPS) {
+#ifdef CF_ROUTE_LAB
+        if (m->target && *m->target) {
+            int i;
+            if (!strcmp(m->target, "@settings")) {
+                if (!row) m->page = CF_PAGE_MANAGE;
+                if (row == 1 && m->restart && !m->busy) m->page = CF_PAGE_RESTART;
+                return c;
+            }
+            if (row) return c;
+            for (i = 0; i < m->ninstalled; ++i)
+                if (!strcmp(m->installed[i].p.id, m->target)) break;
+            row = i;
+        }
+        if (row >= m->ninstalled) return c;
+#endif
         if (row < m->ninstalled) {
             c.kind = cf_menu_needs_fw(m, row) ? CF_CMD_NEEDS_FW : CF_CMD_OPEN;
             c.index = row;

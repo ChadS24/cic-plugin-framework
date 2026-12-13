@@ -25,6 +25,16 @@ void cf_mod_set_env(const CfModEnv *env)
     g_startup_pending=1;
 }
 
+#ifdef CF_ROUTE_LAB
+void cf_mod_bind_app(void *app)
+{
+    int i;
+    g_env.native_app = app;
+    for (i = 0; i < CF_MOD_MAX; ++i)
+        g_mod[i].host.native_app = app;
+}
+#endif
+
 void cf_mod_set_capabilities(uint32_t capabilities)
 {
     int i;

@@ -69,6 +69,14 @@ unsigned cf_utf8_to_utf16(const char *s, unsigned short *out, unsigned cap)
     return n;
 }
 
+#ifdef CF_ROUTE_LAB
+void cf_hmi_bind(void *app)
+{
+    H.app = app;
+    H.ready = app != 0;
+}
+#endif
+
 int cf_hmi_init(void *native_app)
 {
     void *self = dlopen(0, 2);
