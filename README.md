@@ -2,6 +2,21 @@
 
 Standalone application framework for BMW CIC HIGH, QNX 6.3.x / SH4 little-endian.
 
+<p align="center">
+  <img src="docs/images/native-player.png" width="49%" alt="Native BMW HMI player page">
+  <img src="docs/images/native-player-icons.png" width="49%" alt="Native player with ResDB icons">
+</p>
+<p align="center">
+  <img src="docs/images/n57-drive.png" width="49%" alt="N57 Monitor: drive">
+  <img src="docs/images/n57-engine.png" width="49%" alt="N57 Monitor: engine">
+  <img src="docs/images/n57-dpf.png" width="49%" alt="N57 Monitor: DPF regeneration">
+  <img src="docs/images/n57-charts.png" width="49%" alt="N57 Monitor: charts">
+</p>
+
+*Top: native BMW HMI player page built with CFW (IDEmu emulator).
+Bottom: [N57 Monitor](https://github.com/josemalm32/cic-n57-monitor), an LVGL app on CFW
+(host preview with demo data, not car readings).*
+
 A small, stable installation in flash (`CFW`) connects the original HMI with a
 runtime updatable from the HDD. Applications and services reside on the HDD.
 It requires no phone, PC or external server during operation.
