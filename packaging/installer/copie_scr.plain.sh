@@ -11,7 +11,7 @@
 #       flash /mnt/EFS_RO/Hmi/data/ro/Plugins/CFW : CFW.so CFW.xml CFW.manifest
 #       alt   /mnt/hbuser/*/ro/Plugins/CFW (si existe) : CFW.xml CFW.manifest
 #       entradas por plugin: Plugins/R00..R03 en la sección BMW de su plugin.ini
-#       (menu=), para las apps instaladas en el HDD y las de USB plugins/;
+#       (menu=), para las apps instaladas en el HDD;
 #       routes.ini en el HDD asocia cada entrada a su ID.
 #     Antes de cambiar la flash guarda la versión anterior en el USB (CFWBACKUP/).
 #  3. Con CFW/uninstall en el USB: desinstala (flash, alt y runtime; las apps de
@@ -77,7 +77,7 @@ export_logs() {
  usbdir "$DEST" || return 1
  disk_report "$DEST/disk.txt" && echo "LOG_COPIED disk.txt"
  LOG_RESULT=0
- for B in pkg.status pkg.err autostart.fail; do
+ for B in pkg.status pkg.err pkg.log menu.log autostart.fail; do
   [ -f "$DIR/$B" ] || continue
   copy_log "$DIR/$B" "$DEST/$B" "$B" || LOG_RESULT=1
  done
@@ -133,32 +133,7 @@ cp "$PAY/cfwtool" "$V" && chmod 755 "$V" || { echo NO_HELPER; flush; exit 81; }
 CHANGED=0
 
 # inst SRC DST MODE: copia solo si difiere, verifica y renombra
-inst() {
- if "$V" verify "$2" "$1"; then echo "SAME $2"; return 0; fi
- cp "$1" "$2.new" || { echo "CP_FAIL $2"; rm -f "$2.new"; return 1; }
- "$V" verify "$2.new" "$1" || { echo "VERIFY_FAIL $2"; rm -f "$2.new"; return 1; }
- chmod "$3" "$2.new"
- mv -f "$2.new" "$2" || { echo "MV_FAIL $2"; return 1; }
- "$V" verify "$2" "$1" || { echo "FINAL_FAIL $2"; return 1; }
- echo "INSTALLED $2"; CHANGED=1
-}
-
-rw() { mount -uw "$EFS" || mount -u -w /dev/fs0p3 "$EFS"; }
-ro() { flush; mount -ur "$EFS" || mount -u -r /dev/fs0p3 "$EFS"; flush; }
-
-# efs_free: FREE = KiB libres en la flash (vacío si df no se puede leer).
-efs_free() {
- FREE=
- df -k "$EFS" > /tmp/cfw_df 2>/dev/null
- while read A B C D E; do
-  case "$D" in
-   *[!0-9]*|"") ;;
-   *) FREE=$D;;
-  esac
- done < /tmp/cfw_df
- rm -f /tmp/cfw_df
- echo "EFS_FREE_KB ${FREE:-?}"
-}
+. "$PAY/slots.sh" || exit 81
 
 # backup: copia la carpeta CFW actual de la flash al USB (CFWBACKUP/<n>/) una vez
 # por estado: si la última copia es idéntica no repite.
@@ -224,6 +199,7 @@ if [ -f "$PAY/uninstall" ]; then
   done
  done
  if [ -d "$DIR" ]; then
+  rm -rf "$DIR/menu"
   rm -f "$DIR/runtime.so" "$DIR/libcicfw-gfx.so" "$DIR/libcicfw-lvgl8.so.1" "$DIR/libcicfw-ui.so.1" "$DIR/LVGL-LICENCE.txt" "$DIR/pkg.sh" "$DIR/pkg.lock" "$DIR/pkg.status" "$DIR/autostart.fail" "$DIR/routes.ini" && echo "RUNTIME_REMOVED"
   if [ -f "$PAY/uninstall_apps" ]; then
    rm -rf "$DIR" && echo "APPS_REMOVED"
@@ -290,108 +266,22 @@ else
  echo PLUGIN_SAME
 fi
 
+# Keep the menu tools on HDD for removals without USB.
+mkdir -p "$DIR/menu" || exit 82
+for F in slots.sh cfwtool slot.xml slot.manifest R00.so R01.so R02.so R03.so; do
+ inst "$PAY/$F" "$DIR/menu/$F" 755 || exit 82
+done
 # ---- 2d. entradas por plugin (R00..R03) ----
 # Una entrada BMW por app, en la sección de su plugin.ini (menu=; Apps o vacío =
-# Multimedia). Fuentes: apps del HDD y USB plugins/. Sin sed en el CIC: cfwtool tmpl.
+# Multimedia). Fuentes: apps activas del HDD. Sin sed en el CIC: cfwtool tmpl.
 prog "70 ENTRADAS DE APPS / APP ENTRIES"
-WANT="$DIR/.slots"  # /tmp has no directories on the CIC (mkdir: Function not implemented)
-rm -rf "$WANT"; mkdir "$WANT" || { echo NO_TMP_SLOTS; flush; exit 88; }
-: > "$WANT/routes.ini"
-SEEN=" "
-NSLOT=0
-add_slot() {
- PID=; PNAME=; PMENU=
- while IFS='=' read K VAL; do
-  case "$K" in
-   id) PID=$VAL;;
-   name) PNAME=$VAL;;
-   menu) PMENU=$VAL;;
-  esac
- done < "$1"
- PID=${PID%%[!a-z0-9-]*}
- [ -n "$PID" ] && [ -n "$PNAME" ] || { echo "SLOT_SKIP_BAD_INI $1"; return 0; }
- case "$SEEN" in *" $PID "*) return 0;; esac
- case "$PMENU" in
-  VehicleInformation*) PMENU=VehicleInformation;;
-  Settings*) PMENU=Settings;;
-  Navigation*) PMENU=Navigation;;
-  Radio*) PMENU=Radio;;
-  Phone*) PMENU=Phone;;
-  OnlineServices*) PMENU=OnlineServices;;
-  Addressbook*) PMENU=Addressbook;;
-  *) PMENU=Multimedia;;
- esac
- if [ "$NSLOT" -ge 4 ]; then echo "SLOT_LIMIT $PID (max 4 entradas; abrir desde Ajustes CFW)"; return 0; fi
- R=R0$NSLOT
- NSLOT=$((NSLOT + 1))
- SEEN="$SEEN$PID "
- mkdir "$WANT/$R" &&
- cp "$PAY/$R.so" "$WANT/$R/$R.so" &&
- "$V" tmpl "$PAY/slot.xml" "$WANT/$R/$R.xml" "$PMENU" "$PNAME" "$R" &&
- "$V" tmpl "$PAY/slot.manifest" "$WANT/$R/$R.manifest" "$PMENU" "$PNAME" "$R" || {
-  echo "SLOT_BUILD_FAIL $PID"; flush; exit 88; }
- echo "$R=$PID" >> "$WANT/routes.ini"
- echo "SLOT $R $PMENU $PID"
-}
-for A in "$DIR"/apps/*/active; do
- [ -f "$A" ] || continue
- read VER < "$A"
- VER=${VER%%[!A-Za-z0-9._-]*}
- [ -f "${A%/active}/$VER/plugin.ini" ] && add_slot "${A%/active}/$VER/plugin.ini"
-done
-for I in "$USB"/plugins/*/plugin.ini; do
- [ -f "$I" ] && add_slot "$I"
-done
-SCHG=0
-for R in $SLOTS; do
- if [ -d "$WANT/$R" ]; then
-  for S in so xml manifest; do "$V" verify "$PLUG/$R/$R.$S" "$WANT/$R/$R.$S" || SCHG=1; done
- elif [ -d "$PLUG/$R" ]; then
-  SCHG=1
- fi
-done
-if [ "$SCHG" = 1 ]; then
- efs_free
- if [ -n "$FREE" ] && [ "$FREE" -lt $((MIN_FREE_KB + 12 * NSLOT)) ]; then
-  echo "EFS_FULL_NO_SLOTS (apps solo desde Ajustes CFW)"
- elif rw; then
-  OK=1
-  for R in $SLOTS; do
-   if [ -d "$WANT/$R" ]; then
-    mkdir -p "$PLUG/$R" || OK=0
-    for S in so xml manifest; do
-     [ "$OK" = 1 ] || break
-     cp "$WANT/$R/$R.$S" "$PLUG/$R/.$R.$S.new" && chmod 555 "$PLUG/$R/.$R.$S.new" &&
-     mv -f "$PLUG/$R/.$R.$S.new" "$PLUG/$R/$R.$S" && "$V" verify "$PLUG/$R/$R.$S" "$WANT/$R/$R.$S" || OK=0
-    done
-   elif [ -d "$PLUG/$R" ]; then
-    rm -f "$PLUG/$R"/* && rmdir "$PLUG/$R" && echo "SLOT_REMOVED $R" || OK=0
-   fi
-  done
-  ro
-  if [ "$OK" = 1 ]; then echo SLOTS_INSTALLED; else echo "SLOTS_WRITE_FAILED"; ls -l "$PLUG"; fi
-  CHANGED=1
- else
-  echo "REMOUNT_RW_FAIL_NO_SLOTS"
- fi
-else
- echo SLOTS_SAME
-fi
-inst "$WANT/routes.ini" "$DIR/routes.ini" 644 || echo ROUTES_WRITE_FAILED
-
+sync_slots || echo SLOT_SYNC_FAILED
 prog "85 COMPROBANDO / CHECKING"
 # ---- 2c. HmiMain alternativo en /mnt/hbuser (lee manifiestos de su propio ro) ----
 for ALT in "$HBUSER"/*/ro/Plugins; do
  [ -d "$ALT" ] || continue
  mkdir -p "$ALT/CFW" || { echo "ALT_DIR_FAIL $ALT"; continue; }
  for S in xml manifest; do inst "$PAY/CFW.$S" "$ALT/CFW/CFW.$S" 644; done
- for R in $SLOTS; do
-  if [ -d "$WANT/$R" ]; then
-   mkdir -p "$ALT/$R" && for S in xml manifest; do inst "$WANT/$R/$R.$S" "$ALT/$R/$R.$S" 644; done
-  elif [ -d "$ALT/$R" ]; then
-   rm -f "$ALT/$R"/* && rmdir "$ALT/$R" && echo "ALT_REMOVED $ALT/$R"; CHANGED=1
-  fi
- done
  ls -l "$ALT/CFW"
 done
 ls -l "$TARGET" "$DIR"

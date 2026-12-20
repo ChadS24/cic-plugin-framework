@@ -43,10 +43,9 @@ int main(void)
     m.target = "missing";
     assert(cf_menu_select(&m, 0).kind == CF_CMD_NONE);
     m.target = "new";
-    assert(cf_menu_direct(&m).kind == CF_CMD_NONE); /* entry of a plugin only on the USB: install from the entry */
-    assert(cf_menu_rows(&m, rows, 12) == 1 && strstr(rows[0], "Instalar"));
-    c = cf_menu_select(&m, 0);
-    assert(c.kind == CF_CMD_INSTALL && c.index == 0 && m.page == CF_PAGE_APPS);
+    assert(cf_menu_direct(&m).kind == CF_CMD_NONE);
+    assert(cf_menu_rows(&m, rows, 12) == 1 && strstr(rows[0], "Ajustes"));
+    assert(cf_menu_select(&m, 0).kind == CF_CMD_NONE);
     m.busy = 1;
     assert(cf_menu_rows(&m, rows, 12) == 1 && strstr(rows[0], "en curso"));
     assert(cf_menu_select(&m, 0).kind == CF_CMD_NONE);

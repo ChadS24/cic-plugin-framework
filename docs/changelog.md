@@ -1,5 +1,13 @@
 # Changelog and compatibility
 
+## 0.8.12
+
+Native modules can [subscribe to HMI data](sdk/hmi-data.md) in the background. The runtime shares subscriptions across loaded modules.
+
+BMW entries follow active HDD packages. Settings synchronizes entries after package changes, including removal without USB. Restart the CIC to reload labels. Host simulation passed. Vehicle validation pending.
+
+Package installation compares the staged tree with USB before activation. Settings waits for worker exit, checks the result and rescans the installed version. USB log export includes package phases and menu details.
+
 ## 0.8.11
 
 Dedicated native entries show the module on focus and after installation.

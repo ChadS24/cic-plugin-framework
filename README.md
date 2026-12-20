@@ -37,7 +37,7 @@ modules. Graphical apps run in their own process and draw on the layer manager o
 [Native list navigation](docs/sdk/contracts.md#native-list-navigation) covers direct launch, installation,
 iDrive BACK and the optional callback for modules with internal pages.
 
-## Status (0.8.11)
+## Status (0.8.12)
 
 **Nothing of the framework as a whole has passed a car gate yet.** Host tests and the SH4 build pass; parts have run in the IDEmu
 emulator; the diagnosis transport has answered in an E90. [Status](docs/status.md) lists every component by evidence level.
@@ -46,6 +46,8 @@ emulator; the diagnosis transport has answered in an E90. [Status](docs/status.m
 |---|---|
 | Direct native entries and optional module-owned Back row | host test, vehicle pending |
 | Bootstrap, runtime, loader, native modules, BMW page | host and SH4 build; emulator for most; car pending |
+| Package copy verification, sync and completion checks | host worker tests, vehicle pending |
+| Installed-only BMW menu, refreshed by package operations | simulated HDD, flash and USB tested, vehicle pending |
 | USB installer, per-app entries (`R00..R03`), uninstall, logs export | host (simulated mounts) and SH4 build; car pending |
 | Graphics provider and installer splash (LVGL 8.3.11, MIT) | host, build, emulator; the AA splash path it reuses is car-proven |
 | Language follows the CIC (Spanish for model 238 value 4, English otherwise) | host; car pending |

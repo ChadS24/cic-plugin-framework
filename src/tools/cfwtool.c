@@ -8,6 +8,9 @@
  * C89, sin dependencias fuera de libc.
  */
 #include <stdio.h>
+#include <dirent.h>
+#include <errno.h>
+#include <sys/stat.h>
 #include <string.h>
 #ifdef __QNXNTO__
 #include <unistd.h>
@@ -21,7 +24,7 @@ static int verify(const char *a, const char *b)
     int same = fa && fb;
     while (same) {
         size_t na = fread(ba, 1, sizeof ba, fa), nb = fread(bb, 1, sizeof bb, fb);
-        if (na != nb || memcmp(ba, bb, na) != 0)
+        if (ferror(fa) || ferror(fb) || na != nb || memcmp(ba, bb, na) != 0)
             same = 0;
         else if (na == 0)
             break;
@@ -31,6 +34,41 @@ static int verify(const char *a, const char *b)
     if (fb)
         fclose(fb);
     return same ? 0 : 1;
+}
+
+/* One process for the entire USB tree, including nested data files. */
+static int verify_tree(const char *src, const char *dst, int depth)
+{
+    char a[512], b[512];
+    DIR *dir;
+    struct dirent *entry;
+    struct stat st, copy;
+    int bad = 0;
+    if (depth > 24 || stat(src, &st) || stat(dst, &copy)) return 1;
+    if (S_ISREG(st.st_mode))
+        return !S_ISREG(copy.st_mode) || verify(src, dst);
+    if (!S_ISDIR(st.st_mode) || !S_ISDIR(copy.st_mode)) return 1;
+    dir = opendir(src);
+    if (!dir) return 1;
+    for (;;) {
+        const char *name;
+        errno = 0;
+        entry = readdir(dir);
+        if (!entry) { bad = errno != 0; break; }
+        name = entry->d_name;
+        if (!strcmp(name, ".") || !strcmp(name, "..")) continue;
+        if (strlen(src)+strlen(name)+2 > sizeof a ||
+            strlen(dst)+strlen(name)+2 > sizeof b) { bad = 1; break; }
+        sprintf(a, "%s/%s", src, name);
+        sprintf(b, "%s/%s", dst, name);
+        if (verify_tree(a, b, depth+1)) {
+            fprintf(stderr, "verify failed: %s\n", a);
+            bad = 1;
+            break;
+        }
+    }
+    closedir(dir);
+    return bad;
 }
 
 /* TITLE is escaped for an XML attribute; MENU and NAME are checked by the installer. */
@@ -86,6 +124,14 @@ int main(int argc, char **argv)
                 argv[a][n - 1] = 0;
         }
         return tmpl(argv[2], argv[3], argv[4], argv[5], argv[6]);
+    }
+    if (argc == 4 && !strcmp(argv[1], "verify-tree"))
+        return verify_tree(argv[2], argv[3], 0);
+    if (argc == 2 && !strcmp(argv[1], "sync")) {
+#ifdef __QNXNTO__
+        sync();
+#endif
+        return 0;
     }
     if (argc == 4 && strcmp(argv[1], "verify") == 0)
         return verify(argv[2], argv[3]);

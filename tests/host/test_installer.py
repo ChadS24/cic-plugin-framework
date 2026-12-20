@@ -42,6 +42,8 @@ class InstallerTests(unittest.TestCase):
                         ('LVGL-LICENCE.txt', b'MIT'),
                         ('pkg.sh', b'#!/bin/sh\n')):
             (pay / n).write_bytes(data)
+        self.slot_payload()
+        shutil.copyfile(ROOT / 'packaging/hdd/slots.sh', pay / 'slots.sh')
         shutil.copyfile(self.tool, pay / 'cfwtool')
         (self.efs / 'Hmi/data/ro/Plugins').mkdir(parents=True)
         self.alt.mkdir(parents=True)
@@ -118,6 +120,47 @@ class InstallerTests(unittest.TestCase):
         (pay / 'slot.xml').write_bytes(b'<p applicationType="@MENU@" text="@TITLE@"/>')
         (pay / 'slot.manifest').write_bytes(b'<name>@NAME@</name><file>Plugins/@NAME@/@NAME@.so</file>')
 
+    def prepare_worker(self):
+        rc, log = self.run_installer()
+        self.assertEqual(rc, 0, log)
+        worker = (ROOT / 'packaging/hdd/pkg.sh').read_text(encoding='utf-8')
+        worker = worker.replace('PATH=/bin:', 'PATH="%s":/bin:' % msys(self.t / 'bin'))
+        worker = worker.replace('EFS=/mnt/EFS_RO', 'EFS="%s"' % self.efs.as_posix())
+        worker = worker.replace('HBUSER=/mnt/hbuser', 'HBUSER="%s/hbuser"' % self.t.as_posix())
+        worker = worker.replace('/tmp/cfw_menu_restart', '"$DIR/restart"')
+        script = self.hdd / 'pkg.sh'
+        script.write_text(worker, newline='\n')
+        app = self.usb / 'plugins/demo'
+        app.mkdir(parents=True)
+        (app / 'plugin.ini').write_bytes(b'id=demo\nname=Demo\n')
+        return script, app
+
+    def test_bad_copy_does_not_activate(self):
+        script, app = self.prepare_worker()
+        (app / 'data').mkdir()
+        (app / 'data/table').write_bytes(b'original')
+        script.write_text(script.read_text().replace('    phase verify',
+            '    echo corrupt > "$dir/$ver.tmp/data/table"\n    phase verify'), newline='\n')
+        r = subprocess.run([BASH, script.as_posix(), 'install', app.as_posix(), 'demo', '1'], cwd=self.hdd)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertEqual((self.hdd / 'pkg.status').read_text().strip(), 'error install demo verify')
+        self.assertFalse((self.hdd / 'apps/demo/active').exists())
+        self.assertFalse((self.hdd / 'pkg.lock').exists())
+
+    def test_worker_updates_menu_without_usb(self):
+        script, app = self.prepare_worker()
+        subprocess.run([BASH, script.as_posix(), 'install', app.as_posix(), 'demo', '1'], cwd=self.hdd, check=True)
+        self.assertEqual((self.hdd / 'routes.ini').read_bytes(), b'R00=demo\n')
+        self.assertTrue((self.hdd / 'restart').exists())
+        self.assertEqual((self.hdd / 'pkg.status').read_text().strip(), 'ok install demo 1')
+        self.assertFalse((self.hdd / 'pkg.lock').exists())
+        self.assertIn('install demo sync', (self.hdd / 'pkg.log').read_text())
+        self.usb.rename(self.t / 'disconnected')
+        subprocess.run([BASH, script.as_posix(), 'remove', 'demo'], cwd=self.hdd, check=True)
+        self.assertEqual((self.hdd / 'routes.ini').read_bytes(), b'')
+        self.assertFalse((self.flash.parent / 'R00').exists())
+        self.assertFalse((self.alt / 'R00').exists())
+
     def test_slots_follow_plugin_menu(self):
         self.slot_payload()
         app = self.hdd / 'apps/n57-monitor'
@@ -137,6 +180,11 @@ class InstallerTests(unittest.TestCase):
         plug = self.efs / 'Hmi/data/ro/Plugins'
         self.assertEqual((plug / 'R00/R00.xml').read_bytes(),
                          b'<p applicationType="VehicleInformation" text="N57 &amp; Co"/>')
+        self.assertFalse((plug / 'R01').exists())
+        demo = self.hdd / 'apps/z-demo'
+        shutil.copytree(usb, demo / '1')
+        (demo / 'active').write_bytes(b'1\n')
+        rc, log = self.run_installer()
         self.assertEqual((plug / 'R01/R01.xml').read_bytes(),
                          b'<p applicationType="Multimedia" text="LVGL demo"/>')
         self.assertEqual((plug / 'R01/R01.so').read_bytes(), b'R01')
@@ -148,7 +196,7 @@ class InstallerTests(unittest.TestCase):
         rc, log = self.run_installer()
         self.assertIn('SLOTS_SAME', log)
         self.assertIn('UP_TO_DATE_NO_REBOOT', log)
-        shutil.rmtree(usb)
+        shutil.rmtree(demo)
         rc, log = self.run_installer()
         self.assertEqual(rc, 0, log)
         self.assertIn('SLOT_REMOVED R01', log)
@@ -165,6 +213,8 @@ class InstallerTests(unittest.TestCase):
         usb = self.usb / 'plugins/lvgl-demo'
         usb.mkdir(parents=True)
         (usb / 'plugin.ini').write_bytes(b'[plugin]\nid=lvgl-demo\nname=LVGL demo\n')
+        shutil.copytree(usb, self.hdd / 'apps/lvgl-demo/1')
+        (self.hdd / 'apps/lvgl-demo/active').write_bytes(b'1\n')
         rc, log = self.run_installer(DF_FREE='70')
         self.assertEqual(rc, 0, log)
         self.assertIn('EFS_FULL_NO_SLOTS', log)
@@ -249,7 +299,7 @@ class InstallerTests(unittest.TestCase):
         self.assertFalse(self.hdd.exists())
 
     def add_fake_splash(self, leave_owner=False):
-        # Falso cicfw-gfx: anota argumentos y cada línea de progreso; sale con 100/ERR.
+        # Falso cicfw-gfx: anota argumentos y cada lÃ­nea de progreso; sale con 100/ERR.
         log = (self.t / 'splash.log').as_posix()
         own = 'echo x > "$4";' if leave_owner else ''
         (self.usb / 'CFW/cfwsplash').write_text(

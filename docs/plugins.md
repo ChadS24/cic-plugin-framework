@@ -136,7 +136,7 @@ time (`pkg.lock`).
   version active; `.tmp` leftovers are removed on the next operation on that id.
 - **Uninstall `<id>`:** a running `exec` is terminated first, then `apps/<id>` is deleted. A loaded `native` receives
   `shutdown` and stays mapped until HmiMain restarts.
-- **Status:** `pkg.status` holds one line `ok|error <op> <id> <detail>`, shown on the next list refresh.
+- **Status:** `pkg.status` holds one line `ok|error <op> <id> <detail>`, checked against the requested operation and the installed catalog when the worker exits. The worker verifies staged files against USB before activation, synchronizes changes and releases the lock. Wait for the confirmation before rebooting. The USB installer exports `pkg.log` (phases), `pkg.err` (copy and verification errors) and `menu.log` (BMW menu synchronization).
 - **USB lookup:** `/fs/usb0/plugins`, then `/fs/usb1/plugins`.
 
 ## Menu rows

@@ -28,6 +28,7 @@ int cf_hmi_parcel_row(const void *parcel);
 int cf_hmi_parcel_u32(const void *parcel, unsigned *v);
 
 /* Copia hasta cap bytes del Parcel; devuelve su tamaño o -1. */
+int cf_hmi_subscribe(unsigned mask);
 int cf_hmi_parcel_bytes(const void *parcel, unsigned char *buf, unsigned cap);
 
 /*

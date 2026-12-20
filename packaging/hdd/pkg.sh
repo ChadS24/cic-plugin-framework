@@ -11,10 +11,22 @@ status=$root/pkg.status
 apps=$root/apps
 
 if ! (set -C; : > "$lock") 2>/dev/null; then
-    echo "error busy" > "$status"
+    echo "busy $1" >> "$root/pkg.log"
     exit 1
 fi
-trap 'rm -f "$lock"' 0
+tool=$root/menu/cfwtool
+phase() { echo "$op $id $*" >> "$root/pkg.log"; }
+persist() {
+    if [ -f "$tool" ]; then "$tool" sync; else sync; fi
+}
+finish() {
+    rm -f "$lock" && persist || {
+        echo "error $op $id unlock-sync" > "$status"
+        exit 1
+    }
+}
+trap finish 0
+rm -f "$status" || exit 1
 
 # Leftovers of an earlier failed removal: app folders without an active file.
 for d in "$apps"/*; do
@@ -22,6 +34,7 @@ for d in "$apps"/*; do
 done
 
 fail() {
+    phase "error $1"
     echo "error $op $id $1" > "$status"
     exit 1
 }
@@ -52,6 +65,7 @@ install)
         { echo "need=${need}KB free=${free}KB"; du -sk "$root"/* "$apps"/* 2>&1; } > "$err"
         fail "no-space need=${need}KB free=${free}KB"
     fi
+    phase "copy $ver"
     if ! cp -R "$src" "$dir/$ver.tmp" 2> "$err"; then
         # Keep the reason: the first stderr line goes into pkg.status, the rest stays in pkg.err.
         { echo "src=$src"; echo "dst=$dir/$ver.tmp"; ls -ld "$dir" "$dir/$ver.tmp"; } >> "$err" 2>&1
@@ -59,6 +73,14 @@ install)
         rm -rf "$dir/$ver.tmp"
         fail "copy: $why"
     fi
+    phase verify
+    if [ -f "$tool" ]; then
+        "$tool" verify-tree "$src" "$dir/$ver.tmp" 2>> "$err" || fail verify
+    else
+        # Standalone host lab without the CIC helper.
+        diff -r "$src" "$dir/$ver.tmp" 2>> "$err" || fail verify
+    fi
+    phase activate
     for f in "$dir/$ver.tmp"/*; do
         [ -f "$f" ] && chmod +x "$f"
     done
@@ -72,23 +94,54 @@ install)
         [ "$n" = active ] || [ "$n" = "$ver" ] || rm -rf "$d"
     done
     rm -f "$root/autostart.fail"   # app nueva: el autoarranque vuelve a intentarse
-    echo "ok install $id $ver" > "$status"
+    result="ok install $id $ver"
     ;;
 remove)
     id=$2
     [ -n "$id" ] || fail args
     [ -d "$apps/$id" ] || fail not-installed
+    phase remove
     # Drop active first: the runtime stops listing the app at once.
     rm -f "$apps/$id/active" || fail remove
     rm -f "$root/autostart.fail"
-    if rm -rf "$apps/$id"; then
-        echo "ok remove $id" > "$status"
-    else
-        echo "ok remove $id (con restos; se limpian en la siguiente operacion)" > "$status"
-    fi
+    rm -rf "$apps/$id" || fail remove
+    result="ok remove $id"
     ;;
 *)
     id=-
     fail unknown-op
     ;;
 esac
+
+# Run under pkg.lock, outside HmiMain. Never reboot from the worker.
+phase menu
+if [ -f "$root/menu/slots.sh" ]; then
+ (
+  DIR=$root
+  PAY=$DIR/menu
+  V=$PAY/cfwtool
+  EFS=/mnt/EFS_RO
+  PLUG=$EFS/Hmi/data/ro/Plugins
+  HBUSER=/mnt/hbuser
+  SLOTS="R00 R01 R02 R03"
+  MIN_FREE_KB=64
+  CHANGED=0
+  flush() { persist; }
+  . "$PAY/slots.sh" || exit 1
+  sync_slots || exit 1
+  if [ "$CHANGED" = 1 ]; then
+   : > /tmp/cfw_menu_restart || exit 1
+   flush
+  fi
+ ) > "$root/menu.log" 2>&1 || fail menu-sync
+fi
+
+phase sync
+persist || fail sync
+if [ "$op" = install ]; then
+    read active < "$dir/active" && [ "$active" = "$ver" ] &&
+        [ -f "$dir/$ver/plugin.ini" ] || fail check-active
+fi
+phase "$result"
+echo "$result" > "$status.tmp" && mv -f "$status.tmp" "$status" || fail status
+persist || fail sync-status

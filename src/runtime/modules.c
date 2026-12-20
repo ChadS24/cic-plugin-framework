@@ -219,6 +219,38 @@ int cf_mod_select(int s, int row)
                                                                     : CICFW_SEL_STAY;
 }
 
+static unsigned subscriptions(int s)
+{
+    const CicFwModuleV1 *m;
+    if (!valid_live(s)) return 0;
+    m = g_mod[s].m;
+    if (!m->event || m->struct_size < sizeof(CicFwDataModuleV1)) return 0;
+    return ((const CicFwDataModuleV1 *)m)->data_mask & CICFW_DATA_ALL;
+}
+
+unsigned cf_mod_data_mask(void)
+{
+    int i;
+    unsigned mask = 0;
+    for (i=0; i<CF_MOD_MAX; ++i) mask |= subscriptions(i);
+    return mask;
+}
+
+int32_t cf_mod_data(int foreground, uint32_t id, const void *parcel)
+{
+    int i, handled = 0;
+    unsigned bit;
+    if (id < 230u || id > 243u) return 0;
+    bit = 1u << (id-230u);
+    for (i=0; i<CF_MOD_MAX; ++i) {
+        if (!valid_live(i)) continue;
+        if (!(subscriptions(i) & bit) &&
+            !(i == foreground && id == 238u)) continue;
+        if (cf_mod_event(i, CICFW_MOD_EV_DATA_UPDATE, id, parcel)) handled = 1;
+    }
+    return handled;
+}
+
 int32_t cf_mod_event(int s, uint32_t kind, uint32_t id, const void *parcel)
 {
     if (!valid_live(s) || !g_mod[s].m->event)

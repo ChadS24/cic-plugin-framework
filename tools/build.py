@@ -169,6 +169,7 @@ def stage_usb(pkg, cfwtool):
         shutil.copyfile(pkg / 'flash/CFW' / n, pay / n)
     for n in ('runtime.so', 'pkg.sh', 'libcicfw-gfx.so', 'LVGL-LICENCE.txt'):
         shutil.copyfile(pkg / 'hdd/cicfw' / n, pay / n)
+    shutil.copyfile(ROOT / 'packaging/hdd/slots.sh', pay / 'slots.sh')
     shutil.copyfile(cfwtool, pay / 'cfwtool')
     for p in (pkg / 'slots').iterdir():
         shutil.copyfile(p, pay / p.name)
@@ -188,8 +189,8 @@ def stage_usb(pkg, cfwtool):
         'Desinstalar: crear un archivo vacio CFW/uninstall (y CFW/uninstall_apps para borrar apps).\r\n'
         'Liberar espacio en /mnt/hbdebug: crear un archivo vacio CFW/clean_space (borra restos CicCmd*).\r\n'
         'Plugins: carpeta plugins/; se instalan desde Ajustes / Settings > CFW.\r\n'
-        'Cada plugin tiene su entrada en la seccion de plugin.ini (menu=); volver a\r\n'
-        'insertar este USB tras instalar uno nuevo para crear su entrada (max. 4).\r\n'
+        'Solo las apps instaladas tienen entrada BMW (menu=, max. 4).\r\n'
+        'Espera a que termine la operacion y reinicia el CIC para aplicar cambios.\r\n'
         'Requiere REMOTE_HMI activo (como AAPlugin).\r\n').encode('ascii'))
     rel = ROOT / 'out' / f'CFW-{ver}-usb.zip'
     files = sorted(p for p in usb.rglob('*') if p.is_file())
@@ -209,7 +210,7 @@ def stage_usb(pkg, cfwtool):
 def check_usb(usb):
     errs = []
     need = ['copie_scr.sh', 'CFW/cfwtool', 'CFW/CFW.so', 'CFW/CFW.xml', 'CFW/CFW.manifest',
-            'CFW/runtime.so', 'CFW/pkg.sh', 'CFW/libcicfw-gfx.so',
+            'CFW/runtime.so', 'CFW/pkg.sh', 'CFW/slots.sh', 'CFW/libcicfw-gfx.so',
             'LEEME.TXT', 'CFW/LVGL-LICENCE.txt',
             'CFW/slot.xml', 'CFW/slot.manifest'] + [f'CFW/{n}.so' for n in SLOTS]
     allowed = set(need) | {'CFW/cfwsplash'}

@@ -7,7 +7,7 @@ section named by its `menu=` key, up to four entries (`R00` to `R03`). Plugins a
 
 | Entry | BMW section | On focus |
 |---|---|---|
-| CFW | Settings | Install and manage apps. Offers a CIC reboot when a native module is new or updated |
+| CFW | Settings | Install and manage apps. Offers a CIC reboot when menu entries or native modules change |
 | `<plugin name>` (R00..R03) | the plugin's `menu=` | `Abrir <name>` for an `exec` app; a `native` app opens its page directly |
 
 Inside **Instalar y gestionar apps**: USB plugins that are not installed carry a `+`; installed ones with another version on the USB
@@ -23,9 +23,9 @@ coding writer: activation in the car is done with the coding procedure suited to
 
 ## How entries are generated
 
-On every USB insertion the installer:
+The CFW installer and the package worker share the following procedure:
 
-1. reads `plugin.ini` of the apps installed on the HDD (`apps/<id>/active`) and of `plugins/` on the USB (HDD first, duplicates ignored),
+1. reads `plugin.ini` of the apps installed on the HDD (`apps/<id>/active`) only,
 2. maps `menu=` (empty or `Apps` means Multimedia),
 3. fills the templates `slot.xml` and `slot.manifest` with `cfwtool tmpl` (the CIC has no `sed`), using the section from `menu=`
    and the title from `name=`,
@@ -33,7 +33,7 @@ On every USB insertion the installer:
    `routes.ini` (`Rnn=<plugin id>`) on the HDD.
 
 `R00.so` to `R03.so` are the same code with distinct sonames, so each BMW instance keeps its own state. The runtime reads
-`routes.ini` on each focus, so an entry works as soon as its app is installed from Settings > CFW.
+`routes.ini` once per HMI session, retrying if the HDD is unavailable.
 
 | Result line in `CFWINSTALL.TXT` | Meaning |
 |---|---|
@@ -43,9 +43,9 @@ On every USB insertion the installer:
 | `EFS_FULL_NO_SLOTS` | `df` reported less than 64 KiB plus 12 KiB per entry; entries skipped, apps still reachable from CFW |
 
 Each entry costs about 12 KiB of flash. A changed set of entries reboots the CIC. Entries are regenerated, never backed up.
-Creating, moving or removing an entry needs the USB installer; a new app installed from Settings > CFW gets its entry the next
-time the USB is inserted (an entry created before the install shows a warning until the app exists). An entry that loses its
-plugin shows a warning and is not reassigned to another app. Uninstall (`CFW/uninstall`) removes the entries, their `hbuser`
+Settings refreshes entries after installation, update and removal using tools cached in `cicfw/menu`.
+Wait for completion and restart the CIC to reload BMW labels. The active HMI retains its original route mapping until restart.
+If synchronization fails, inspect `cicfw/menu.log` and rerun the CFW installer. Uninstall (`CFW/uninstall`) removes the entries, their `hbuser`
 copies and `routes.ini`.
 
 ## Choosing a section
@@ -67,7 +67,7 @@ Sections: `Multimedia`, `VehicleInformation`, `Settings`, `Navigation`, `Radio`,
 | Field | Used by | Effect |
 |---|---|---|
 | `id` | catalog and installer | stable key of the folder, the entry and `routes.ini` |
-| `name` | catalog and installer | entry title, up to 31 bytes; changing it needs the USB installer to regenerate the entry |
+| `name` | catalog and installer | entry title, up to 31 bytes; updated when the package is updated |
 | `menu` | installer | selects the BMW section |
 | `type`, `lib`, `exec` | runtime | module load versus process launch |
 | `min_framework` | runtime | refuse to open a version that needs a newer ABI |
@@ -83,7 +83,7 @@ close releases the modules. The routes mode is enabled by `CF_ROUTES`.
 
 Dedicated installed native entries open directly on focus and after installation.
 Use iDrive BACK to exit. The runtime does not append a row leading to the launcher.
-Missing apps retain the USB install action. Load failures still allow manual retry.
+Missing apps point to Settings > CFW. Load failures still allow manual retry.
 
 Navigation shares a single active page. The plugin id is resolved at each opening and the minimum framework version is checked.
 No application is registered hot and the public BMW objects of the SDK are unchanged. For an `exec` entry the process starts only
@@ -95,7 +95,7 @@ accepted the request, so check an effect of the program itself.
 1. Open an installed native app from its BMW section. Check that its list appears without selecting Open.
 2. Enter a child page. Its own Back action should return one level. Use iDrive BACK to leave the app.
 3. Launch through Settings > CFW > Manage > Options > Open and check the management exit on the root page.
-4. For an existing route with no installed app, check the USB install prompt and the missing-package hint.
+4. For an existing route with no installed app, check that only a hint appears even with the package on USB.
    After a successful installation on that entry the runtime attempts to open the native app.
 5. Check an executable entry separately. It must still wait for Open.
 
@@ -107,6 +107,6 @@ accepted the request, so check an effect of the program itself.
 | An "Apps" entry appears | an old CFW manifest remains from before 0.8.6; remove it and reinstall |
 | App not in Manage | folder name, `active`, version, descriptor and permissions |
 | Entry shows "No instalada" | the app is not installed; insert the USB or use Manage |
-| Entry missing after installing an app | insert the CFW USB again so the installer creates the entry |
+| Entry missing after installing an app | restart after installation and check the four-entry limit |
 | USB not listed | `plugins` folder on `usb0` or `usb1`; each descriptor valid; a different version may be older than the installed one |
 | Runtime not available | HDD mount, path `/mnt/hbdebug/cicfw/runtime.so` and mapped libraries |

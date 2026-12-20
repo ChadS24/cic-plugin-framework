@@ -12,9 +12,14 @@ static int fails;
 static char g_loaded[256];
 static int g_loads, g_enter, g_leave, g_refresh;
 static int g_bad_abi;
-static int policy;
+static int policy, data_calls;
 static int32_t probe_event(void *self, uint32_t kind, uint32_t id, const void *parcel)
 {
+    if (kind == CICFW_MOD_EV_DATA_UPDATE) {
+        CHECK(id==231 && parcel!=NULL);
+        ++data_calls;
+        return 1;
+    }
     if (kind == CICFW_MOD_EV_BACK_POLICY) {
         CHECK(id > 0 && parcel == NULL);
         return policy;
@@ -24,7 +29,8 @@ static int32_t probe_event(void *self, uint32_t kind, uint32_t id, const void *p
 static int g_probe, g_requests;
 static int g_startups;
 static const CicFwHostV1 *g_host;
-static CicFwModuleV1 g_probe_module;
+static CicFwDataModuleV1 extended;
+#define g_probe_module extended.base
 static int probe_init(const CicFwHostV1 *host,void **self)
 { g_host=host; return cicfw_module_query()->init(host,self); }
 
@@ -36,6 +42,8 @@ static const CicFwModuleV1 *fake_load(const char *path)
     ++g_loads;
     if (g_probe) {
         g_probe_module=*cicfw_module_query();
+        g_probe_module.struct_size=sizeof extended;
+        extended.data_mask=CICFW_DATA_SPEED;
         g_probe_module.init=probe_init;
         g_probe_module.event=probe_event;
         return &g_probe_module;
@@ -163,6 +171,11 @@ int main(void)
     cf_mod_set_env(&env);
     s=cf_mod_open("probe","/apps/probe/1","probe.so");
     CHECK(s>=0 && g_host->struct_size==sizeof *g_host);
+    CHECK(cf_mod_data_mask()==CICFW_DATA_SPEED);
+    CHECK(cf_mod_data(-1,231,"p")==1 && data_calls==1);
+    CHECK(cf_mod_data(s,231,"p")==1 && data_calls==2);
+    CHECK(!cf_mod_data(-1,230,"p") && !cf_mod_data(-1,244,"p"));
+    CHECK(data_calls==2);
     CHECK(g_host->capabilities==3u);
     cf_mod_set_capabilities(3u | CICFW_HOST_CAP_HMI_PAGE);
     CHECK(cf_mod_rows(s, rows, CF_ROWS_MAX) == 6);

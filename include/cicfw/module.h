@@ -153,6 +153,29 @@ typedef struct CicFwModuleV1 {
     int32_t (*event)(void *self, uint32_t kind, uint32_t id, const void *parcel);
 } CicFwModuleV1;
 
+/* Optional descriptor extension. Return &descriptor.base, with struct_size
+ * set to sizeof(CicFwDataModuleV1). Events use the existing borrowed Parcel.
+ * Only request data used by the module. No replay or guaranteed cadence. */
+#define CICFW_DATA_LOCATION      (1u << 0)
+#define CICFW_DATA_SPEED         (1u << 1)
+#define CICFW_DATA_PARKINGBRAKE  (1u << 2)
+#define CICFW_DATA_SPEEDLOCK     (1u << 3)
+#define CICFW_DATA_ACCELERATION  (1u << 4)
+#define CICFW_DATA_MILEAGE_KM    (1u << 5)
+#define CICFW_DATA_TANKRANGE     (1u << 6)
+#define CICFW_DATA_VIN           (1u << 7)
+#define CICFW_DATA_LANGUAGE      (1u << 8)
+#define CICFW_DATA_UNITS         (1u << 9)
+#define CICFW_DATA_TIMEZONE      (1u << 10)
+#define CICFW_DATA_DATETIME      (1u << 11)
+#define CICFW_DATA_MESSAGESCOUNT (1u << 12)
+#define CICFW_DATA_TTS           (1u << 13)
+#define CICFW_DATA_ALL           0x3fffu
+typedef struct CicFwDataModuleV1 {
+    CicFwModuleV1 base;
+    uint32_t data_mask;
+} CicFwDataModuleV1;
+
 typedef const CicFwModuleV1 *(*CicFwModuleQueryFn)(void);
 
 #ifdef __cplusplus

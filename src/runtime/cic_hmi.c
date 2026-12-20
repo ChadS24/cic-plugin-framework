@@ -20,6 +20,8 @@ typedef unsigned char *(*FnParcelAt)(void *, unsigned);
 static struct {
     void *app;
     int ready;
+    void (*activate)(void *, unsigned, unsigned char);
+    unsigned subscribed;
     FnNew nw;
     FnMapCtor map_ctor;
     FnMapIdx map_idx;
@@ -73,6 +75,7 @@ unsigned cf_utf8_to_utf16(const char *s, unsigned short *out, unsigned cap)
 #ifdef CF_ROUTES
 void cf_hmi_bind(void *app)
 {
+    if (H.app != app) H.subscribed = 0;
     H.app = app;
     H.ready = app != 0;
 }
@@ -85,6 +88,8 @@ int cf_hmi_init(void *native_app)
     H.ready = 0;
     if (!self || !native_app)
         return -1;
+    H.subscribed = 0;
+    H.activate = (void (*)(void *, unsigned, unsigned char))dlsym(self, "_ZN3bmw9PluginApp18activateDataUpdateEjb");
     H.nw = (FnNew)dlsym(self, "_Znwj");
     H.map_ctor = (FnMapCtor)dlsym(self, "_ZN3bmw3MapIjNS_7VariantEEC1Ei");
     H.map_idx = (FnMapIdx)dlsym(self, "_ZN3bmw3MapIjNS_7VariantEEixERKj");
@@ -233,6 +238,18 @@ int cf_hmi_parcel_row(const void *parcel)
 int cf_hmi_parcel_u32(const void *parcel, unsigned *v)
 {
     return H.u32 && parcel && v && H.u32(parcel, v) ? 1 : 0;
+}
+
+int cf_hmi_subscribe(unsigned mask)
+{
+    unsigned i, changed;
+    if (!H.ready || !H.app || !H.activate) return -1;
+    changed = H.subscribed ^ mask;
+    H.subscribed = mask;
+    for (i=0; i<14; ++i)
+        if ((changed & (1u<<i)) && (i!=8 || (mask & (1u<<i))))
+            H.activate(H.app,230u+i,(mask>>i)&1u);
+    return 0;
 }
 
 int cf_hmi_parcel_bytes(const void *parcel, unsigned char *buf, unsigned cap)

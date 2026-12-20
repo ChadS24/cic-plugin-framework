@@ -58,6 +58,8 @@ int cf_mod_rows(int slot, char rows[][CF_ROW_MAX], int max);
 int cf_mod_select(int slot, int row);
 
 /* Reenvía un evento. 0 si no lo atiende. */
+unsigned cf_mod_data_mask(void);
+int32_t cf_mod_data(int foreground, uint32_t id, const void *parcel);
 int32_t cf_mod_event(int slot, uint32_t kind, uint32_t id, const void *parcel);
 
 /* Apaga el módulo id (borrado). Sigue mapeado; ya no recibe llamadas. */

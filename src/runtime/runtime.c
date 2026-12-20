@@ -38,7 +38,7 @@ int spawnl(int mode, const char *path, const char *arg0, ...);
 #define CF_AUTO_MAX       2u      /* tantos seguidos -> autostart desactivado */
 #define CF_AUTO_STABLE_MS 120000u /* 2 min sin reinicio = arranque estable */
 #define CF_FRAMEWORK_ABI 4u /* 4: shared plugin logging and child capture */
-#define CF_VERSION_TEXT "CFW 0.8.11"
+#define CF_VERSION_TEXT "CFW 0.8.12"
 
 static const char *const kUsbRoots[] = { "/fs/usb0/plugins", "/fs/usb1/plugins" };
 /* Archivo vacío en la raíz del USB: no arrancar módulos native al encender. */
@@ -65,22 +65,23 @@ static CfRoute *route_of(void *context)
     return r && r->magic == CF_ROUTE_MAGIC ? r : &legacy_route;
 }
 
-/* Installer slots (R00..R03) name a line "R01=plugin-id" in routes.ini. Read on every
- * focus: the HDD may not be mounted yet when HmiMain creates the BMW instance. */
+/* Installer slots (R00..R03) name a line "R01=plugin-id" in routes.ini. Retry until first successful read: the HDD may not be mounted yet when HmiMain creates the BMW instance. */
 static const char *route_target(const char *slot)
 {
     static char id[CF_ID_MAX];
-    char buf[512];
+    static char buf[512];
     size_t n = strlen(slot);
     int fd, len;
     char *line;
     if (slot[0] != 'R' || n < 2 || n > 4) return slot;
-    fd = open(CF_ROOT "/routes.ini", O_RDONLY);
-    if (fd < 0) return slot;
-    len = (int)read(fd, buf, sizeof buf - 1);
-    close(fd);
-    if (len <= 0) return slot;
-    buf[len] = 0;
+    if (!buf[0]) {
+        fd = open(CF_ROOT "/routes.ini", O_RDONLY);
+        if (fd < 0) return slot;
+        len = (int)read(fd, buf, sizeof buf - 1);
+        close(fd);
+        if (len <= 0) return slot;
+        buf[len] = 0;
+    }
     for (line = buf; line && *line; line = strchr(line, '\n') ? strchr(line, '\n') + 1 : 0) {
         size_t k = 0;
         if (strncmp(line, slot, n) || line[n] != '=') continue;
@@ -258,28 +259,42 @@ static int exists(const char *path)
     return access(path, F_OK) == 0;
 }
 
-/* Lee la primera línea de pkg.status: "ok|error <op> <id> [detalle]". */
+static char pending_id[CF_ID_MAX], pending_ver[CF_VERSION_MAX];
+
 static void read_status(void)
 {
-    char b[80];
-    int f = open(CF_STATUS, O_RDONLY), n;
-    if (f < 0)
-        return;
-    n = read(f, b, sizeof b - 1);
-    close(f);
-    if (n <= 0)
-        return;
-    b[n] = 0;
-    for (n = 0; b[n] && b[n] != '\n'; ++n)
-        ;
-    b[n] = 0;
-    /* "ok ..." -> sin mensaje; "error <resto>" -> "Error: <resto>" */
-    if (b[0] == 'o' && b[1] == 'k' && b[2] == ' ')
-        g_msg[0] = 0; /* OK: sin mensaje; solo se muestran errores */
-    else if (strncmp(b, "error ", 6) == 0)
+    char b[128], expected[96];
+    int f, n, i;
+    if (g_menu.busy) return;
+    f = open(CF_STATUS, O_RDONLY);
+    n = f < 0 ? -1 : read(f, b, sizeof b - 1);
+    if (f >= 0) close(f);
+    b[n > 0 ? n : 0] = 0;
+    b[strcspn(b, "\r\n")] = 0;
+    if (!strncmp(b, "error ", 6)) {
         msg("Error: ", b + 6);
-    else
-        msg(b, 0);
+        if (pending_id[0]) rlog("pkg", b);
+    } else if (pending_id[0]) {
+        strcpy(expected, pending_ver[0] ? "ok install " : "ok remove ");
+        strcat(expected, pending_id);
+        if (pending_ver[0]) {
+            strcat(expected, " ");
+            strcat(expected, pending_ver);
+        }
+        for (i = 0; i < g_menu.ninstalled; ++i)
+            if (!strcmp(g_inst[i].p.id, pending_id)) break;
+        if (strcmp(b, expected) ||
+            (pending_ver[0] ? (i == g_menu.ninstalled || strcmp(g_inst[i].p.version, pending_ver))
+                            : i < g_menu.ninstalled)) {
+            msg(language == 4 ? "Error: no se pudo confirmar " : "Could not confirm ", pending_id);
+            rlog("pkg unconfirmed", pending_id);
+        } else {
+            msg(pending_ver[0] ? (language == 4 ? "Instalación completada: " : "Installed: ")
+                               : (language == 4 ? "Desinstalación completada: " : "Removed: "), pending_id);
+            rlog("pkg confirmed", b);
+        }
+    }
+    pending_id[0] = 0;
 }
 
 static int native_changed(void)
@@ -349,6 +364,16 @@ static void autostart_stable(void)
 }
 
 /* Hilo HMI, tras negociar capacidades. boot_snapshot ya está disponible. */
+/* Run outside rt_lock: activation may deliver an immediate callback. */
+static void sync_data(void)
+{
+    unsigned mask;
+    rt_lock();
+    mask = cf_mod_data_mask();
+    rt_unlock();
+    if (cf_hmi_subscribe(mask) && mask) rlog("data subscriptions unavailable", 0);
+}
+
 static void autostart(void)
 {
     unsigned i, want = 0, tries;
@@ -377,6 +402,7 @@ static void autostart(void)
             rlog(s >= 0 ? "autostart ok" : "autostart error", e->p.id);
         }
     }
+    if (cf_mod_data_mask()) cf_hmi_post(sync_data, 0);
     if (cf_hmi_post(autostart_stable, CF_AUTO_STABLE_MS) != 0)
         unlink(CF_AUTO_FAIL); /* sin temporizador no se puede medir: no bloquear */
 }
@@ -405,6 +431,12 @@ static int pkg_alive(void)
 static void scan(void)
 {
     unsigned i;
+    /* The worker can be alive both before lock creation and after unlink. */
+    if (pkg_alive()) {
+        g_menu.busy = 1;
+        g_menu.restart = 0;
+        return;
+    }
     g_menu.ninstalled = cf_scan_installed(CF_APPS, g_inst, CF_MAX_ENTRIES);
     g_menu.nusb = -1;
     g_usb_root[0] = 0;
@@ -420,7 +452,8 @@ static void scan(void)
     /* Lock sin pkg.sh vivo = operación cortada (reinicio/apagado a mitad, car
      * 2026-12-13: lock de 3 días y menú "en curso" para siempre). Se limpia y se
      * avisa; la operación se puede repetir. */
-    if (g_menu.busy && !pkg_alive()) {
+    if (g_menu.busy) {
+        pending_id[0] = 0;
         if (unlink(CF_LOCK) == 0 || !exists(CF_LOCK)) {
             rlog("pkg", "stale lock removed");
             msg("Operaci\xc3\xb3n anterior interrumpida: vuelve a intentarlo", 0);
@@ -429,8 +462,9 @@ static void scan(void)
             rlog("pkg", "stale lock remove failed");
         }
     }
-    g_menu.restart = native_changed();
+    g_menu.restart = native_changed() || exists("/tmp/cfw_menu_restart");
     cf_menu_fix(&g_menu);
+    if (pending_id[0]) read_status();
 }
 
 static void english_status(char *label,unsigned cap)
@@ -515,6 +549,7 @@ static void open_native(const CfEntry *e)
         g_cur = s;
         g_menu.page = CF_PAGE_MODULE;
         g_msg[0] = 0;
+        if (cf_mod_data_mask()) cf_hmi_post(sync_data, 0);
         rlog("native", e->p.id);
     }
 }
@@ -567,14 +602,24 @@ static void open_app(const CfEntry *e)
 static void pkg(const char *op, const char *a, const char *b, const char *c)
 {
     int pid;
+    g_msg[0] = 0;
+    if (unlink(CF_STATUS) != 0 && errno != ENOENT) {
+        msg("Error: pkg.status", 0);
+        return;
+    }
     rlog(op, c ? b : a); /* install: id; remove: id */
     if (c)
         pid = spawnl(CF_P_NOWAITO, "/bin/sh", "sh", CF_PKG, op, a, b, c, (char *)0);
     else
         pid = spawnl(CF_P_NOWAITO, "/bin/sh", "sh", CF_PKG, op, a, (char *)0);
     g_pkg_pid = pid > 0 ? pid : 0;
-    if (pid <= 0)
+    if (pid <= 0) {
         msg("no se pudo lanzar pkg.sh", 0);
+        rlog("pkg", "spawn failed");
+    } else {
+        strcpy(pending_id, c ? b : a);
+        strcpy(pending_ver, c ? c : "");
+    }
 }
 
 static void run_cmd(CfCmd c)
@@ -586,7 +631,6 @@ static void run_cmd(CfCmd c)
     } else if (c.kind == CF_CMD_INSTALL) {
         const CfEntry *u = &g_usb[c.index];
         pkg("install", u->dir, u->p.id, u->p.version);
-        g_msg[0] = 0;
     } else if (c.kind == CF_CMD_RESTART) {
         restart_cic();
     } else if (c.kind == CF_CMD_REMOVE) {
@@ -605,9 +649,9 @@ static void run_cmd(CfCmd c)
             if (g_cur == m)
                 g_cur = -1;
             cf_mod_shutdown(e->p.id);
+            cf_hmi_post(sync_data, 0);
         }
         pkg("remove", e->p.id, 0, 0);
-        g_msg[0] = 0;
     }
 }
 
@@ -622,16 +666,16 @@ static void open_direct_route(void)
 static void render(void);
 static void scan(void);
 
-/* Sondeo de pkg.lock mientras pkg.sh trabaja; al acabar repinta la lista. */
+/* Follow the worker through its final sync, even after pkg.lock disappears. */
 static void poll_pkg(void)
 {
     rt_lock();
-    if (exists(CF_LOCK) && g_poll_left > 0) {
-        --g_poll_left;
+    if (pkg_alive()) {
+        if (g_poll_left && !--g_poll_left)
+            rlog("pkg", "still running after 10 min");
         cf_hmi_post(poll_pkg, CF_POLL_MS);
     } else {
-        rlog("poll", "done");
-        read_status();
+        rlog("poll", "worker exited");
         if (g_auto_blocked && !exists(CF_AUTO_FAIL))
             g_auto_blocked = 0; /* pkg.sh lo borra tras instalar/borrar */
         scan();
@@ -780,6 +824,10 @@ static CicFwStatus rt_attach(void *context, void *native_app)
         return CICFW_OK;
     }
 #endif
+#ifdef CF_ROUTES
+    /* Keep the mapping of the BMW labels loaded at startup until reboot. */
+    (void)route_target("R00");
+#endif
     cf_log_start();
     memset(&g_menu, 0, sizeof g_menu);
     g_menu.installed = g_inst;
@@ -837,6 +885,7 @@ static CicFwStatus rt_open(void *context)
         }
         active_route = route_of(context);
         cf_hmi_bind(active_route->app);
+        if (cf_mod_data_mask()) cf_hmi_post(sync_data, 0);
         cf_mod_bind_app(active_route->app);
         g_native_cap = (active_route->caps & CICFW_HOST_CAP_HMI_PAGE) != 0;
         cf_mod_set_capabilities(active_route->caps);
@@ -865,7 +914,7 @@ static CicFwStatus rt_open(void *context)
         g_menu.page = CF_PAGE_APPS;
         g_cur = -1;
     }
-    read_status();
+    if (!pending_id[0]) read_status();
     if (g_auto_blocked && !g_msg[0])
         msg(CF_AUTO_BLOCKED_TEXT, 0);
 #ifdef CF_ROUTES
@@ -984,9 +1033,12 @@ static int32_t rt_dispatch(void *context, uint32_t kind, uint32_t id, const void
             }
         }
         g_page_callback = kind == CICFW_EV_ACTION;
-        r = cf_mod_event(g_full >= 0 ? g_full : g_cur, kind, id, parcel);
+        if (kind == CICFW_EV_DATA_UPDATE)
+            r = cf_mod_data(g_full >= 0 ? g_full : g_cur, id, parcel);
+        else
+            r = cf_mod_event(g_full >= 0 ? g_full : g_cur, kind, id, parcel);
         g_page_callback = 0;
-        if (g_menu.page == CF_PAGE_MODULE || (kind == CICFW_EV_DATA_UPDATE && id == 238u))
+        if (kind == CICFW_EV_DATA_UPDATE ? id == 238u : g_menu.page == CF_PAGE_MODULE)
             render();
         rt_unlock();
         return kind == CICFW_EV_DATA_UPDATE && id == 238u ? 1 : r;
@@ -1012,7 +1064,6 @@ static int32_t rt_dispatch(void *context, uint32_t kind, uint32_t id, const void
     }
     {
         /* Seleccionar contra el estado que se pintó; después volver a leer. */
-        int was_busy = g_menu.busy;
         CfCmd c = cf_menu_select(&g_menu, cf_hmi_parcel_row(parcel));
 #ifdef CF_ROUTES
         if (c.kind == CF_CMD_INSTALL || c.kind == CF_CMD_REMOVE)
@@ -1021,12 +1072,9 @@ static int32_t rt_dispatch(void *context, uint32_t kind, uint32_t id, const void
 #endif
         run_cmd(c);
         scan();
-        if (c.kind == CF_CMD_INSTALL || c.kind == CF_CMD_REMOVE) {
-            g_menu.busy = 1;
+        if ((c.kind == CF_CMD_INSTALL || c.kind == CF_CMD_REMOVE) && g_pkg_pid > 0) {
             start_poll();
         }
-        else if (was_busy && !g_menu.busy)
-            read_status();
         render();
     }
     rt_unlock();
