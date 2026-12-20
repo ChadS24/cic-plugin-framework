@@ -17,9 +17,9 @@ Transport for querying ECUs from the CIC through its own MOIP service
 
 1. Client -> server: version offer `0008 06DB 0001 0002`, then `0004 0109` (DevDeviceRegReady).
 2. Wait for: server version 1.x, registry snapshot (FB 02, FktID 0A01, op 0C) containing `06/F4`, network not off.
-3. Client: REG_MODEL `0008 0100 0506 F400`. Settle 2 s (as 1.6).
-4. Request: `len 02DB 0000 06 F4 0050 00 00 | F4 ecu service...` (FktID 0050, OpType 0 Start).
-5. Reply: `... 06 F4 0050 0C 00 | ecu F4 response...`. `0B/0A` = processing; `0F`/`09` = MOST error.
+3. Client: REG_MODEL `0008 0100 0506 <tester> 00` only after network status `04` (registering earlier lost the socket on TX). Settle 2 s.
+4. Request: `len 02DB 0000 06 <tester> 0050 00 00 | <tester> ecu service...` (FktID 0050, OpType 0 Start).
+5. Reply: `... 06 <tester> 0050 0C 00 | ecu <tester> response...`. `0B/0A` = processing; `0F`/`09` = MOST error.
 
 ## API
 
@@ -31,19 +31,29 @@ simple path (pending 78, NRC, timeouts). Blocking: never on the HMI thread.
 Allowlist: `1A`, `21`, `22`, `17`, `18`, `19 01/02/04/06/0A`, `3E`, `2C 01/03` on `F2xx/F3xx`.
 Everything else (`10`, `11`, `14`, `27`, `2E`, `2F`, `30`, `31`, `34`-`37`, `3B`, `85`) is refused before the wire.
 
-## Experimental tester instance
+## Tester instance
 
-`cicfw_moip_open_as` / `moipq -t XX` register as `06/XX` and put `XX` as
-tester in the payload. Only F4 is car-proven. 1.10 sweeps F4, EF, EE, EC,
-DF (MOST testers accepted by the CIC router), F7, FA (other registry models)
-against JBE and DDE.
+`cicfw_moip_open` registers as `06/F7` (`CICFW_DIAG_TESTER`);
+`cicfw_moip_open_as` / `moipq -t XX` choose another instance. Car result
+(1.10): F7 and FA reach K-CAN and PT-CAN, F4 only K-CAN, EF/EE/EC/DF get no
+reply at all. The registry of this car lists 06/36, 62, 63, 92, A0, F2, F4,
+F7 and FA.
+
+## ECU protocols seen
+
+| ECU | Bus | Protocol |
+|---|---|---|
+| JBE `00`, CAS `40`, Kombi `60` | K-CAN | KWP2000 (`1A80` ok, `22F150` NRC 12) |
+| DDE `12` (D73N57B0) | PT-CAN | KWP2000; live values `2C 10 <id16>` -> `6C 10 <data>` |
 
 ## Jobs from PRG
 
-Not interpreted on the CIC. PRG -> job table is generated on the PC
-(`cic-n57-monitor/tools/diag_catalog.py`, contrasted with EdiabasLib).
+Not interpreted on the CIC. PRG -> job table is generated on the PC with
+EdiabasLib: `cic-n57-monitor/tools/kwp_catalog.py` (KWP, D73N57B0) and
+`diag_catalog.py` (UDS, D73N57A0).
 
 ## Open
 
-- PT-CAN (DDE/EGS/DSC) not reached: JBE gateway table likely forwards only other testers. Concurrency with BMW's own diagnosis users.
-- Export in runtime.so / SDK once the DDE answers.
+- Allowlist lacks KWP `2C 10` (DDE live values) and `18 02` limits; N57 Monitor uses its own MOIP transport until this is added.
+- Concurrency with BMW's own users of 06/F7 and 06/FA.
+- Export in runtime.so / SDK.

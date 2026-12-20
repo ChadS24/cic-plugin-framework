@@ -155,6 +155,7 @@ See [usage, graphical ABI and real pending items](docs/gfx-lvgl.md).
 - [References and reuse limits](docs/references.md)
 - [Implementation order](docs/superpowers/plans/2026-12-02-cic-framework.md)
 - [Standalone LVGL port](docs/gfx-lvgl.md)
+- [MOIP diagnosis (read-only)](docs/diag-moip.md)
 - [Rules for agents](AGENTS.md)
 
 ## Main decisions
