@@ -1,13 +1,12 @@
-# Proposed V1 contracts
+# V1 contracts
 
-In 0.8.5 the loader, the runtime and the native modules are implemented.
-The current C contracts are in include/cicfw. The service proposals
-below do not imply availability. See the [BMW page
-extension](../hmi-native.md) and its [validation limits](../hmi-validation.md).
+The loader, the runtime and the native modules are implemented. The current C contracts are in
+`include/cicfw`. The service proposals below do not imply availability. See the
+[BMW page extension](../hmi-page.md), the [architecture](../architecture.md) and the [status](../status.md).
 
 ## Bootstrap -> runtime
 
-Implemented in `include/cicfw/runtime.h` (Task 1; not frozen until the car
+Implemented in `include/cicfw/runtime.h` (not frozen until the car
 gates are passed). C symbol `cicfw_runtime_query` (`CICFW_RUNTIME_QUERY_SYMBOL`),
 with no constructors with external effects; returns `const CicFwRuntimeV1 *` owned
 by the runtime, valid until the end of the process:
@@ -121,12 +120,12 @@ V1 offers no hot unload. Incompatible versions appear as unavailable
 without invoking their callbacks. Failures during dlopen of a valid ELF and third-party code
 are not isolated; only reviewed in-house modules.
 
-## Proposed services
+## Planned services
 
 External process communicating over local IPC. The UI module never waits for a diagnostic
 response on the HMI thread. Protocol with version, maximum length and request ID;
 results with monotonic timestamp, status and unit. A timeout invalidates the value.
-The diagnostics/EDIABAS contract will be specified in its own project, not in this V1.
+A read-only diagnosis transport already exists as a static library: see the [MOIP API](../moip-api.md). Exporting it through the runtime or the SDK is not part of V1.
 
 ### SDK3 extension (CFW 0.6)
 

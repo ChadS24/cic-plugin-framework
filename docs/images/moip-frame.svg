@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 300" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="14">
+  <rect width="980" height="300" rx="12" fill="#0b1017"/>
+  <text x="24" y="34" fill="#e6edf3" font-size="18" font-weight="600">Request frame: tester F7 asks ECU 12 for KWP 1A 80 (16 bytes)</text>
+  <g font-family="Consolas, Menlo, monospace" font-size="15" text-anchor="middle">
+    <rect x="24"  y="60" width="86" height="56" rx="6" fill="#131b26" stroke="#2c3a4d"/><text x="67"  y="86" fill="#e6edf3">00 10</text><text x="67"  y="106" fill="#8b98a9" font-size="11" font-family="Segoe UI">length (16)</text>
+    <rect x="114" y="60" width="86" height="56" rx="6" fill="#131b26" stroke="#2c3a4d"/><text x="157" y="86" fill="#e6edf3">02 DB</text><text x="157" y="106" fill="#8b98a9" font-size="11" font-family="Segoe UI">type, sub</text>
+    <rect x="204" y="60" width="86" height="56" rx="6" fill="#131b26" stroke="#2c3a4d"/><text x="247" y="86" fill="#e6edf3">00 00</text><text x="247" y="106" fill="#8b98a9" font-size="11" font-family="Segoe UI">reserved</text>
+    <rect x="294" y="60" width="86" height="56" rx="6" fill="#1b2635" stroke="#6cc4a1"/><text x="337" y="86" fill="#e6edf3">06 F7</text><text x="337" y="106" fill="#8b98a9" font-size="11" font-family="Segoe UI">FBlock, instance</text>
+    <rect x="384" y="60" width="86" height="56" rx="6" fill="#1b2635" stroke="#6cc4a1"/><text x="427" y="86" fill="#e6edf3">00 50</text><text x="427" y="106" fill="#8b98a9" font-size="11" font-family="Segoe UI">FktID</text>
+    <rect x="474" y="60" width="86" height="56" rx="6" fill="#1b2635" stroke="#6cc4a1"/><text x="517" y="86" fill="#e6edf3">00 00</text><text x="517" y="106" fill="#8b98a9" font-size="11" font-family="Segoe UI">OpType 0 Start</text>
+    <rect x="564" y="60" width="86" height="56" rx="6" fill="#1b2635" stroke="#ffb43c"/><text x="607" y="86" fill="#e6edf3">F7 12</text><text x="607" y="106" fill="#8b98a9" font-size="11" font-family="Segoe UI">tester, ECU</text>
+    <rect x="654" y="60" width="86" height="56" rx="6" fill="#1b2635" stroke="#ffb43c"/><text x="697" y="86" fill="#e6edf3">1A 80</text><text x="697" y="106" fill="#8b98a9" font-size="11" font-family="Segoe UI">KWP service</text>
+  </g>
+  <text x="24" y="150" fill="#8b98a9" font-size="13">Bytes 0 to 5: transport header. Bytes 6 to 11: MOST function address (diagnosis FBlock 06, instance = tester, FktID 0050, OpType). Bytes 12 onward: payload.</text>
+
+  <text x="24" y="190" fill="#e6edf3" font-size="16" font-weight="600">Response frame (same header, OpType 0C)</text>
+  <g font-family="Consolas, Menlo, monospace" font-size="15" text-anchor="middle">
+    <rect x="24"  y="206" width="86" height="56" rx="6" fill="#131b26" stroke="#2c3a4d"/><text x="67"  y="232" fill="#e6edf3">len</text><text x="67"  y="252" fill="#8b98a9" font-size="11" font-family="Segoe UI">16 bit</text>
+    <rect x="114" y="206" width="272" height="56" rx="6" fill="#131b26" stroke="#2c3a4d"/><text x="250" y="232" fill="#e6edf3">02 DB 00 00 06 F7 00 50</text><text x="250" y="252" fill="#8b98a9" font-size="11" font-family="Segoe UI">same addressing</text>
+    <rect x="390" y="206" width="86" height="56" rx="6" fill="#1b2635" stroke="#6cc4a1"/><text x="433" y="232" fill="#e6edf3">0C 00</text><text x="433" y="252" fill="#8b98a9" font-size="11" font-family="Segoe UI">OpType result</text>
+    <rect x="480" y="206" width="86" height="56" rx="6" fill="#1b2635" stroke="#ffb43c"/><text x="523" y="232" fill="#e6edf3">12 F7</text><text x="523" y="252" fill="#8b98a9" font-size="11" font-family="Segoe UI">ECU, tester</text>
+    <rect x="570" y="206" width="170" height="56" rx="6" fill="#1b2635" stroke="#ffb43c"/><text x="655" y="232" fill="#e6edf3">5A 80 ...</text><text x="655" y="252" fill="#8b98a9" font-size="11" font-family="Segoe UI">positive reply (or 7F 1A nrc)</text>
+  </g>
+  <text x="760" y="238" fill="#8b98a9" font-size="12">Pending: OpType 0A/0B</text>
+  <text x="760" y="256" fill="#8b98a9" font-size="12">MOST error: 0F or 09</text>
+</svg>

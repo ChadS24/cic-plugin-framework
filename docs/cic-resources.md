@@ -31,7 +31,7 @@ In `Plugins/PIM/PIM.xml` lines 204, 208 and 210 use play, previous and next resp
 
 ## From drawing to button
 
-In the `models` block declare the model and in the bar state link it to an already declared action. Fragments to integrate into different sections of the [Sonora](player-lab.md) XML in its variant with preinstalled resources.
+In the `models` block declare the model and in the bar state link it to an already declared action. Fragments to integrate into different sections of the [Sonora lab](lab.md) XML in its variant with preinstalled resources.
 
 ```xml
 <imageIdModel id="120" imageId="57015" preinst="TRUE"/>

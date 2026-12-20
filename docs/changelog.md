@@ -1,0 +1,50 @@
+# Changelog and compatibility
+
+The version comes from `CF_VERSION_TEXT` in [runtime.c](../src/runtime/runtime.c). The minimum ABI in `plugin.ini` uses
+`CF_FRAMEWORK_ABI`. They are independent from the major ABIs of the [runtime](../include/cicfw/runtime.h) and the
+[module](../include/cicfw/module.h), both V1. Commits identify code changes; they do not prove a release or a car test.
+
+| Version | Framework ABI | Commit | What changed |
+|---|---:|---|---|
+| Prototype | 0 | `d901dba`, `22a6cd0`, `e2d8de3` | portable loader, SH4 bootstrap, test runtime, rename CF to CFW |
+| Initial integration | 0 | `0ede5de`, `2e9b81a`, `67fb116`, `cad9c46` | reserved events, data requests, LVGL trial, menu in IDEmu, loading by focus, native list |
+| 0.2 | 1 | `9e0e09a`, `2564010`, `1ee9457` | catalog, USB installation, update, removal of the active version, error label |
+| 0.3 | 2 | `e04366a`, `293e250` | native modules, demo, restart offer after install or update |
+| 0.4 | 2 | `243683a`, `4f68c95` | deferred loading with autostart, first USB installer |
+| 0.5 | 2 | `eed1947` | splash with progress, version check of installed plugins |
+| 0.6 | 3 | `a5725cb` | public graphical interface, normalised input, visibility, lifecycle |
+| 0.7 | 3 | `cd491f7`, `c3c3f55` | shared LVGL, exportable SDK, validation evidence |
+| 0.8 | 3 | `417f9d8`, `0f0853e` | agent SDK, shared UI, space check fix with the installer shell |
+| 0.8.3 | 3 | `5121f6f` | `present_rect` and one staging buffer per VFB |
+| 0.8.4 | 4 | `00ee040` | centralised logging of framework, plugins and child processes |
+| 0.8.5 | 4 | `1512d58`, `36d3f91` | shared BMW page (`hmi_page`), demo, resource analysis |
+| 0.8.6 | 4 | | per-section entries: **Settings > CFW**, installer-generated `R00..R03` from `menu=`, `routes.ini`; no Apps container |
+| 0.8.7 | 4 | | follows the CIC language (RHMI model 238); bilingual installer |
+| 0.8.8 | 4 | `479dbb5` | lean production installer: no example apps, no shared LVGL/UI in the USB (existing copies preserved on upgrade) |
+
+Versions 0.8.1 and 0.8.2 do not appear in the history of the constant. To reproduce the comparison:
+
+```powershell
+git log --reverse -p -G "CF_VERSION_TEXT|CF_FRAMEWORK_ABI " -- src/runtime/runtime.c
+```
+
+## Migrating a plugin
+
+1. **Identify dependencies.** An executable app uses its own process. A native module needs framework ABI 2 or higher and loads
+   in HmiMain ([plugins](plugins.md)). Change the app version when its content changes; the menu detects differences without ordering.
+2. **Check extensions.** The 0.6 graphics API needs ABI 3; process registration (0.8.4) needs 4; for 0.8.5 also check
+   `CICFW_HOST_CAP_HMI_PAGE`. Always check struct size and the optional function, and offer a path without the extension.
+3. **Keep the graphics contracts.** See [input and graphics](sdk/gfx-input.md), [LVGL](sdk/lvgl.md) and the
+   [agent SDK](sdk/agent-sdk.md). The plugin's ABI integer alone does not certify the graphics components.
+4. **Preserve data.** The installer activates the new folder and removes the previous versions. Persistent storage goes in
+   `data_dir`; the install directory is not one. Check the data format before going back to an older version.
+5. **Check the result.** Keep the package receipt, the active version and the boot log. A change of `active` does not unload a
+   mapped library ([deployment](deployment.md)).
+
+### Production graphics (0.8.8)
+
+CFW installs the graphics provider and the native runtime. A plugin that uses LVGL must carry a compatible **static** copy in its
+own renderer and ship the licence: the shared LVGL and UI libraries are no longer in the production USB (existing copies stay on
+upgrade). Never link LVGL into the native adapter or the recovery process. N57 Monitor 0.3.9 follows this layout after the white
+screen seen with the shared LVGL. The agent kit's graphical template still links the shared UI libraries: it is for host
+tests and older installations, not for a clean 0.8.8 car. Do not copy the SDK to a vehicle.

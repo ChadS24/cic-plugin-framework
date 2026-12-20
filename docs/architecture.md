@@ -1,0 +1,136 @@
+# Architecture
+
+<p align="center"><img src="images/architecture.svg" width="95%" alt="CFW architecture: flash bootstrap, HDD runtime, native modules and exec apps"></p>
+
+## Why two layers
+
+The CIC reads a plugin's XML (`DescFile`) when HmiMain starts, before the HDD is guaranteed. So a small, stable
+**bootstrap** lives in flash with a reserved **generic** XML (never one per app), and everything that changes lives on the
+HDD in a **runtime** that the bootstrap loads on demand. A broken HDD never blocks the rest of the HMI.
+
+| Layer | Where | Size | Contains | Never contains |
+|---|---|---|---|---|
+| Bootstrap (`CFW.so`, `R00..R03.so`) | flash `EFS_RO` | about 11 KiB, budget 16 KiB | factory, trampolines for reserved ids, loader state machine | diagnosis, graphics, module catalog, PRG |
+| Runtime (`runtime.so`) | HDD | about 30 KiB | menu, catalog, install driver, modules, BMW adapter, log | UI engine |
+| Native modules | HDD, loaded in HmiMain | per app | rows, selection, events | blocking I/O, LVGL |
+| `exec` apps, renderers | HDD, own process | per app | UI, services, diagnosis | BMW classes |
+
+Decisions that follow from this:
+
+- The name `CFW` has three letters like `AAP` and `CMD`, the only names proven in the car.
+- The bootstrap registers every handler (trampoline) in the factory. The runtime never calls `addHandler`.
+- `exec` runs in a separate process. `native` shares HmiMain and requires trust: see [Trust](#trust-and-isolation).
+- Own graphics run in a separate process with LVGL on the layer manager, the path already proven by the AA installer splash.
+- The public SDK is a versioned C API. Implementations may be C++ compatible with the SH4 compiler (no STL, exceptions or RTTI across
+  the boundary).
+- Android Auto (`cic-aa-plugin`) is not modified; its port would be a native module with the same menu rows.
+
+## Loading
+
+1. HmiMain reads the [manifest](../packaging/flash/CFW.manifest) and [XML](../packaging/flash/CFW.xml). The factory
+   `cf_create` ([bootstrap.cpp](../src/bootstrap/bootstrap.cpp)) builds one `bmw::PluginApp` from the dependencies and parameters
+   BMW passes, and registers a minimal handler **without touching the HDD**.
+2. On first focus (the CFW entry or an app entry), or from the deferred load, the [loader](../src/bootstrap/loader.c) opens
+   `/mnt/hbdebug/cicfw/runtime.so`, resolves `cicfw_runtime_query` and attaches. The runtime resolves the BMW symbols,
+   prepares the catalog and receives the capabilities. `open` follows explicitly; later focus calls `open` on the same
+   instance and never repeats `attach`.
+3. [modules.c](../src/runtime/modules.c) loads a native module, validates `cicfw_module_query` and gives it a host with a
+   per-module context. `init` prepares its state, `rows` generates the list and the runtime adds `« Volver`.
+4. Libraries stay loaded until the process ends.
+
+If the file is missing or `dlopen` fails, a retry is allowed. A loaded but incompatible ELF requires an HmiMain restart. The
+runtime must not assume that `open` follows `attach` immediately: background loading calls `attach` from a `PluginApp::post` on the
+HMI thread and the first `open` arrives on focus.
+
+## Bootstrap to runtime contract
+
+Defined in [`include/cicfw/runtime.h`](../include/cicfw/runtime.h), implemented but not frozen until the car gates pass. The symbol
+`cicfw_runtime_query` returns a `const CicFwRuntimeV1 *` owned by the runtime, valid until the process ends, with no constructors
+that have external effects.
+
+| Field | Validation (`cicfw_validate_runtime`) |
+|---|---|
+| `abi_major` | must equal `CICFW_RUNTIME_ABI_MAJOR` (1), otherwise INCOMPATIBLE |
+| `struct_size` | at least `sizeof(CicFwRuntimeV1)`, otherwise INVALID; larger means an extension is accepted |
+| `capabilities` | bits the bootstrap does not offer make it INCOMPATIBLE |
+| `attach(context, native_app)` | mandatory. Two borrowed handles kept until shutdown. Does not throw or block |
+| `open(context)` | mandatory |
+| `shutdown(context)` | mandatory; runs on the HMI thread; cancels use of the app before it is destroyed |
+| `dispatch(context, kind, id, parcel)` | mandatory; returns 1 when handled |
+
+Statuses: `CICFW_OK` 0, `UNAVAILABLE` -1, `INCOMPATIBLE` -2, `INVALID` -3, `BUSY` -4, `INTERNAL` -5. Event kinds:
+`CICFW_EV_ACTION` 1, `DATA_UPDATE` 2, `KEY` 4, `VISIBILITY` 5, `CAPABILITIES` 6. Focus (3) is synthesised by the runtime for modules
+returning to their page.
+
+Returning `CICFW_OK` from `attach` is a commitment: the runtime keeps its context and reports later problems as a degraded state.
+A failed attach leaves no references or pending work and is not retried until restart.
+
+### Loader state machine
+
+| State | `open` | `dispatch` | `shutdown` |
+|---|---|---|---|
+| EMPTY | loads; missing file gives UNAVAILABLE and stays EMPTY (retry) | ignored | to SHUTDOWN |
+| REJECTED | returns the stored error; no reload (needs restart) | ignored | to SHUTDOWN, no callback |
+| ATTACHED | `open(context)` | `dispatch(...)` | `shutdown(context)` once |
+| SHUTDOWN | UNAVAILABLE | ignored | no effect |
+
+A missing symbol, a null or incompatible descriptor or a failed attach gives REJECTED. There is no `dlclose`: no ELF is unloaded.
+
+### Events
+
+The bootstrap registers one trampoline per reserved id of `CFW.xml`: actions 110 to 117 and, when the profile exports
+`addDataUpdateHandler` (resolved by `dlsym`), data updates 230 to 243. A trampoline forwards `(kind, id, borrowed Parcel)` only in
+ATTACHED. The Parcel is opaque outside the BMW adapter and valid only during the call. There is no menu SDK in the bootstrap.
+
+## Runtime to module contract
+
+[`include/cicfw/module.h`](../include/cicfw/module.h), V1 since framework ABI 2, extended to ABI 4. See [plugins](plugins.md) for the
+calls and [SDK contracts](sdk/contracts.md) for host extensions, logging and data directories.
+
+Order: `query`, validation (`abi_major`, `struct_size`, mandatory functions), `init`, then `rows` / `select` / `event` any number of times,
+then `shutdown`. `shutdown` happens when the plugin is deleted or the runtime closes, never by unloading the ELF.
+
+## Trust and isolation
+
+In V1 every `native` module receives `native_app` as a borrowed opaque pointer and runs inside HmiMain. Load only trusted,
+reviewed modules: a fault in `dlopen`ed third-party code is not isolated. Version incompatibilities are shown as unavailable without
+invoking callbacks. Separation by `CICFW_CAP_NATIVE` belongs to the original design and is not enforced by the current loader.
+
+## Data and ownership
+
+- C API with fixed-width integers and structs carrying an explicit size.
+- Opaque handles. No STL container or BMW class crosses the boundary.
+- NUL-terminated UTF-8 within field limits; the host copies UI content when it accepts it.
+- Whoever allocates frees. Never return a `char *` the other side must free.
+- Callbacks receive borrowed data valid only during the call.
+- No exceptions between modules, no blocking callbacks, no direct HMI access from workers.
+
+## BMW screens (state inventory)
+
+| State or component | Id | Model | Action or event |
+|---|---:|---|---|
+| Plugin list state | 10 | fixed title | focus entry to the runtime |
+| List / label | 14 / 12 | 103 / 102 | 111 / none |
+| Terminal (fullscreen) | 20 | property 26 `2,0,8` | 112; event 23 to action 21 |
+| Page with bar | 30 | 150 title | event 32 to action 31 |
+| Label / separator | 33 / 34 | 151 / none | none |
+| Button | 35 | 152 | 113 |
+| Option | 36 | 157 boolean and 153 text | 114 |
+| Page list | 37 | 103 | 111 to `select` |
+| Tools 1 to 3 | 38 / 39 / 40 | 158..160 icons, 154..156 help | 115 / 116 / 117 |
+| Return | 10 | none | event 24 to action 22 |
+
+Ids 101 and 110 are reserved without a visible button. Models 230 to 243 and their types: [`reserved.h`](../src/bootstrap/reserved.h).
+`build.py` fails if `reserved.h` and `CFW.xml` disagree. Which interface fits which need: [hmi-page](hmi-page.md).
+
+## HDD services (proposal)
+
+Diagnosis and EDIABAS-style services are separate processes over local IPC with a version, a maximum length and a request id;
+results carry a monotonic timestamp, status and unit, and a timeout invalidates the value. The HMI thread never waits for a
+diagnostic answer. A working read-only diagnosis transport exists today as a static library: [MOIP API](moip-api.md).
+
+## Further reading
+
+- [CIC SH4 ABI and provenance](abi/cic-sh4.md) · [Per-plugin XML research](abi/hmi-plugin-resources.md)
+- [Comparison with the working AA plugin](plugin-comparison.md) · [References and reuse limits](references.md)
+- [Graphics/input SDK](sdk/gfx-input.md) · [Shared LVGL](sdk/lvgl.md) · [Agent kit](sdk/agent-sdk.md)
