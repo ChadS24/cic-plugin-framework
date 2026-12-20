@@ -235,8 +235,10 @@ int cicfw_moip_open(CicFwMoip *m, unsigned port, cicfw_u32 deadline)
     }
     if (xfer(s, (Byte *)hello, sizeof hello, 1, deadline) != 1) goto fail;
     if (xfer(s, (Byte *)regready, sizeof regready, 1, deadline) != 1) goto fail;
-    /* Wait for the registry with 06/F4 and network not off. */
-    while (!(m->snapshot && m->gateway && m->network != 0)) {
+    /* Wait for the registry with 06/F4 and network on (status 04). In
+     * 1.7 the run that registered while network was still unknown (01) lost
+     * its socket on TX; the run that saw 04 first could send. */
+    while (!(m->snapshot && m->gateway && m->network == 1)) {
         int r = next_event(m, &ev, deadline);
         if (r < 0) goto fail;
         if (r == 0) { cicfw_moip_close(m); return m->network == 0 ? -2 : -3; }
