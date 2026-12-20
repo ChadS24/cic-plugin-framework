@@ -65,6 +65,11 @@ int main(void)
     CHECK(cicfw_diag_allowed((const unsigned char *)"\x2c\x01\xf3\x03\x59\x55\x01\x02\x48\xa5\x01\x02", 12));
     CHECK(!cicfw_diag_allowed((const unsigned char *)"\x2c\x01\x12\x34\x59\x55\x01\x02", 8));
     CHECK(cicfw_diag_allowed((const unsigned char *)"\x19\x02\xff", 3));
+    CHECK(cicfw_diag_allowed((const unsigned char *)"\x2c\x10\x18\x81", 4));
+    CHECK(cicfw_diag_allowed((const unsigned char *)"\x2c\x10\x04\x58\x04\x54", 6));
+    CHECK(!cicfw_diag_allowed((const unsigned char *)"\x2c\x10\x18", 3));
+    CHECK(!cicfw_diag_allowed((const unsigned char *)"\x2c\x10\x18\x81\x00", 5));
+    CHECK(!cicfw_diag_allowed((const unsigned char *)"\x2c\x02\x18\x81", 4));
     CHECK(!cicfw_diag_allowed((const unsigned char *)"\x14\xff\xff\xff", 4));
     CHECK(!cicfw_diag_allowed((const unsigned char *)"\x2e\xf1\x90\x00", 4));
     CHECK(!cicfw_diag_allowed((const unsigned char *)"\x31\x01\x0f\x0b", 4));

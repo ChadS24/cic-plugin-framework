@@ -28,7 +28,7 @@ Transport for querying ECUs from the CIC through its own MOIP service
 and keeps its profile, job steps and decoding. `cicfw_diag_query` is the
 simple path (pending 78, NRC, timeouts). Blocking: never on the HMI thread.
 
-Allowlist: `1A`, `21`, `22`, `17`, `18`, `19 01/02/04/06/0A`, `3E`, `2C 01/03` on `F2xx/F3xx`.
+Allowlist: `1A`, `21`, `22`, `17`, `18`, `19 01/02/04/06/0A`, `3E`, `2C 01/03` on `F2xx/F3xx`, `2C 10 <id16>...` (KWP DDE live values, max 16 ids).
 Everything else (`10`, `11`, `14`, `27`, `2E`, `2F`, `30`, `31`, `34`-`37`, `3B`, `85`) is refused before the wire.
 
 ## Tester instance
@@ -54,6 +54,6 @@ EdiabasLib: `cic-n57-monitor/tools/kwp_catalog.py` (KWP, D73N57B0) and
 
 ## Open
 
-- Allowlist lacks KWP `2C 10` (DDE live values) and `18 02` limits; N57 Monitor uses its own MOIP transport until this is added.
+- N57 Monitor still uses its own MOIP transport; switch to this one once it is exported in the SDK.
 - Concurrency with BMW's own users of 06/F7 and 06/FA.
 - Export in runtime.so / SDK.
