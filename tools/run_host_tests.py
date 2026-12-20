@@ -23,6 +23,8 @@ TESTS = {
                      "src/runtime/catalog.c", "src/runtime/menu.c", "src/runtime/cic_hmi.c"],
     "test_modules": ["tests/host/test_modules.c", "src/runtime/modules.c",
                      "examples/native-demo/native_demo.c"],
+    "test_moip_diag": ["tests/host/test_moip_diag.c", "src/diag/moip.c"],
+    "moipq": ["src/diag/moipq.c", "src/diag/moip.c"],
 }
 
 FLAGS = ["-std=c89", "-pedantic", "-Wall", "-Wextra", "-Werror", "-O1",
@@ -39,13 +41,20 @@ def main() -> int:
             extra = ["-DCF_ROUTES"]
         if name == "test_plugins":
             extra = ["-Wno-pedantic"]  # cic_hmi.c convierte dlsym a punteros a función
-        cmd = ["gcc", *FLAGS, *extra, *[str(ROOT / s) for s in srcs], "-o", str(exe)]
+        libs = ["-lws2_32"] if os.name == "nt" and name in ("test_moip_diag", "moipq") else []
+        if name in ("test_moip_diag", "moipq"):
+            extra = ["-std=gnu99"] if os.name != "nt" else []
+        cmd = ["gcc", *FLAGS, *extra, *[str(ROOT / s) for s in srcs], "-o", str(exe), *libs]
         if subprocess.call(cmd) != 0:
             print(f"BUILD FAIL {name}")
             rc = 1
             continue
+        if name == "moipq":
+            continue
         if subprocess.call([str(exe)], cwd=ROOT) != 0:
             rc = 1
+    if subprocess.call([sys.executable, str(ROOT / 'tests/host/test_moip_fake.py')]) != 0:
+        rc = 1
     if subprocess.call([sys.executable, str(ROOT / 'tests/host/test_gfx_tools.py')]) != 0:
         rc = 1
     if subprocess.call([sys.executable, str(ROOT / 'tests/host/test_gfx_launcher.py')]) != 0:

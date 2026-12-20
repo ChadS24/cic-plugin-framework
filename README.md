@@ -58,6 +58,7 @@ Each plugin has an entry in its BMW section and management lives in Settings (Aj
 | Shared LVGL 8.3.11 | `libcicfw-lvgl8.so.1` on HDD; exportable SDK `out/sdk`, contract and hashes; host/SH4, vehicle pending |
 | Public graphical SDK `include/cicfw/gfx.h` | `libcicfw-gfx.so` without LVGL, exclusive per process, overlay ownership/recovery; 0.8.3: additive `present_rect` and a single staging per VFB; host tests and SH4 build; emulator/car pending |
 | USB installer (`copie_scr.sh`, like AA's) | generic export to `CFWLOGS/`; `CFW/logs_only` exports without installing or rebooting; car **pending** |
+| [MOIP diagnosis](docs/diag-moip.md) (`include/cicfw/diag.h`, `src/diag/moip.c`, `moipq`) | read-only allowlist; host framing tests with JBE bytes from the car and a fake MOIP server; SH4 build. Route via 06/F4 proven in car for JBE (1A80 positive, 22F150 NRC 12); DDE **pending**; not yet exported in runtime/SDK |
 | Car test | **pending** |
 | Android Auto as a native module | pending (`cic-aa-plugin` is not touched) |
 
