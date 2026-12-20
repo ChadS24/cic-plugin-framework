@@ -12,6 +12,8 @@
 #include "runtime/requests.h"
 #include "runtime/log.h"
 #include "runtime/language.h"
+#include "runtime/camguard.h"
+#include "runtime/focus.h"
 
 #include <dlfcn.h>
 #include <sys/sysmgr.h>
@@ -21,6 +23,7 @@
 #include <pthread.h>
 #include <signal.h>
 #include <string.h>
+#include <time.h>
 #include <unistd.h>
 
 int spawnl(int mode, const char *path, const char *arg0, ...);
@@ -35,7 +38,7 @@ int spawnl(int mode, const char *path, const char *arg0, ...);
 #define CF_AUTO_MAX       2u      /* tantos seguidos -> autostart desactivado */
 #define CF_AUTO_STABLE_MS 120000u /* 2 min sin reinicio = arranque estable */
 #define CF_FRAMEWORK_ABI 4u /* 4: shared plugin logging and child capture */
-#define CF_VERSION_TEXT "CFW 0.8.8"
+#define CF_VERSION_TEXT "CFW 0.8.9"
 
 static const char *const kUsbRoots[] = { "/fs/usb0/plugins", "/fs/usb1/plugins" };
 /* Archivo vacío en la raíz del USB: no arrancar módulos native al encender. */
@@ -144,10 +147,102 @@ static int held_by_me(void)
 }
 #define CF_POLL_MS    1000u
 #define CF_POLL_LIMIT 600u /* 10 min */
+#define CF_CAM_TICK_MS 250u
 
 static void rlog(const char *a, const char *b)
 {
     cf_log(NULL, a, b);
+}
+
+/* Camera / PDC guard: while a module owns the screen, the active application is polled; a
+ * parking or camera view hides the overlay and gives it back afterwards (camguard.h). */
+static CfCam g_cam;
+static CfFocus g_focus;   /* what the screen owner was told; lets a key bring the overlay back */
+static int g_cam_state;   /* 0 not tried, 1 armed, -1 off (no row for this HmiMain build) */
+static int g_cam_polling;
+
+static long mono_ms(void)
+{
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return (long)t.tv_sec * 1000L + (long)(t.tv_nsec / 1000000L);
+}
+
+static unsigned long cam_read(unsigned long address)
+{
+    return *(const volatile unsigned long *)address;
+}
+
+static void cam_arm(void)
+{
+    void *self;
+    const CfCamBuild *b = 0;
+    if (g_cam_state)
+        return;
+    g_cam_state = -1;
+    self = dlopen(0, RTLD_NOW);
+    if (self) {
+        void *sym = dlsym(self, "_ZTV22CHmiApplicationManager");
+        if (sym)
+            b = cf_cam_match((unsigned long)sym, cam_read);
+    }
+    if (!b) {
+        rlog("camera guard", "off: no row for this HmiMain build");
+        return;
+    }
+    cf_cam_init(&g_cam, b);
+    g_cam_state = 1;
+    rlog("camera guard", b->profile);
+}
+
+static void cam_poll(void)
+{
+    long now = mono_ms();
+    int app, act;
+    static int last_app = -2;
+    rt_lock();
+    if (g_full < 0 || g_cam_state != 1) {
+        g_cam_polling = 0;
+        if (g_cam_state == 1)
+            cf_cam_init(&g_cam, g_cam.build);
+        rt_unlock();
+        return;
+    }
+    app = cf_cam_app(&g_cam, cam_read);
+    if (app != last_app) {
+        char b[] = "app=??";
+        last_app = app;
+        b[4] = app >= 0 && app < 100 ? (char)('0' + app / 10) : '+';
+        b[5] = app >= 0 && app < 100 ? (char)('0' + app % 10) : '+';
+        rlog("camera guard", b);
+    }
+    act = cf_cam_step(&g_cam, app, now);
+    if (act == CF_CAM_HIDE) {
+        rlog("camera guard", "view on screen: overlay hidden");
+        if (g_cam.vis != 0)
+            cf_mod_event(g_full, CICFW_MOD_EV_VISIBILITY, 0, 0);
+        cf_cam_visibility(&g_cam, 0, now);
+        cf_focus_set(&g_focus, 0);
+    } else if (act == CF_CAM_SHOW) {
+        rlog("camera guard", "view gone: overlay back");
+        g_entering = 0;
+        cf_mod_event(g_full, CICFW_MOD_EV_VISIBILITY, 1, 0);
+        cf_cam_visibility(&g_cam, 1, now);
+        cf_focus_set(&g_focus, 1);
+    }
+    rt_unlock();
+    if (cf_hmi_post(cam_poll, CF_CAM_TICK_MS) != 0) {
+        rt_lock();
+        g_cam_polling = 0;
+        rt_unlock();
+    }
+}
+
+static void cam_start(void)
+{
+    cam_arm();
+    if (g_cam_state == 1 && !g_cam_polling && cf_hmi_post(cam_poll, CF_CAM_TICK_MS) == 0)
+        g_cam_polling = 1;
 }
 
 static void msg(const char *a, const char *b)
@@ -578,6 +673,8 @@ static void mod_enter(int slot)
     g_cur = slot;
     g_menu.page = CF_PAGE_MODULE;
     g_entering = 1;
+    cf_focus_reset(&g_focus);
+    cam_start();
     rlog("enter", held_by_me() ? "pending" : "trigger");
     if (held_by_me())
         g_pending_event = CF_EVENT_TO_TERMINAL;
@@ -590,6 +687,7 @@ static void mod_leave(int slot)
     if (g_full != slot)
         return;
     g_entering = 0;
+    cf_focus_leave(&g_focus);
     /* g_full sigue puesto: el foco de Apps (rt_open) vuelve a la página del módulo. */
     if (held_by_me())
         g_pending_event = CF_EVENT_TO_APPS;
@@ -623,6 +721,8 @@ static int mod_page(int slot, const CicFwHmiPageV1 *p)
     if (!g_native_page) {
         g_full = slot;
         g_native_page = g_entering = 1;
+        cf_focus_reset(&g_focus);
+        cam_start();
         g_pending_event = CF_EVENT_TO_NATIVE;
         rlog("native page", "enter pending");
     }
@@ -812,6 +912,30 @@ static int32_t rt_dispatch(void *context, uint32_t kind, uint32_t id, const void
             rlog("visibility", b);
         }
         rt_lock();
+        if (kind == CICFW_EV_VISIBILITY && g_cam_state == 1) {
+            long now = mono_ms();
+            /* A "visible" inside or right after a camera view is not the user's: cam_poll decides. */
+            if (id && cf_cam_hold(&g_cam, now)) {
+                rt_unlock();
+                rlog("visibility", "held: camera view");
+                return 1;
+            }
+            cf_cam_visibility(&g_cam, id ? 1u : 0u, now);
+        }
+        if (kind == CICFW_EV_VISIBILITY && g_full >= 0)
+            cf_focus_event(&g_focus, id ? 1u : 0u);
+        if (kind == CICFW_EV_KEY && g_full >= 0 &&
+            cf_focus_key(&g_focus, g_cam_state == 1 && cf_cam_hold(&g_cam, mono_ms()))) {
+            /* The terminalUI is in front and sends keys, but its focus event never came back
+             * (phone call): the first key brings the overlay back and is not the module's. */
+            rlog("key", "overlay resumed: visible event missed");
+            g_entering = 0;
+            if (g_cam_state == 1)
+                cf_cam_visibility(&g_cam, 1, mono_ms());
+            r = cf_mod_event(g_full, CICFW_MOD_EV_VISIBILITY, 1, 0);
+            rt_unlock();
+            return r ? r : 1;
+        }
         if (kind == CICFW_EV_VISIBILITY && id)
             g_entering = 0;
         if (g_full>=0)
@@ -825,7 +949,10 @@ static int32_t rt_dispatch(void *context, uint32_t kind, uint32_t id, const void
         rt_lock();
         if (kind == CICFW_EV_DATA_UPDATE && id == 238u) {
             unsigned char b[16];
-            unsigned v = cic_language(b,cf_hmi_parcel_bytes(parcel,b,sizeof b));
+            int bn = cf_hmi_parcel_bytes(parcel,b,sizeof b);
+            unsigned v = 0;
+            if (!cf_hmi_parcel_u32(parcel,&v) || v > 255u)
+                v = cic_language(b,bn);
             if (v && v!=language) {
                 char code[4];
                 code[0]='0'+v/100;
@@ -834,7 +961,17 @@ static int32_t rt_dispatch(void *context, uint32_t kind, uint32_t id, const void
                 code[3]=0;
                 language=v;
                 rlog("mmi.language",code);
-            } else if(!v) rlog("mmi.language","unreadable");
+            } else if(!v) {
+                /* Bytes crudos para ver el formato real (n=tamano del Parcel). */
+                char hx[48]; int k, o = 0, m = bn < 0 ? 0 : (bn > 14 ? 14 : bn);
+                hx[o++] = 'n'; hx[o++] = '0' + (bn < 0 ? 0 : bn % 10); hx[o++] = ':';
+                for (k = 0; k < m; ++k) {
+                    hx[o++] = "0123456789abcdef"[b[k] >> 4];
+                    hx[o++] = "0123456789abcdef"[b[k] & 15];
+                }
+                hx[o] = 0;
+                rlog("mmi.language unreadable",hx);
+            }
         }
         g_page_callback = kind == CICFW_EV_ACTION;
         r = cf_mod_event(g_full >= 0 ? g_full : g_cur, kind, id, parcel);

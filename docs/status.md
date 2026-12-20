@@ -29,6 +29,8 @@ Not exported yet: the diagnosis API is static source, not part of `runtime.so` o
 - Order of focus and physical Back in the car after fullscreen and after a package operation.
 - Hot registration of an app entry without restart; today entries are created by the USB installer and need a reboot.
 - Overlay behaviour with PDC and MENU, and recovery after a renderer crash, in the vehicle.
+- Page visibility event (11/23) registered like the AA plugin's, to recover the overlay after a phone call; AA proved it in the car (2026-12-18), CFW has only a host test of the parser.
+- Camera / PDC guard (`runtime/camguard.c`): active application of `CHmiApplicationManager` (views 11..13) polled every 250 ms while a module owns the screen. Host-tested state machine and SH4 build; the HmiMain build rows are the AA plugin's (car-tested there, not in CFW). On a build without a row the guard stays off and the log says so. Key fallback (`runtime/focus.c`): the first terminalUI key after a focus loss resumes the overlay instead of reaching the module; host-tested only. No close delay: beter AA has none either (its hide is only deferred to the next tick).
 - Rollback of flash plus HDD together is not implemented.
 - Real EFS and CIC shell behaviour of the installer (mounts, `df`, rw remount) is simulated on the host.
 - Third-party plugins are not isolated when `native`.

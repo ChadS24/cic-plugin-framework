@@ -27,3 +27,11 @@ int cf_input_map_focus(const CfInputMapOps *ops,const void *map,unsigned *visibl
     if (!visible || (!value(ops,map,4,16,&v) && !value(ops,map,4,19,&v)) || v>1u) return 0;
     *visible=v; return 1;
 }
+int cf_input_map_visible(const CfInputMapOps *ops,const void *map,unsigned *visible)
+{
+    uint32_t v;
+    /* CAbstractContainer::onContainerVisible: field 23 is a bool (type 19). It is also
+     * emitted when the focus event is withheld (car AA 2026-12-18: phone call). */
+    if (!visible || !value(ops,map,23,19,&v) || v>1u) return 0;
+    *visible=v; return 1;
+}

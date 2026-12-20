@@ -2,13 +2,13 @@
 #include <assert.h>
 #include <string.h>
 #include <stdio.h>
-static unsigned char nodes[14][12+sizeof(void *)],containers[14][8];
-static unsigned types[14],present[14];
+static unsigned char nodes[32][12+sizeof(void *)],containers[32][8];
+static unsigned types[32],present[32];
 static const unsigned char *lookup(const void *m,const unsigned *key,unsigned *hash)
-{ (void)m; *hash=0; return *key<14 && present[*key] ? nodes[*key]:0; }
+{ (void)m; *hash=0; return *key<32 && present[*key] ? nodes[*key]:0; }
 static unsigned type(const void *v)
 {
-    unsigned i; for(i=0;i<14;++i) if(v==nodes[i]+12) return types[i];
+    unsigned i; for(i=0;i<32;++i) if(v==nodes[i]+12) return types[i];
     return 0;
 }
 static void put(unsigned field,unsigned typ,unsigned value)
@@ -32,5 +32,11 @@ int main(void)
     put(4,17,1); assert(cf_input_map_focus(&ops,nodes,&visible)==0);
     put(4,19,8); assert(cf_input_map_focus(&ops,nodes,&visible)==0);
     assert(cf_input_map_focus(&ops,0,&visible)==0);
+    put(23,19,1); assert(cf_input_map_visible(&ops,nodes,&visible)==1 && visible==1);
+    put(23,19,0); assert(cf_input_map_visible(&ops,nodes,&visible)==1 && visible==0);
+    put(23,16,1); assert(cf_input_map_visible(&ops,nodes,&visible)==0);
+    put(23,19,5); assert(cf_input_map_visible(&ops,nodes,&visible)==0);
+    present[23]=0; assert(cf_input_map_visible(&ops,nodes,&visible)==0);
+    assert(cf_input_map_visible(&ops,0,&visible)==0);
     puts("test_input_map OK"); return 0;
 }

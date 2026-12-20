@@ -60,12 +60,24 @@ usbdir() {
  usbdir "${1%/*}" || return 1
  mkdir "$1" 2>/dev/null || [ -d "$1" ]
 }
+# disk_report: espacio libre y uso por carpeta de /mnt/hbdebug (solo informe).
+disk_report() {
+ DR="$1"
+ {
+  echo "== df -k /mnt/hbdebug =="; df -k /mnt/hbdebug 2>&1
+  echo "== du -sk /mnt/hbdebug/* =="; du -sk /mnt/hbdebug/* 2>&1
+  echo "== du -sk $DIR/* $DIR/.slots/* $DIR/apps/* $DIR/logs/* =="
+  du -sk "$DIR"/* "$DIR"/.slots/* "$DIR"/apps/* "$DIR"/logs/* 2>&1
+  echo "== ls -lR $DIR/apps (3 niveles) =="; ls -l "$DIR"/apps "$DIR"/apps/* 2>&1
+ } > "$DR" 2>&1
+}
 export_logs() {
  [ -d "$DIR" ] || return 0
  DEST="$USB/CFWLOGS"
  usbdir "$DEST" || return 1
+ disk_report "$DEST/disk.txt" && echo "LOG_COPIED disk.txt"
  LOG_RESULT=0
- for B in pkg.status autostart.fail; do
+ for B in pkg.status pkg.err autostart.fail; do
   [ -f "$DIR/$B" ] || continue
   copy_log "$DIR/$B" "$DEST/$B" "$B" || LOG_RESULT=1
  done
@@ -172,6 +184,19 @@ backup() {
 # ---- 1. logs CIC -> USB ----
 prog "5 GUARDANDO LOGS / SAVING LOGS"
 export_logs || echo "LOG_EXPORT_INCOMPLETE"
+
+# Limpieza opcional (CFW/clean_space): restos de scripts USB anteriores en /mnt/hbdebug
+# (CicCmd*, CicRecover*, CicMenuDemo*; en el coche ocupaban 135 de 168 MB). No toca cicfw,
+# aap, cicaa, cicdsp*, cictls ni core. El estado antes ya esta en CFWLOGS/disk.txt.
+if [ -f "$PAY/clean_space" ]; then
+ echo "CLEAN_SPACE"
+ for D in /mnt/hbdebug/CicCmd* /mnt/hbdebug/CicRecover* /mnt/hbdebug/CicMenuDemo*; do
+  [ -d "$D" ] || continue
+  rm -rf "$D" && echo "CLEANED $D" || echo "CLEAN_FAIL $D"
+ done
+ flush
+ df -k /mnt/hbdebug 2>&1
+fi
 
 # ---- 3. desinstalar ----
 if [ -f "$PAY/uninstall" ]; then

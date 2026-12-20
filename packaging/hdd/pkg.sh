@@ -36,7 +36,29 @@ install)
     [ -d "$apps" ] || mkdir "$apps" || fail mkdir
     [ -d "$dir" ] || mkdir "$dir" || fail mkdir
     rm -rf "$dir/$ver.tmp"
-    cp -R "$src" "$dir/$ver.tmp" || { rm -rf "$dir/$ver.tmp"; fail copy; }
+    err=$root/pkg.err
+    # Espacio: /mnt/hbdebug es pequeno. Se compara lo que ocupa el origen con lo libre
+    # antes de copiar.
+    need=0
+    for x in $(du -sk "$src" 2>/dev/null); do need=$x; break; done
+    rm -rf "$dir"/*.tmp
+    free=
+    df -k "$root" > "$root/pkg.df" 2>/dev/null
+    while read a b c d e; do
+        case "$d" in *[!0-9]*|"") ;; *) free=$d ;; esac
+    done < "$root/pkg.df"
+    rm -f "$root/pkg.df"
+    if [ -n "$free" ] && [ "$need" -gt "$free" ]; then
+        { echo "need=${need}KB free=${free}KB"; du -sk "$root"/* "$apps"/* 2>&1; } > "$err"
+        fail "no-space need=${need}KB free=${free}KB"
+    fi
+    if ! cp -R "$src" "$dir/$ver.tmp" 2> "$err"; then
+        # Keep the reason: the first stderr line goes into pkg.status, the rest stays in pkg.err.
+        { echo "src=$src"; echo "dst=$dir/$ver.tmp"; ls -ld "$dir" "$dir/$ver.tmp"; } >> "$err" 2>&1
+        read why < "$err"
+        rm -rf "$dir/$ver.tmp"
+        fail "copy: $why"
+    fi
     for f in "$dir/$ver.tmp"/*; do
         [ -f "$f" ] && chmod +x "$f"
     done

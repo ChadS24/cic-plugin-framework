@@ -38,7 +38,19 @@ BACK2, PUSH8, UP9, DOWN10, LEFT11, RIGHT12, CW13, CCW14.
 
 `CICFW_MOD_EV_VISIBILITY=5`: `id=0/1`, argument NULL. The real terminalUI focus
 is forwarded, not a time-based inference. The app yields the overlay when losing focus;
-it does not reassert the layer nor interpret each callback as a toggle. On returning to Apps
+it does not reassert the layer nor interpret each callback as a toggle. Besides the focus event the
+bootstrap registers the page visibility event (11, field 23); only "visible" is forwarded, as `id=1`,
+because the focus event may not come back after a phone call.
+
+Camera and PDC: HmiMain sends no event for them. While a module owns the screen the runtime polls
+the active application (views 11 to 13) every 250 ms, sends `id=0` when a view comes up and `id=1`
+when it is gone, unless the user left meanwhile. A "visible" from the focus path inside or 2 s after
+a view is held back. Only on HmiMain builds listed in `runtime/camguard.c`; elsewhere the module
+gets just the focus events. The module needs no code for it.
+
+If the focus event never comes back (phone call), the first key that reaches the terminalUI while the
+overlay is hidden by focus loss gives the overlay back as `id=1` and is consumed, not delivered as a key.
+It never applies after the camera guard hid the overlay or after the module asked to leave. On returning to Apps
 the runtime also sends hidden and keeps the inherited FOCUS3 event.
 
 The bootstrap optionally resolves the two `addHandlerWithMap`, const lookup and

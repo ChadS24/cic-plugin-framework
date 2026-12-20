@@ -34,6 +34,7 @@ static struct {
     FnPost post;
     FnParcelSize psize;
     FnParcelAt pat;
+    int (*u32)(const void *, unsigned *);
     char *vt_wstr;
 } H;
 
@@ -100,6 +101,7 @@ int cf_hmi_init(void *native_app)
     H.post = (FnPost)dlsym(self, "_ZN3bmw9PluginApp4postEPNS_8RunnableEj"); /* opcional */
     H.psize = (FnParcelSize)dlsym(self, "_ZNK3bmw6Parcel4sizeEv");
     H.pat = (FnParcelAt)dlsym(self, "_ZN3bmw6ParcelixEj");
+    H.u32 = (int (*)(const void *, unsigned *))dlsym(self, "_ZNK3bmw6Parcel10readUInt32ERj"); /* opcional */
     H.vt_wstr = (char *)dlsym(self, "_ZTVN3bmw7Variant15ObjectContainerINS_11BasicStringItEEEE");
     if (!H.nw || !H.map_ctor || !H.map_idx || !H.map_clear || !H.wstr || !H.wstr_dtor ||
         !H.table_ctor || !H.upd_table || !H.upd_wstr || !H.trigger || !H.psize ||
@@ -226,6 +228,11 @@ int cf_hmi_parcel_row(const void *parcel)
         b[i] = H.pat((void *)parcel, i);
     return (int)(((unsigned)*b[2] << 24) | ((unsigned)*b[3] << 16) |
                  ((unsigned)*b[4] << 8) | (unsigned)*b[5]);
+}
+
+int cf_hmi_parcel_u32(const void *parcel, unsigned *v)
+{
+    return H.u32 && parcel && v && H.u32(parcel, v) ? 1 : 0;
 }
 
 int cf_hmi_parcel_bytes(const void *parcel, unsigned char *buf, unsigned cap)

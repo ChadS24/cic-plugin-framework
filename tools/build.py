@@ -33,7 +33,7 @@ PROVIDERS = {
 }
 RUNTIME_SOURCES = ['src/runtime/runtime.c', 'src/runtime/cic_hmi.c', 'src/runtime/menu.c',
                    'src/runtime/catalog.c', 'src/runtime/plugin_ini.c', 'src/runtime/modules.c',
-                   'src/runtime/requests.c', 'src/runtime/log.c']
+                   'src/runtime/requests.c', 'src/runtime/log.c', 'src/runtime/camguard.c', 'src/runtime/focus.c']
 CFLAGS = ['-m4', '-ml', '-fPIC', '-Os', '-I' + str(ROOT / 'include'), '-I' + str(ROOT / 'src')]
 CXXFLAGS = CFLAGS + ['-fno-exceptions', '-fno-rtti', '-fcheck-new']
 
@@ -186,6 +186,7 @@ def stage_usb(pkg, cfwtool):
         'CFW ' + ver + ': extraer todo en la raiz de un USB FAT32.\r\n'
         'Insertar con el CIC ya arrancado. Informe: CFWINSTALL.TXT. Reinicia solo si cambia algo.\r\n'
         'Desinstalar: crear un archivo vacio CFW/uninstall (y CFW/uninstall_apps para borrar apps).\r\n'
+        'Liberar espacio en /mnt/hbdebug: crear un archivo vacio CFW/clean_space (borra restos CicCmd*).\r\n'
         'Plugins: carpeta plugins/; se instalan desde Ajustes / Settings > CFW.\r\n'
         'Cada plugin tiene su entrada en la seccion de plugin.ini (menu=); volver a\r\n'
         'insertar este USB tras instalar uno nuevo para crear su entrada (max. 4).\r\n'

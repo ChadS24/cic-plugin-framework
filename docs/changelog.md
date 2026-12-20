@@ -21,6 +21,7 @@ The version comes from `CF_VERSION_TEXT` in [runtime.c](../src/runtime/runtime.c
 | 0.8.6 | 4 | | per-section entries: **Settings > CFW**, installer-generated `R00..R03` from `menu=`, `routes.ini`; no Apps container |
 | 0.8.7 | 4 | | follows the CIC language (RHMI model 238); bilingual installer |
 | 0.8.8 | 4 | `479dbb5` | lean production installer: no example apps, no shared LVGL/UI in the USB (existing copies preserved on upgrade) |
+| Unreleased | 4 | | bootstrap also registers the page visibility event (event 11, field 23) on the terminal and native states; "visible" is forwarded as `CICFW_EV_VISIBILITY` 1 so the overlay comes back when the focus event is withheld (phone call); camera/PDC guard in the runtime (`camguard`): while a module owns the screen the active application is polled every 250 ms, views 11..13 hide the overlay and return it afterwards, "visible" events are held during and 2 s after the view. a key reaching the terminalUI while the overlay was hidden by a focus event (never by the camera guard or the module leaving) brings it back and is consumed (`focus`). Host tests and SH4 build only |
 
 Versions 0.8.1 and 0.8.2 do not appear in the history of the constant. To reproduce the comparison:
 

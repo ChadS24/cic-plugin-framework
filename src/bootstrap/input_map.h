@@ -10,6 +10,8 @@ typedef struct CfInputMapOps {
 } CfInputMapOps;
 int cf_input_map_key(const CfInputMapOps *,const void *,CicFwKeyEventV1 *);
 int cf_input_map_focus(const CfInputMapOps *,const void *,unsigned *);
+/* Event 11, field 23 (bool): page became visible (1) or hidden (0). */
+int cf_input_map_visible(const CfInputMapOps *,const void *,unsigned *);
 #ifdef __cplusplus
 }
 #endif

@@ -178,6 +178,15 @@ static bool on_focus_map(void *,const void *map)
     if (!cf_input_map_focus(&g_input_ops,map,&visible)) return false;
     return cicfw_loader_dispatch(&g_loader,CICFW_EV_VISIBILITY,visible,0)!=0;
 }
+/* Page visibility (event 11, field 23). Only "visible" is forwarded: it recovers the overlay
+ * when the focus event never comes back (phone call, B1107), while a hidden notice may
+ * precede the real focus loss and must not close the overlay by itself. */
+static bool on_visible_map(void *,const void *map)
+{
+    unsigned visible;
+    if (!cf_input_map_visible(&g_input_ops,map,&visible) || !visible) return false;
+    return cicfw_loader_dispatch(&g_loader,CICFW_EV_VISIBILITY,1,0)!=0;
+}
 static void register_input(bmw::PluginApp *app)
 {
     void *self=dlopen(0,2),*a,*b,*l,*t;
@@ -197,6 +206,8 @@ static void register_input(bmw::PluginApp *app)
     h.object=app; h.stub=on_key_map; add(app,CF_ACTION_TERMINAL,h);
     h.stub=on_focus_map; focus(app,CF_STATE_TERMINAL,CF_EVENT_FOCUS,h);
     focus(app,CF_STATE_NATIVE,CF_EVENT_FOCUS,h);
+    h.stub=on_visible_map; focus(app,CF_STATE_TERMINAL,CF_EVENT_VISIBLE,h);
+    focus(app,CF_STATE_NATIVE,CF_EVENT_VISIBLE,h);
     g_input_caps=CICFW_HOST_CAP_KEY|CICFW_HOST_CAP_VISIBILITY|CICFW_HOST_CAP_HMI_PAGE;
 }
 
