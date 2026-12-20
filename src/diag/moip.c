@@ -60,7 +60,10 @@ int cicfw_diag_allowed(const unsigned char *r, unsigned n)
         return n >= 2 && (r[1] == 0x01 || r[1] == 0x02 || r[1] == 0x04 ||
                           r[1] == 0x06 || r[1] == 0x0a);
     case 0x3e: return n == 2 && (r[1] == 0x00 || r[1] == 0x80 || r[1] == 0x01 || r[1] == 0x02);
-    case 0x2c:                                /* dynamic DID, ECU RAM only */
+    case 0x2c:
+        /* KWP DDE live values: 2C 10 <id16>... -> 6C 10 <data> (read only). */
+        if (n >= 4 && r[1] == 0x10) return (n - 2u) % 2u == 0 && n <= 2u + 2u * 16u;
+        /* UDS dynamic DID, ECU RAM only. */
         if (n < 4 || (r[2] != 0xf2 && r[2] != 0xf3)) return 0;
         if (r[1] == 0x03) return n == 4;      /* clear */
         if (r[1] == 0x01) return n >= 8 && (n - 4u) % 4u == 0; /* define by DID */
