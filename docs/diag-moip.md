@@ -10,7 +10,8 @@ Transport for querying ECUs from the CIC through its own MOIP service
 | 2026-12-20 | MOIP-IOC-USB 1.6 | JBE `00` | `1A80` -> `5A80...` (18 bytes, ~1.8 s); `22F150` -> `7F2212` |
 | 2026-12-20 | MOIP-IOC-USB 1.7 | DDE `12` | no reply (1A80, 22 s) |
 | 2026-12-20 | 1.8 (`moipq`) | JBE `00`, CAS `40`, KOMBI `60` | `1A80` positive in 49/82/162 ms; `22F150` NRC 12; two requests per session OK |
-| 2026-12-20 | 1.8 (`moipq`) | DDE `12` (x2), EGS `18`, DSC `29` | timeout 3 s on both requests: PT-CAN not reached |
+| 2026-12-20 | 1.8 (`moipq`) | DDE `12` (x2), EGS `18`, DSC `29` | timeout 3 s on both requests: PT-CAN not reached with F4 |
+| 2026-12-20 | 1.10 (`moipq -t`) | DDE `12` | **F7 and FA reach it**: `1A80` positive (~100 ms), `22F150` NRC 12 (DDE is KWP). EF/EE/EC/DF: no reply even from JBE. Default tester is now F7 |
 
 ## Protocol
 

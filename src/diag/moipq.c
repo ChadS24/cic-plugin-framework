@@ -41,7 +41,7 @@ int main(int argc, char **argv)
 {
     CicFwMoip m;
     CicFwDiagFrame reply;
-    unsigned char req[128], ecu[1], tester[1] = {0xf4};
+    unsigned char req[128], ecu[1], tester[1] = {CICFW_DIAG_TESTER};
     unsigned port = 0, nrc;
     int i = 1, rc = 3, r, n, opened;
     cicfw_u32 t0;

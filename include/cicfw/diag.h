@@ -18,7 +18,7 @@ extern "C" {
 #endif
 
 #define CICFW_DIAG_MAX 512u
-#define CICFW_DIAG_TESTER 0xf4u
+#define CICFW_DIAG_TESTER 0xf7u  /* F7/FA reach PT-CAN (DDE); F4 only K-CAN (car 2026-12-20) */
 #define CICFW_MOIP_PORT 10200u
 
 typedef unsigned int cicfw_u32;
