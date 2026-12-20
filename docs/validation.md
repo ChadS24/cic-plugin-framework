@@ -89,3 +89,11 @@ When switching from Ajustes CFW to the independent Demo native entry in the Mult
 The control profile generated with `python tools/build_routes_lab.py --control` showed Ajustes CFW, Demo native and Demo exec as sibling entries in CD/Multimedia, without Apps. On IDEmu cold boot, CFS.so, R00.so, R01.so and a single routes.so were verified as loaded before entering Ajustes. The initial absence of `/tmp/cfw-exec-demo.ok` was confirmed. After selecting Demo exec, turning one position up and pressing Abrir Demo exec (Open Demo exec), Lanzamiento solicitado (Launch requested) appeared and `cat /tmp/cfw-exec-demo.ok` returned `Demo exec OK`. This last step demonstrates execution of the SH4 binary. The launch label alone only indicates that the shell accepted the request.
 
 The host suite passed with the Abrir access in the options of the installed app, including minimum version validation. The four generator tests passed with both ZIPs, the mapping of Apps to Multimedia and the two plugin classes. This image does not prove the creation of new BMW entries on the fly nor the startup of a module with autostart=1.
+
+## 0.8.7 language
+
+Open Settings > CFW and N57 Monitor with the CIC set to Spanish, then English. Check mmi.language in the log (004 for Spanish) and verify Back, management, status and the native plugin page. Before RHMI is available, the installer displays both languages. Vehicle validation pending.
+
+## 0.8.8 production packaging
+
+The USB allowlist excludes example apps and shared LVGL/UI. Check both clean installation and upgrade with existing libraries. Verify N57 overlay startup, focus changes, Back and restoration of the native display on hardware. Host tests use simulated mounts and reboot.

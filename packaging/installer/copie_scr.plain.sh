@@ -105,9 +105,9 @@ splash_end() {
  SPLPID=
 }
 # Cualquier salida con error se muestra en pantalla.
-trap 'RC=$?; if [ "$RC" != 0 ]; then prog "ERR ERROR $RC - VER CFWINSTALL.TXT"; fi; splash_end; flush' EXIT
+trap 'RC=$?; if [ "$RC" != 0 ]; then prog "ERR ERROR $RC - VER / SEE CFWINSTALL.TXT"; fi; splash_end; flush' EXIT
 date 2>/dev/null
-prog "2 INICIANDO"
+prog "2 INICIANDO / STARTING"
 rm -f "$SPLOWN"
 if [ -f "$PAY/cfwsplash" ]; then
  cp "$PAY/cfwsplash" "$SPL" && chmod 755 "$SPL" && {
@@ -170,13 +170,13 @@ backup() {
 }
 
 # ---- 1. logs CIC -> USB ----
-prog "5 GUARDANDO LOGS"
+prog "5 GUARDANDO LOGS / SAVING LOGS"
 export_logs || echo "LOG_EXPORT_INCOMPLETE"
 
 # ---- 3. desinstalar ----
 if [ -f "$PAY/uninstall" ]; then
  echo "UNINSTALL"
- prog "30 DESINSTALANDO"
+ prog "30 DESINSTALANDO / UNINSTALLING"
  if [ -d "$TARGET" ]; then
   backup || { echo BACKUP_FAILED_NO_CHANGE; flush; exit 84; }
   rw || { echo REMOUNT_RW_FAIL_NO_CHANGE; flush; exit 85; }
@@ -209,15 +209,15 @@ if [ -f "$PAY/uninstall" ]; then
  fi
  flush
  if [ "$CHANGED" = 1 ]; then
-  echo "UNINSTALLED_REBOOTING"; prog "100 DESINSTALADO - REINICIANDO CIC"; splash_end; flush; "$V" sysreboot
+  echo "UNINSTALLED_REBOOTING"; prog "100 DESINSTALADO - REINICIANDO CIC / REMOVED - RESTARTING CIC"; splash_end; flush; "$V" sysreboot
  else
-  echo "NOTHING_TO_UNINSTALL"; prog "100 NADA QUE DESINSTALAR"
+  echo "NOTHING_TO_UNINSTALL"; prog "100 NADA QUE DESINSTALAR / NOTHING TO REMOVE"
  fi
  exit 0
 fi
 
 # ---- 2a. HDD ----
-prog "20 INSTALANDO RUNTIME"
+prog "20 INSTALANDO RUNTIME / INSTALLING RUNTIME"
 mkdir -p "$DIR" "$DIR/data" "$DIR/logs" || { echo NO_HDD_DIR; flush; exit 82; }
 # pkg.lock de un pkg.sh cortado (reinicio/apagado a mitad): el menu queda "ocupado"
 # para siempre y no ofrece instalar (car 2026-12-13: lock del 10-12). El instalador
@@ -228,13 +228,11 @@ if [ -f "$DIR/pkg.lock" ]; then
 fi
 inst "$PAY/runtime.so" "$DIR/runtime.so" 644 || { flush; exit 82; }
 inst "$PAY/libcicfw-gfx.so" "$DIR/libcicfw-gfx.so" 644 || { flush; exit 82; }
-inst "$PAY/libcicfw-lvgl8.so.1" "$DIR/libcicfw-lvgl8.so.1" 644 || { flush; exit 82; }
-inst "$PAY/libcicfw-ui.so.1" "$DIR/libcicfw-ui.so.1" 644 || { flush; exit 82; }
 inst "$PAY/LVGL-LICENCE.txt" "$DIR/LVGL-LICENCE.txt" 644 || { flush; exit 82; }
 inst "$PAY/pkg.sh" "$DIR/pkg.sh" 755 || { flush; exit 82; }
 
 # ---- 2b. flash ----
-prog "50 INSTALANDO PLUGIN CFW"
+prog "50 INSTALANDO PLUGIN CFW / INSTALLING CFW PLUGIN"
 PCHG=0
 for S in so xml manifest; do "$V" verify "$TARGET/CFW.$S" "$PAY/CFW.$S" || PCHG=1; done
 if [ "$PCHG" = 1 ]; then
@@ -270,7 +268,7 @@ fi
 # ---- 2d. entradas por plugin (R00..R03) ----
 # Una entrada BMW por app, en la sección de su plugin.ini (menu=; Apps o vacío =
 # Multimedia). Fuentes: apps del HDD y USB plugins/. Sin sed en el CIC: cfwtool tmpl.
-prog "70 ENTRADAS DE APPS"
+prog "70 ENTRADAS DE APPS / APP ENTRIES"
 WANT="$DIR/.slots"  # /tmp has no directories on the CIC (mkdir: Function not implemented)
 rm -rf "$WANT"; mkdir "$WANT" || { echo NO_TMP_SLOTS; flush; exit 88; }
 : > "$WANT/routes.ini"
@@ -356,7 +354,7 @@ else
 fi
 inst "$WANT/routes.ini" "$DIR/routes.ini" 644 || echo ROUTES_WRITE_FAILED
 
-prog "85 COMPROBANDO"
+prog "85 COMPROBANDO / CHECKING"
 # ---- 2c. HmiMain alternativo en /mnt/hbuser (lee manifiestos de su propio ro) ----
 for ALT in "$HBUSER"/*/ro/Plugins; do
  [ -d "$ALT" ] || continue
@@ -375,13 +373,13 @@ ls -l "$TARGET" "$DIR"
 flush
 if [ "$CHANGED" = 1 ]; then
  echo "INSTALLED_REBOOTING"
- prog "100 HECHO - REINICIANDO CIC"
+ prog "100 HECHO - REINICIANDO CIC / DONE - RESTARTING CIC"
  splash_end
  flush
  "$V" sysreboot
 else
  echo "UP_TO_DATE_NO_REBOOT"
- prog "100 YA ESTABA ACTUALIZADO"
+ prog "100 YA ESTABA ACTUALIZADO / ALREADY UP TO DATE"
 fi
 flush
 exit 0

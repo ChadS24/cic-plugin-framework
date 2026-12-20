@@ -67,18 +67,23 @@ static void input_capabilities(void)
 static const char *fallback_text(CicFwStatus rc)
 {
     switch (rc) {
-    case CICFW_UNAVAILABLE:  return "Runtime no disponible en HDD";
-    case CICFW_INCOMPATIBLE: return "Runtime incompatible: reiniciar tras actualizar";
-    case CICFW_INVALID:      return "Runtime inválido: reiniciar tras actualizar";
-    default:                 return "Error al iniciar runtime";
+    case CICFW_UNAVAILABLE:  return "Runtime unavailable on HDD";
+    case CICFW_INCOMPATIBLE: return "Incompatible runtime: restart after updating";
+    case CICFW_INVALID:      return "Invalid runtime: restart after updating";
+    default:                 return "Runtime startup failed";
     }
 }
 
+typedef void (*ActivateData)(bmw::PluginApp *, unsigned, bool);
+static ActivateData activate_data;
 static bool on_open(void *obj, const bmw::Parcel &)
 {
     bmw::PluginApp *app = static_cast<bmw::PluginApp *>(obj);
     CicFwStatus rc = cicfw_loader_open(&g_loader, CF_RUNTIME_PATH);
-    if (rc == CICFW_OK) input_capabilities();
+    if (rc == CICFW_OK) {
+        input_capabilities();
+        if (activate_data) activate_data(app, 238u, true);
+    }
 #ifdef CF_ROUTES
     if (rc != CICFW_OK)
         app->updateModel(CF_MODEL_STATUS, fallback_text(rc));
@@ -215,6 +220,8 @@ static void register_trampolines(bmw::PluginApp *app)
     void *sym = self ? dlsym(self, kAddDataUpdate) : 0;
     if (!sym)
         return;
+    void *activate = dlsym(self, "_ZN3bmw9PluginApp18activateDataUpdateEjb");
+    __builtin_memcpy(&activate_data, &activate, sizeof activate_data);
     AddDataUpdateHandler add;
     __builtin_memcpy(&add, &sym, sizeof add); /* gcc 3.3 prohíbe el cast directo */
     for (i = 0; i < CF_DATA_COUNT; ++i) {

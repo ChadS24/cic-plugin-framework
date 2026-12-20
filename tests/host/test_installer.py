@@ -39,7 +39,6 @@ class InstallerTests(unittest.TestCase):
         pay.mkdir(parents=True)
         for n, data in (('CFW.so', b'so1'), ('CFW.xml', b'<x/>'), ('CFW.manifest', b'<m/>'),
                         ('runtime.so', b'rt1'), ('libcicfw-gfx.so', b'gfx1'),
-                        ('libcicfw-lvgl8.so.1', b'lvgl1'), ('libcicfw-ui.so.1', b'ui1'),
                         ('LVGL-LICENCE.txt', b'MIT'),
                         ('pkg.sh', b'#!/bin/sh\n')):
             (pay / n).write_bytes(data)
@@ -85,8 +84,8 @@ class InstallerTests(unittest.TestCase):
         self.assertEqual((self.flash / 'CFW.so').read_bytes(), b'so1')
         self.assertEqual((self.hdd / 'runtime.so').read_bytes(), b'rt1')
         self.assertEqual((self.hdd / 'libcicfw-gfx.so').read_bytes(), b'gfx1')
-        self.assertEqual((self.hdd / 'libcicfw-lvgl8.so.1').read_bytes(), b'lvgl1')
-        self.assertEqual((self.hdd / 'libcicfw-ui.so.1').read_bytes(), b'ui1')
+        self.assertFalse((self.hdd / 'libcicfw-lvgl8.so.1').exists())
+        self.assertFalse((self.hdd / 'libcicfw-ui.so.1').exists())
         self.assertTrue((self.hdd / 'data').is_dir())
         self.assertTrue((self.alt / 'CFW/CFW.xml').is_file())
         self.assertFalse((self.alt / 'CFW/CFW.so').exists())
@@ -96,6 +95,15 @@ class InstallerTests(unittest.TestCase):
         self.assertIn('PLUGIN_SAME', log)
         self.assertIn('UP_TO_DATE_NO_REBOOT', log)
         self.assertNotIn('sysreboot', log)
+
+    def test_upgrade_preserves_legacy_ui(self):
+        self.hdd.mkdir(parents=True,exist_ok=True)
+        for name in ('libcicfw-lvgl8.so.1','libcicfw-ui.so.1'):
+            (self.hdd/name).write_bytes(b'legacy')
+        rc,log=self.run_installer()
+        self.assertEqual(rc,0,log)
+        for name in ('libcicfw-lvgl8.so.1','libcicfw-ui.so.1'):
+            self.assertEqual((self.hdd/name).read_bytes(),b'legacy')
 
     def test_no_directories_under_tmp(self):
         # Car 2026-12-13: "mkdir: /tmp/cfwslots: Function not implemented".
@@ -261,7 +269,7 @@ class InstallerTests(unittest.TestCase):
         self.assertIn('SPLASH_STARTED', log)
         slog = (self.t / 'splash.log').read_text()
         self.assertIn('args --progress', slog)
-        self.assertIn('p 100 HECHO - REINICIANDO CIC', slog)
+        self.assertIn('p 100 HECHO - REINICIANDO CIC / DONE - RESTARTING CIC', slog)
         self.assertNotIn('restore', slog)
 
     def test_splash_error_and_restore(self):

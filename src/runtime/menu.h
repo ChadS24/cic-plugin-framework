@@ -47,6 +47,7 @@ typedef struct CfMenu {
     int nusb;                  /* -1: sin USB con /plugins */
     unsigned framework_abi;
     int busy;                  /* operación pkg en curso */
+    int english;
     int restart;               /* native nuevo/actualizado desde el arranque */
 } CfMenu;
 

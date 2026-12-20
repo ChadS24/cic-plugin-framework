@@ -244,3 +244,14 @@ publishes the generic capabilities; it does not incorporate diagnosis or engine 
 - [x] Generate [BMW routes](../../hmi-routes.md) with Apps, installation manager in Settings and entries by ID sharing the runtime. Check navigation and commands on host.
 - [x] Replace Apps in the laboratory with direct native and exec entries. Keep autostart through CFS and alternative access in management.
 - [ ] Validate access from the enabled Settings and VehicleInformation destinations and write operations with a test HDD.
+
+## 0.8.7 language
+
+- [x] Activate model 238 for each opened route and localize menu rows and runtime status.
+- [ ] Verify language updates and fallback on the CIC.
+
+## 0.8.8 production packaging
+
+- [x] Exclude demo plugins and shared UI libraries. Preserve previous libraries on upgrade.
+- [x] Check the production inventory and installer in host tests.
+- [ ] Verify a clean install and upgrade in the vehicle.

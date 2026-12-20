@@ -11,6 +11,7 @@
 #include "runtime/modules.h"
 #include "runtime/requests.h"
 #include "runtime/log.h"
+#include "runtime/language.h"
 
 #include <dlfcn.h>
 #include <sys/sysmgr.h>
@@ -34,7 +35,7 @@ int spawnl(int mode, const char *path, const char *arg0, ...);
 #define CF_AUTO_MAX       2u      /* tantos seguidos -> autostart desactivado */
 #define CF_AUTO_STABLE_MS 120000u /* 2 min sin reinicio = arranque estable */
 #define CF_FRAMEWORK_ABI 4u /* 4: shared plugin logging and child capture */
-#define CF_VERSION_TEXT "CFW 0.8.6"
+#define CF_VERSION_TEXT "CFW 0.8.8"
 
 static const char *const kUsbRoots[] = { "/fs/usb0/plugins", "/fs/usb1/plugins" };
 /* Archivo vacío en la raíz del USB: no arrancar módulos native al encender. */
@@ -46,6 +47,7 @@ static CfEntry g_inst[CF_MAX_ENTRIES];
 static CfEntry g_usb[CF_MAX_ENTRIES];
 static char g_usb_root[CF_PATH_MAX];
 static CfMenu g_menu;
+static unsigned language;
 #ifdef CF_ROUTES
 #include "bootstrap/routes.h"
 void cf_hmi_bind(void *);
@@ -336,11 +338,46 @@ static void scan(void)
     cf_menu_fix(&g_menu);
 }
 
+static void english_status(char *label,unsigned cap)
+{
+    static const char *const pairs[][2]={
+        {"Sin USB de aplicaciones","No app USB detected"},
+        {"USB de aplicaciones detectado","App USB detected"},
+        {"reinicio pendiente: ","Restart required: "},
+        {"requiere actualizar la app: ","App update required: "},
+        {"no se pudo cargar: ","Could not load: "},
+        {"ya en marcha: ","Already running: "},
+        {"no se pudo lanzar: ","Could not launch: "},
+        {"Lanzamiento solicitado: ","Launch requested: "},
+        {"requiere actualizar CFW: ","CFW update required: "},
+        {"no se pudo lanzar pkg.sh","Could not start pkg.sh"},
+        {"Operación anterior interrumpida: vuelve a intentarlo","Previous operation interrupted. Try again."},
+        {"Instalación de CFW incompleta: vuelve a insertar el USB","Incomplete CFW installation. Reinsert USB."},
+        {CF_AUTO_BLOCKED_TEXT,"Autostart disabled after failures. Update or reinstall the app."}
+    };
+    unsigned i;
+    for(i=0;i<sizeof pairs/sizeof pairs[0];++i){
+        unsigned n=strlen(pairs[i][0]), len=strlen(pairs[i][1]);
+        if(!strncmp(label,pairs[i][0],n)){
+            unsigned tail=strlen(label+n);
+            if(tail>=cap-len)tail=cap-len-1;
+            memmove(label+len,label+n,tail);
+            memcpy(label,pairs[i][1],len);
+            label[len+tail]=0;
+            break;
+        }
+    }
+}
+
 static void render(void)
 {
     char label[128];
-    int n = g_menu.page == CF_PAGE_MODULE ? cf_mod_rows(g_cur, g_rows, CF_ROWS_MAX)
+    int n;
+    g_menu.english = language != 4;
+    n = g_menu.page == CF_PAGE_MODULE ? cf_mod_rows(g_cur, g_rows, CF_ROWS_MAX)
                                           : cf_menu_rows(&g_menu, g_rows, CF_ROWS_MAX);
+    if (g_menu.english && g_menu.page == CF_PAGE_MODULE && n && !strcmp(g_rows[n-1],CF_BACK_TEXT))
+        strcpy(g_rows[n-1],"« Back");
     cf_hmi_set_rows(CF_MODEL_APPLIST, g_rows, n);
     /* Etiqueta vacía salvo mensaje de la última acción. */
     label[0] = 0;
@@ -349,6 +386,7 @@ static void render(void)
     if (!label[0] && g_menu.target && !strcmp(g_menu.target, "@settings"))
         strcpy(label, g_menu.nusb < 0 ? "Sin USB de aplicaciones" : "USB de aplicaciones detectado");
 #endif
+    if(g_menu.english)english_status(label,sizeof label);
     cf_hmi_set_text(CF_MODEL_STATUS, label);
 }
 
@@ -785,13 +823,26 @@ static int32_t rt_dispatch(void *context, uint32_t kind, uint32_t id, const void
         /* Teclas del terminalUI (112) y demás IDs reservados: al módulo en pantalla. */
         int32_t r;
         rt_lock();
+        if (kind == CICFW_EV_DATA_UPDATE && id == 238u) {
+            unsigned char b[16];
+            unsigned v = cic_language(b,cf_hmi_parcel_bytes(parcel,b,sizeof b));
+            if (v && v!=language) {
+                char code[4];
+                code[0]='0'+v/100;
+                code[1]='0'+(v/10)%10;
+                code[2]='0'+v%10;
+                code[3]=0;
+                language=v;
+                rlog("mmi.language",code);
+            } else if(!v) rlog("mmi.language","unreadable");
+        }
         g_page_callback = kind == CICFW_EV_ACTION;
         r = cf_mod_event(g_full >= 0 ? g_full : g_cur, kind, id, parcel);
         g_page_callback = 0;
-        if (g_menu.page == CF_PAGE_MODULE)
+        if (g_menu.page == CF_PAGE_MODULE || (kind == CICFW_EV_DATA_UPDATE && id == 238u))
             render();
         rt_unlock();
-        return r;
+        return kind == CICFW_EV_DATA_UPDATE && id == 238u ? 1 : r;
     }
     rt_lock();
     if (g_menu.page == CF_PAGE_MODULE) {

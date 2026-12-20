@@ -51,7 +51,7 @@ int cf_splash_init(CfSplash *s, int w, int h, CfGfxPresent present, void *user)
     lv_obj_clean(screen);
     s->base.bar = s->base.label = 0;
     s->title = label_(screen, "CIC PLUGIN FRAMEWORK", h / 5, &lv_font_montserrat_28);
-    label_(screen, "Instalando - no apagar el coche", h / 5 + 44, &lv_font_montserrat_14);
+    label_(screen, "No apagar el coche / Do not switch off the car", h / 5 + 44, &lv_font_montserrat_14);
     s->bar = lv_bar_create(screen);
     lv_obj_set_size(s->bar, w * 3 / 4, h / 16);
     lv_obj_align(s->bar, LV_ALIGN_TOP_MID, 0, h / 2);
@@ -61,7 +61,7 @@ int cf_splash_init(CfSplash *s, int w, int h, CfGfxPresent present, void *user)
     lv_obj_set_style_bg_opa(s->bar, LV_OPA_COVER, LV_PART_INDICATOR);
     lv_bar_set_range(s->bar, 0, 100);
     s->label_y = h / 2 + h / 12;
-    s->label = label_(screen, "INICIANDO", s->label_y, &lv_font_montserrat_14);
+    s->label = label_(screen, "INICIANDO / STARTING", s->label_y, &lv_font_montserrat_14);
     return 0;
 }
 

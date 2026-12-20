@@ -24,9 +24,9 @@ It requires no phone, PC or external server during operation.
 
 [Guide to the variant without Apps](docs/hmi-routes.md) · [Tests and limits](docs/validation.md) · [History](docs/history.md)
 
-Each plugin has an entry in its BMW section and management lives in Settings (Ajustes CFW). In IDEmu, both plugin classes were verified with the lab ZIP (`tools/build_routes_lab.py`). Since 0.8.6 the normal USB package works the same way: the installer creates the entries from `menu=` in each `plugin.ini` (max. 4). Not yet tested in IDEmu or the car.
+Each plugin has an entry in its BMW section and management lives in Settings > CFW. In IDEmu, both plugin classes were verified with the lab ZIP (`tools/build_routes_lab.py`). Since 0.8.6 the normal USB package works the same way: the installer creates the entries from `menu=` in each `plugin.ini` (max. 4). Not yet tested in IDEmu or the car.
 
-## CFW 0.8.5 guide
+## Guides
 
 [Lab of independent XMLs in IDEmu](docs/hmi-lab.md). Two BMW instances verified at boot. Hot registration pending.
 
@@ -36,41 +36,34 @@ Each plugin has an entry in its BMW section and management lives in Settings (Aj
 - [SH4 evidence and plan for an independent XML per plugin](docs/abi/hmi-plugin-resources.md)
 - [Build, installation, testing, logs and recovery](docs/hmi-validation.md)
 
-## Status (2026-12-13)
+## Status (0.8.8)
 
 | Part | Status |
 |---|---|
-| [Menu layout](docs/hmi-routes.md) | 0.8.6 normal USB package: Apps removed; Ajustes CFW in Settings; the USB installer creates up to 4 entries (R00..R03) in each plugin's BMW section (`menu=`). Host installer tests and SH4 build; IDEmu and car **pending** |
+| Language | RHMI model 238 (mmi.language) on open. Spanish for 4, English otherwise. Bilingual installer before RHMI starts. Host tested, vehicle pending. |
+| [Menu layout](docs/hmi-routes.md) | 0.8.8 production USB: Settings > CFW; the USB installer creates up to 4 entries (R00..R03) in each plugin's BMW section (`menu=`). Host installer tests and SH4 build; IDEmu and car **pending** |
 | [Icons](docs/cic-resources.md) and [BMW components](docs/cic-components.md) | Local gallery, 2,821 IDs and 45 generation rules |
 | [Lab player](docs/player-lab.md) | Separate build for IDEmu. BMW controls and simulated tracks |
 | HLA and HLB lab | Independent loading and actions in IDEmu with external XML in RAM. Separate build only |
 | Design, contracts, plan | written; see "Reading" |
 | Bootstrap -> runtime contract (`include/cicfw/runtime.h`) | implemented, not frozen |
 | Portable loader (`src/bootstrap/loader.c`) | host tests and retry/native loading in emulated QNX OK; car pending |
-| Bootstrap `CFW.so` + `CFW.xml` + `CFW.manifest` | ELF/XML checks OK; 0.8.6: Ajustes CFW in Settings plus generic app entries `R00`..`R03.so` (target from manifest name); up to 0.8.5 the Apps screen loaded the runtime on focus in emulator |
+| Bootstrap `CFW.so` + `CFW.xml` + `CFW.manifest` | ELF/XML checks OK; 0.8.8: CFW in Settings plus generic app entries `R00`..`R03.so` (target from manifest name); up to 0.8.5 the Apps screen loaded the runtime on focus in emulator |
 | Trampolines of reserved IDs (actions 110-117, data 230-243) | compiles; no car test |
-| Runtime `runtime.so` (CFW 0.8.6, framework ABI 4) | Ajustes CFW / Gestionar (Manage) / Opciones (Options) menu and one entry per app (`routes.ini`); SDK4 centralizes the framework's and each plugin's log |
+| Runtime `runtime.so` (CFW 0.8.8, framework ABI 4) | CFW / Gestionar (Manage) / Opciones (Options) menu and one entry per app (`routes.ini`); SDK4 centralizes the framework's and each plugin's log |
 | Plugins from USB (`plugin.ini`, `pkg.sh`) | install, repaint when finished and open the LVGL demo in emulator; robust deletion and `« Volver` host only; see [plugins](docs/plugins.md) |
 | [Shared BMW page](docs/plugins.md#bmw-hmi-085) | 0.8.5 experimental, API and SH4 demo, host simulation, CIC pending |
 | Native modules (`include/cicfw/module.h`) | V1 contract, `examples/native-demo`, "Reiniciar CIC" (Reboot CIC) row, autostart at power-on (`autostart=1`, bootstrap background loading); host tests and build only |
-| LVGL gfx via layermanager | render, buffer alternation and output tested in emulated QNX; packaged as plugin `lvgl-demo`; car pending |
-| Kit for agents and UI components | `out/CFW-sdk.zip`, CLI, graphical template and `.md` guides; six shared components in `libcicfw-ui.so.1`; see [SDK for agents](docs/sdk/agent-sdk.md); vehicle pending |
-| Shared LVGL 8.3.11 | `libcicfw-lvgl8.so.1` on HDD; exportable SDK `out/sdk`, contract and hashes; host/SH4, vehicle pending |
+| LVGL gfx via layermanager | render, buffer alternation and output tested in emulated QNX; standalone lab demo only; car pending |
+| Kit for agents and UI components | `out/CFW-sdk.zip`, CLI, graphical template and `.md` guides; shared UI for host and legacy development only; see [SDK for agents](docs/sdk/agent-sdk.md); vehicle pending |
+| LVGL 8.3.11 | Static in the installer splash and N57 renderer. Shared LVGL and UI are excluded from the production USB. Existing libraries are preserved on upgrade. |
 | Public graphical SDK `include/cicfw/gfx.h` | `libcicfw-gfx.so` without LVGL, exclusive per process, overlay ownership/recovery; 0.8.3: additive `present_rect` and a single staging per VFB; host tests and SH4 build; emulator/car pending |
 | USB installer (`copie_scr.sh`, like AA's) | generic export to `CFWLOGS/`; `CFW/logs_only` exports without installing or rebooting; car **pending** |
 | [MOIP diagnosis](docs/diag-moip.md) (`include/cicfw/diag.h`, `src/diag/moip.c`, `moipq`) | read-only allowlist; host framing tests with JBE bytes from the car and a fake MOIP server; SH4 build. Car 1.8: K-CAN ECUs answer (JBE, CAS, KOMBI); PT-CAN only with tester F7/FA (default F7): DDE answers KWP; not yet exported in runtime/SDK |
 | Car test | **pending** |
 | Android Auto as a native module | pending (`cic-aa-plugin` is not touched) |
 
-**The native page of 0.8.5 is still pending a vehicle test.** A build or a host test does not demonstrate
-compatibility (see [validation](docs/validation.md)).
-
-Previous receipt (CFW 0.5): flash **8753 / 16384 B** (CFW.so stripped 6164 B,
-CFW.xml 2085 B, CFW.manifest 504 B); `runtime.so` 23264 B on HDD; `native_demo.so`
-2804 B on the example USB.
-
-CFW 0.8: consult `out/receipt.txt` for current sizes and hashes (SDK3 changes
-the bootstrap). An app from another repository consumes the public headers and
+See [validation](docs/validation.md) for the distinction between host checks and vehicle tests. Consult `out/receipt.txt` for current sizes and hashes. An app from another repository consumes the public headers and
 `/mnt/hbdebug/cicfw/libcicfw-gfx.so`; it does not copy `src/gfx` nor need to link BMW.
 Autostart waits for the bootstrap's first capability negotiation;
 modules receive the final capabilities during `init` (host regression).
@@ -112,6 +105,7 @@ docs/                          design, ABI, contracts, deployment, validation, p
 Host tests with GCC. Prepare the UI libraries before the full suite.
 
 ```powershell
+python tools/build_lvgl.py --host
 python tools/build_ui.py --host
 python tools/run_host_tests.py
 ```
@@ -120,11 +114,12 @@ Cross-build (QNX 6.3 SH toolchain `ntosh-*-3.3.5`; `QNX_HOST`/`QNX_TARGET`,
 default `C:/QNX630/...`, same as cic-aa-plugin):
 
 ```powershell
+python tools/build_gfx.py
 python tools/build.py
 ```
 
 Output in `out/` (ignored by git): `out/pkg/flash/CFW/`, `out/pkg/hdd/cicfw/`,
-`out/pkg/usb/` (installation USB: `copie_scr.sh`, `CFW/`, `plugins/`; also
+`out/pkg/usb/` (installation USB with `copie_scr.sh`, `CFW/` and `LEEME.TXT`; also
 `out/CFW-<version>-usb.zip` to extract at the root of a FAT32) and
 `out/receipt.txt` with sizes, SHA256 and check results. The build fails if:
 the ELF is not SH4/ELF32/LE/ET_DYN; `pluginAppInfo` is not 20 B or +12/+16 do not
@@ -141,7 +136,7 @@ python tools/build_gfx.py
 ```
 
 Generates `out/cicfw-gfx-demo.zip`: HDD executable, manual launcher with recovery,
-license and receipt. `build.py` also packages it as the `lvgl-demo` plugin of the USB.
+license and receipt. The production USB uses only the installer splash from this build.
 See [usage, graphical ABI and real pending items](docs/gfx-lvgl.md).
 
 ## Reading
@@ -180,18 +175,12 @@ C++ compatible with the SH4 compiler (no STL, exceptions or RTTI at the boundary
 EDIABAS will be an optional independent service. Distribution, licenses and
 attributions will be fixed before incorporating code from other projects (e.g. LVGL).
 
-## LVGL for plugins
+## Production graphics
 
-CFW compiles and supplies LVGL: plugins compile only their interface against
-the exported SDK, without downloading or compiling the engine. See the
-[shared LVGL contract](docs/sdk/lvgl.md).
-`python tools/build_lvgl.py --host` generates the host library; `python tools/build.py`
-generates SH4, SDK and the CFW 0.8 USB. Reusable SDK: `out/CFW-lvgl-sdk.zip`.
-The standalone demo/splash keeps LVGL built in so it can start before CFW is installed.
+CFW 0.8.8 installs the graphics provider and native runtime. Plugins that use LVGL must include a compatible static copy in their own renderer and ship its license. Keep LVGL out of the native adapter and recovery process. N57 Monitor 0.3.9 uses this layout after the white screen observed with shared LVGL.
 
-## Creating plugins with an agent
+The production USB has no example apps. Supply each plugin separately under `plugins/<id>/`. Existing copies of the previous shared UI libraries are preserved during upgrades. Check third-party plugins before installing on a clean system.
 
-Extract `out/CFW-sdk.zip` and hand its `AGENTS.md` to the agent. The kit contains
-`cfw.py new/check/build/preview/package`, a functional template and guides on
-components, focus/iDrive, tests and recovery. The plugin compiles only its code;
-CFW provides UI/LVGL. See [kit maintenance and validation](docs/sdk/agent-sdk.md).
+## Development and compatibility
+
+The [agent kit](docs/sdk/agent-sdk.md) and [shared LVGL contract](docs/sdk/lvgl.md) remain available for host tests and previous installations. The current graphical template links shared UI libraries. Its SH4 output requires those legacy libraries and is unsuitable for a clean 0.8.8 installation. Do not copy the SDK to the vehicle.

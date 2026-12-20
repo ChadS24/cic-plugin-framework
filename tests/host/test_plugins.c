@@ -1,3 +1,4 @@
+#include "runtime/language.h"
 /* Tests host: plugin.ini, catálogo en disco, menú por páginas y UTF-8 -> UTF-16. */
 #include "runtime/plugin_ini.h"
 #include "runtime/catalog.h"
@@ -135,6 +136,13 @@ static void test_catalog_and_menu(void)
                 CHECK(s == CF_USB_INVALID && usb[k].err == CF_CAT_NO_INI);
         }
         CHECK(seen_update && seen_new && seen_fw && seen_bad);
+    }
+    {
+        unsigned char es[]={0,1,0,0,0,4}, en[]={0,1,0,0,0,2};
+        CHECK(cic_language(es,6)==4 && cic_language(en,6)==2 && !cic_language(es,3));
+        m.english=1;
+        CHECK(cf_menu_rows(&m,rows,CF_ROWS_MAX)==2 && !strcmp(rows[1],"Manage apps"));
+        m.english=0;
     }
     /* Apps: instaladas + Gestionar; pulsar una app la abre */
     n = cf_menu_rows(&m, rows, CF_ROWS_MAX);

@@ -167,7 +167,7 @@ def stage_usb(pkg, cfwtool):
     pay.mkdir(parents=True, exist_ok=True)
     for n in ('CFW.so', 'CFW.xml', 'CFW.manifest'):
         shutil.copyfile(pkg / 'flash/CFW' / n, pay / n)
-    for n in ('runtime.so', 'pkg.sh', 'libcicfw-gfx.so', 'libcicfw-lvgl8.so.1', 'libcicfw-ui.so.1', 'LVGL-LICENCE.txt'):
+    for n in ('runtime.so', 'pkg.sh', 'libcicfw-gfx.so', 'LVGL-LICENCE.txt'):
         shutil.copyfile(pkg / 'hdd/cicfw' / n, pay / n)
     shutil.copyfile(cfwtool, pay / 'cfwtool')
     for p in (pkg / 'slots').iterdir():
@@ -186,17 +186,19 @@ def stage_usb(pkg, cfwtool):
         'CFW ' + ver + ': extraer todo en la raiz de un USB FAT32.\r\n'
         'Insertar con el CIC ya arrancado. Informe: CFWINSTALL.TXT. Reinicia solo si cambia algo.\r\n'
         'Desinstalar: crear un archivo vacio CFW/uninstall (y CFW/uninstall_apps para borrar apps).\r\n'
-        'Plugins: carpeta plugins/; se instalan desde Ajustes > Ajustes CFW.\r\n'
+        'Plugins: carpeta plugins/; se instalan desde Ajustes / Settings > CFW.\r\n'
         'Cada plugin tiene su entrada en la seccion de plugin.ini (menu=); volver a\r\n'
         'insertar este USB tras instalar uno nuevo para crear su entrada (max. 4).\r\n'
         'Requiere REMOTE_HMI activo (como AAPlugin).\r\n').encode('ascii'))
     rel = ROOT / 'out' / f'CFW-{ver}-usb.zip'
     files = sorted(p for p in usb.rglob('*') if p.is_file())
+    issues = check_usb(usb)
+    if issues: raise ValueError(issues)
     with zipfile.ZipFile(rel, 'w', zipfile.ZIP_DEFLATED) as z:
         for p in files:
             info = zipfile.ZipInfo(p.relative_to(usb).as_posix())
             info.compress_type = zipfile.ZIP_DEFLATED
-            exe = p.name in ('cfwtool', 'cicfw-gfx') or p.suffix == '.sh'
+            exe = p.name in ('cfwtool', 'cfwsplash') or p.suffix == '.sh'
             info.external_attr = (0o100755 if exe else 0o100644) << 16
             z.writestr(info, p.read_bytes())
     print(f'USB: {usb}  zip: {rel}')
@@ -207,8 +209,12 @@ def check_usb(usb):
     errs = []
     need = ['copie_scr.sh', 'CFW/cfwtool', 'CFW/CFW.so', 'CFW/CFW.xml', 'CFW/CFW.manifest',
             'CFW/runtime.so', 'CFW/pkg.sh', 'CFW/libcicfw-gfx.so',
-            'CFW/libcicfw-lvgl8.so.1', 'CFW/libcicfw-ui.so.1', 'CFW/LVGL-LICENCE.txt',
+            'LEEME.TXT', 'CFW/LVGL-LICENCE.txt',
             'CFW/slot.xml', 'CFW/slot.manifest'] + [f'CFW/{n}.so' for n in SLOTS]
+    allowed = set(need) | {'CFW/cfwsplash'}
+    for path in usb.rglob('*'):
+        if path.is_file() and path.relative_to(usb).as_posix() not in allowed:
+            errs.append('Unexpected production file: '+str(path))
     for n in need:
         if not (usb / n).is_file():
             errs.append(f'usb missing {n}')
@@ -220,8 +226,7 @@ def check_usb(usb):
 
 def main():
     from build_ui import build as build_components
-    ui_so, lvgl_sdk = build_components()
-    lvgl_so=lvgl_sdk/'lib/sh4/libcicfw-lvgl8.so.1'
+    _, lvgl_sdk = build_components()  # compatibility SDK only
     t = Tool()
     out = ROOT / 'out'
     b = out / 'build'
@@ -273,10 +278,6 @@ def main():
     cfwtool = b / 'cfwtool'
     t.run('ntosh-gcc-3.3.5', ['-m4', '-ml', tool_o, '-o', cfwtool])
     t.run('ntosh-strip', [cfwtool])
-    demo_o = b / 'native_demo.o'
-    t.run('ntosh-gcc-3.3.5', CFLAGS + ['-c', ROOT / 'examples/native-demo/native_demo.c', '-o', demo_o])
-    demo_so = link(t, b / 'native_demo.so', 'native_demo.so', [demo_o], [])
-
     pkg = out / 'pkg'
     if pkg.exists():
         shutil.rmtree(pkg)
@@ -284,7 +285,7 @@ def main():
     flash.mkdir(parents=True)
     hdd.mkdir(parents=True)
     shutil.copyfile(cf_so, flash / 'CFW.so')
-    (flash / 'CFW.xml').write_bytes(descriptor('Settings', 'Ajustes CFW'))
+    (flash / 'CFW.xml').write_bytes(descriptor('Settings', 'CFW'))
     shutil.copyfile(ROOT / 'packaging/flash/CFW.manifest', flash / 'CFW.manifest')
     slots = pkg / 'slots'
     slots.mkdir()
@@ -298,22 +299,8 @@ def main():
     shutil.copyfile(rt_so, hdd / 'runtime.so')
     shutil.copyfile(gfx_so,hdd / 'libcicfw-gfx.so')
     shutil.copyfile(gfx_so,lvgl_sdk / 'lib/sh4/libcicfw-gfx.so')
-    shutil.copyfile(lvgl_so, hdd / 'libcicfw-lvgl8.so.1')
-    shutil.copyfile(ui_so, hdd / 'libcicfw-ui.so.1')
     shutil.copyfile(lvgl_sdk / 'LVGL-LICENCE.txt', hdd / 'LVGL-LICENCE.txt')
     shutil.copyfile(ROOT / 'packaging/hdd/pkg.sh', hdd / 'pkg.sh')
-    # USB de ejemplo: /plugins/lvgl-demo = paquete gfx (build_gfx.py) + plugin.ini.
-    gfx = out / 'gfx-package/CICFW_GFX'
-    if gfx.is_dir():
-        demo = pkg / 'usb/plugins/lvgl-demo'
-        shutil.copytree(gfx, demo)
-        shutil.copyfile(ROOT / 'packaging/plugins/lvgl-demo/plugin.ini', demo / 'plugin.ini')
-
-    nd = pkg / 'usb/plugins/native-demo'
-    nd.mkdir(parents=True)
-    shutil.copyfile(demo_so, nd / 'native_demo.so')
-    shutil.copyfile(ROOT / 'examples/native-demo/plugin.ini', nd / 'plugin.ini')
-
     usb_files = stage_usb(pkg, cfwtool)
 
     errors = check_elf.check_bootstrap(flash / 'CFW.so', set(PROVIDERS))
@@ -331,7 +318,6 @@ def main():
         errors.append('graphics SDK query not exported')
     if not set(gfx_elf.needed()) <= check_elf.SYSTEM_LIBS | set(GFX_PROVIDERS):
         errors.append('unexpected graphics SDK dependencies')
-    errors += check_elf.check_module(nd / 'native_demo.so')
     total, lines = 0, []
     for p in sorted(pkg.rglob('*')):
         if p.is_file():
