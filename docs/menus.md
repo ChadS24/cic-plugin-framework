@@ -1,0 +1,99 @@
+# BMW menu entries
+
+CFW has no "Apps" container. The flash `CFW` entry is **Settings > CFW** and each plugin gets its own entry in the BMW
+section named by its `menu=` key, up to four entries (`R00` to `R03`). Plugins are managed from Settings > CFW.
+
+## Navigation
+
+| Entry | BMW section | On focus |
+|---|---|---|
+| CFW | Settings | Install and manage apps. Offers a CIC reboot when a native module is new or updated |
+| `<plugin name>` (R00..R03) | the plugin's `menu=` | `Abrir <name>` for an `exec` app; a `native` app opens its page directly |
+
+Inside **Instalar y gestionar apps**: USB plugins that are not installed carry a `+`; installed ones with another version on the USB
+carry a dot. A new one starts installing when selected. An installed one opens Options (Open, Update, Delete, Back). `Borrar`
+runs when pressed. Reboot asks for a second selection. `Abrir` also lets you use a new installation before its BMW entry exists
+or if BMW disables its destination.
+
+## Requirement: `REMOTE_HMI`
+
+The plugin menus appear only when the HMI coding has `REMOTE_HMI=aktiv`. Check this before diagnosing a missing entry. The
+`codingtool` of the analysed firmware advertises `set` but answers `Writing of Coding Values not allowed`, so CFW includes no
+coding writer: activation in the car is done with the coding procedure suited to the CIC.
+
+## How entries are generated
+
+On every USB insertion the installer:
+
+1. reads `plugin.ini` of the apps installed on the HDD (`apps/<id>/active`) and of `plugins/` on the USB (HDD first, duplicates ignored),
+2. maps `menu=` (empty or `Apps` means Multimedia),
+3. fills the templates `slot.xml` and `slot.manifest` with `cfwtool tmpl` (the CIC has no `sed`), using the section from `menu=`
+   and the title from `name=`,
+4. writes `Plugins/Rnn/Rnn.{so,xml,manifest}` into flash and the alternate `hbuser` tree, removes stale slots, and writes
+   `routes.ini` (`Rnn=<plugin id>`) on the HDD.
+
+`R00.so` to `R03.so` are the same code with distinct sonames, so each BMW instance keeps its own state. The runtime reads
+`routes.ini` on each focus, so an entry works as soon as its app is installed from Settings > CFW.
+
+| Result line in `CFWINSTALL.TXT` | Meaning |
+|---|---|
+| `SLOT`, `SLOTS_INSTALLED`, `SLOTS_SAME` | entries written or unchanged |
+| `SLOT_REMOVED` | an entry of a removed app was deleted |
+| `SLOT_LIMIT` | more than four apps; the rest are reachable from Settings > CFW > Options > Open |
+| `EFS_FULL_NO_SLOTS` | `df` reported less than 64 KiB plus 12 KiB per entry; entries skipped, apps still reachable from CFW |
+
+Each entry costs about 12 KiB of flash. A changed set of entries reboots the CIC. Entries are regenerated, never backed up.
+Creating, moving or removing an entry needs the USB installer; a new app installed from Settings > CFW gets its entry the next
+time the USB is inserted (an entry created before the install shows a warning until the app exists). An entry that loses its
+plugin shows a warning and is not reassigned to another app. Uninstall (`CFW/uninstall`) removes the entries, their `hbuser`
+copies and `routes.ini`.
+
+## Choosing a section
+
+```ini
+[plugin]
+id=native-demo
+name=Demo native
+version=1.1.0
+type=native
+lib=native_demo.so
+min_framework=2
+menu=VehicleInformation
+```
+
+Sections: `Multimedia`, `VehicleInformation`, `Settings`, `Navigation`, `Radio`, `Phone`, `OnlineServices`, `Addressbook`
+(case-sensitive). The entry icon depends on the BMW rule for the section; see [cic-components](cic-components.md).
+
+| Field | Used by | Effect |
+|---|---|---|
+| `id` | catalog and installer | stable key of the folder, the entry and `routes.ini` |
+| `name` | catalog and installer | entry title, up to 31 bytes; changing it needs the USB installer to regenerate the entry |
+| `menu` | installer | selects the BMW section |
+| `type`, `lib`, `exec` | runtime | module load versus process launch |
+| `min_framework` | runtime | refuse to open a version that needs a newer ABI |
+| `autostart` | runtime | native only; does not change the menu destination |
+
+## How the runtime is shared
+
+Each bootstrap (`CFW.so`, `R00`..`R03`) has a private route context and the same models, actions and states of `CFW.xml`. Only
+the CFW entry schedules the background start when its BMW instance is created. All of them load the same `runtime.so`: the first
+attach initialises the catalog and the module environment, the following ones share it. When focus changes, `cf_hmi_bind`
+points the models at the active BMW object and capabilities are restored; actions of the other instances are ignored; the last
+close releases the modules. The routes mode is enabled by `CF_ROUTES`.
+
+Navigation shares a single active page. The plugin id is resolved at each opening and the minimum framework version is checked.
+No application is registered hot and the public BMW objects of the SDK are unchanged. For an `exec` entry the process starts only
+when **Abrir** is pressed, so regaining focus never spawns a process; the label `Lanzamiento solicitado` only means the shell
+accepted the request, so check an effect of the program itself.
+
+## Troubleshooting
+
+| Symptom | Check |
+|---|---|
+| No CFW entry at all | `REMOTE_HMI=aktiv` coding; flash files `CFW.so/xml/manifest` present |
+| An "Apps" entry appears | an old CFW manifest remains from before 0.8.6; remove it and reinstall |
+| App not in Manage | folder name, `active`, version, descriptor and permissions |
+| Entry shows "No instalada" | the app is not installed; insert the USB or use Manage |
+| Entry missing after installing an app | insert the CFW USB again so the installer creates the entry |
+| USB not listed | `plugins` folder on `usb0` or `usb1`; each descriptor valid; a different version may be older than the installed one |
+| Runtime not available | HDD mount, path `/mnt/hbdebug/cicfw/runtime.so` and mapped libraries |

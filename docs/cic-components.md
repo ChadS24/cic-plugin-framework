@@ -1,12 +1,12 @@
 # Native components and entry points
 
-[Full index by line of HmiGen_GenerationRules.xml](componentes.csv) · [Gallery and references](cic-resources.md) · [CFW API](hmi-native.md) · [Player tests](player-lab.md)
+[Full index by line of HmiGen_GenerationRules.xml](componentes.csv) · [Gallery and references](cic-resources.md) · [BMW page API](hmi-page.md) · [Emulator labs](lab.md)
 
 ## What we can use today
 
 In IDEmu a Sonora screen of our own was seen with a PNG cover, three text lines, progress and a bar of three actions. The track and the central icon changed. Cover showed external XML in RAM and preinstalled icons. They are laboratory BMW applications registered at boot. Hot loading, the vehicle and the exposure of these controls in the public API remain pending. The tracks are simulated.
 
-To reproduce the walkthrough follow [the laboratory](hmi-lab.md), [the generator](../tools/build_player_lab.py) and [the code](../examples/hmi-lab/player.cpp). First identify the state, then its components and finally the actions and models each one consumes. A model can change without rebuilding the XML. The existence of a rule only proves that there is a template in this firmware.
+To reproduce the walkthrough follow [the emulator labs](lab.md), [the generator](../tools/build_player_lab.py) and [the code](../examples/hmi-lab/player.cpp). First identify the state, then its components and finally the actions and models each one consumes. A model can change without rebuilding the XML. The existence of a rule only proves that there is a template in this firmware.
 
 ## The 33 state and control rules
 

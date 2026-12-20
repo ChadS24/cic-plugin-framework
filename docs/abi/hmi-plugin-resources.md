@@ -1,9 +1,7 @@
 # Per-plugin XML on CIC HIGH
 
-[Standalone XML lab in IDEmu](../hmi-lab.md). Two BMW instances verified at startup. Hot registration pending.
-
-Static analysis of the local firmware, 13 December 2026. Initial analysis prior to the load test described above.
-The addresses correspond to this SH4 little-endian extraction.
+Static analysis of the local firmware (13 December 2026), done before the [IDEmu lab](../lab.md) in which two independent BMW instances were
+registered at startup. Hot registration after HmiMain starts is still pending. The addresses correspond to this SH4 little-endian extraction.
 
 ## Local path
 
@@ -80,7 +78,7 @@ The MOST declaration with ID 0 in the [CFW manifest](../../packaging/flash/CFW.m
 |---|---|---|
 | `toolbarHmiState`, `button`, `radiobutton`, `separator`, `list`, `label` | PIM examples and [CFW XML](../../packaging/flash/CFW.xml) | Test of the set on the CIC |
 | `imageIdModel` | References to preinstalled icons | [Local catalog and XML uses](../cic-resources.md). Verify appearance with focus |
-| `image`, `raImageModel` | Labels and class `CRemoteAppImageModel` | 160 × 160 and 40 × 40 PNG in [IDEmu](../player-lab.md). Limits and destruction pending |
+| `image`, `raImageModel` | Labels and class `CRemoteAppImageModel` | 160 × 160 and 40 × 40 PNG in [IDEmu](../lab.md). Limits and destruction pending |
 | `gauge`, `raGaugeModel` | PIM defines a model of type Date | Progress 0 to 100 with simulated advance in Sonora. Periodic update still to validate |
 | `input`, `checkbox`, `chart`, `locationInput` | Parser vocabulary | Find out schema, models, properties and events per control |
 | `popupHmiState`, `doubleHmiState`, `toolbarGauge` | Names present in HmiMain | Check which description profiles support them |
@@ -93,6 +91,6 @@ The MOST declaration with ID 0 in the [CFW manifest](../../packaging/flash/CFW.m
 2. **Identity.** Confirm two independent registrations with automatic IDs, different titles and the same internal button ID. Each action must reach its owner exactly once.
 3. **Lifecycle.** Return focus to Apps after exiting, remove the second instance without late callbacks and reopen it. Keep the ELF mapped while references may exist.
 4. **Distribution.** Only after passing the tests, define resource names and version in the SDK, relative-path validation, size limits and update policy. Today `plugin.ini` has no HMI registration key. Copying an `hmi.xml` into the plugin directory does not activate it.
-5. **Compatibility.** Keep the menu and the [shared page](../hmi-native.md) available when an optional resource fails. Test in emulation first before changing the flash integration.
+5. **Compatibility.** Keep the menu and the [shared page](../hmi-page.md) available when an optional resource fails. Test in emulation first before changing the flash integration.
 
 The composite XML path mentioned above is a design alternative. It is not implemented either. It has not been shown that flash must be modified for each app, nor that this step can be avoided in all variants.
