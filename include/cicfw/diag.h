@@ -30,9 +30,11 @@ typedef struct {
 
 typedef struct {
     long sock;            /* -1 when closed */
+    unsigned tester;      /* model instance = tester address (default F4) */
+    int listed;           /* 06/<tester> was in the registry at open */
     int network;          /* -1 unknown, 0 off, 1 on */
     int snapshot;         /* full registry seen */
-    int gateway;          /* 06/F4 present in registry */
+    int gateway;          /* 06/<tester> present in registry */
     int registered;       /* REG_MODEL sent */
     unsigned most_error;  /* last MOST error code (0 = none) */
     unsigned most_info;
@@ -64,14 +66,18 @@ cicfw_u32 cicfw_clock_ms(void);
 int cicfw_diag_allowed(const unsigned char *req, unsigned size);
 
 /* Pure helpers (no I/O), exposed for tests and tools. */
-int cicfw_moip_build_request(unsigned char *out, unsigned cap, unsigned target,
+int cicfw_moip_build_request(unsigned char *out, unsigned cap, unsigned tester, unsigned target,
                              const unsigned char *req, unsigned size);
-int cicfw_moip_parse(const unsigned char *b, unsigned len, CicFwMoipEvent *ev);
+int cicfw_moip_parse(const unsigned char *b, unsigned len, unsigned tester, CicFwMoipEvent *ev);
 
 /* Session. open: 0 ok, -1 I/O or protocol, -2 network off, -3 no 06/F4 in
  * registry before deadline. The 2 s settle after REG_MODEL is included. */
 int cicfw_moip_open(CicFwMoip *m, unsigned port, cicfw_u32 deadline);
-/* send: 0 sent, -1 refused/I/O. tester must be CICFW_DIAG_TESTER. */
+/* Experimental: register as diagnosis model 06/<tester> instead of 06/F4.
+ * Only F4 is car-proven. An instance missing from the registry is still
+ * tried (result -3 is reserved for F4). */
+int cicfw_moip_open_as(CicFwMoip *m, unsigned port, unsigned tester, cicfw_u32 deadline);
+/* send: 0 sent, -1 refused/I/O. tester must equal the session tester. */
 int cicfw_moip_send(void *ctx, unsigned target, unsigned tester,
                     const unsigned char *req, unsigned size, cicfw_u32 deadline);
 /* receive: 1 frame, 0 timeout, -1 I/O, MOST error or registration lost

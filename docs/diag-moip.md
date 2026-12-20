@@ -30,6 +30,13 @@ simple path (pending 78, NRC, timeouts). Blocking: never on the HMI thread.
 Allowlist: `1A`, `21`, `22`, `17`, `18`, `19 01/02/04/06/0A`, `3E`, `2C 01/03` on `F2xx/F3xx`.
 Everything else (`10`, `11`, `14`, `27`, `2E`, `2F`, `30`, `31`, `34`-`37`, `3B`, `85`) is refused before the wire.
 
+## Experimental tester instance
+
+`cicfw_moip_open_as` / `moipq -t XX` register as `06/XX` and put `XX` as
+tester in the payload. Only F4 is car-proven. 1.10 sweeps F4, EF, EE, EC,
+DF (MOST testers accepted by the CIC router), F7, FA (other registry models)
+against JBE and DDE.
+
 ## Jobs from PRG
 
 Not interpreted on the CIC. PRG -> job table is generated on the PC

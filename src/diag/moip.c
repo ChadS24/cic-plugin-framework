@@ -73,20 +73,20 @@ int cicfw_diag_allowed(const unsigned char *r, unsigned n)
 
 /* Request: len16 type 02 sub DB 0000 FB 06 inst F4 FktID 0050 OpType 00 00,
  * then payload F4 target service... */
-int cicfw_moip_build_request(unsigned char *o, unsigned cap, unsigned target,
+int cicfw_moip_build_request(unsigned char *o, unsigned cap, unsigned tester, unsigned target,
                              const unsigned char *req, unsigned n)
 {
     unsigned k = 14u + n;
-    if (!o || !req || !n || target > 0xffu || target == CICFW_DIAG_TESTER || k > cap || k > 0xffffu)
+    if (!o || !req || !n || target > 0xffu || tester > 0xffu || target == tester || k > cap || k > 0xffffu)
         return -1;
     o[0] = (Byte)(k >> 8); o[1] = (Byte)k; o[2] = 2; o[3] = 0xdb; o[4] = 0; o[5] = 0;
-    o[6] = 6; o[7] = (Byte)CICFW_DIAG_TESTER; o[8] = 0; o[9] = 0x50; o[10] = 0; o[11] = 0;
-    o[12] = (Byte)CICFW_DIAG_TESTER; o[13] = (Byte)target;
+    o[6] = 6; o[7] = (Byte)tester; o[8] = 0; o[9] = 0x50; o[10] = 0; o[11] = 0;
+    o[12] = (Byte)tester; o[13] = (Byte)target;
     memcpy(o + 14, req, n);
     return (int)k;
 }
 
-int cicfw_moip_parse(const unsigned char *b, unsigned len, CicFwMoipEvent *ev)
+int cicfw_moip_parse(const unsigned char *b, unsigned len, unsigned tester, CicFwMoipEvent *ev)
 {
     unsigned i;
     memset(ev, 0, sizeof *ev);
@@ -111,11 +111,11 @@ int cicfw_moip_parse(const unsigned char *b, unsigned len, CicFwMoipEvent *ev)
         if (change < 2 && i != len) return -1;
         ev->type = CICFW_MOIP_EV_REGISTRY; ev->a = change; ev->b = 0;
         for (; i < len; i += 4u)
-            if (b[i + 2] == 6 && b[i + 3] == CICFW_DIAG_TESTER) ev->b = change >= 3;
+            if (b[i + 2] == 6 && b[i + 3] == tester) ev->b = change >= 3;
         return 0;
     }
-    /* Diagnosis channel 06/F4 FktID 0050. */
-    if (b[6] == 6 && b[7] == CICFW_DIAG_TESTER && !b[8] && b[9] == 0x50) {
+    /* Diagnosis channel 06/<tester> FktID 0050. */
+    if (b[6] == 6 && b[7] == tester && !b[8] && b[9] == 0x50) {
         switch (b[10]) {
         case 0x0c: case 0x0d:
             if (len < 15u || len - 14u > CICFW_DIAG_MAX) return -1;
@@ -177,7 +177,7 @@ static int next_event(CicFwMoip *m, CicFwMoipEvent *ev, cicfw_u32 deadline)
     if (len < 4u || len > sizeof m->rx) return -1;
     /* A frame header was read: finish it even past the caller's deadline. */
     if (len > 4u && xfer(s, m->rx + 4, len - 4u, 0, cicfw_clock_ms() + 1000u) != 1) return -1;
-    if (cicfw_moip_parse(m->rx, len, ev)) return -1;
+    if (cicfw_moip_parse(m->rx, len, m->tester, ev)) return -1;
     switch (ev->type) {
     case CICFW_MOIP_EV_VERSION: if (ev->a != 1) return -1; break;
     case CICFW_MOIP_EV_STATUS: if (ev->a >= 0) m->network = ev->a; break;
@@ -206,9 +206,14 @@ void cicfw_moip_close(void *ctx)
 
 int cicfw_moip_open(CicFwMoip *m, unsigned port, cicfw_u32 deadline)
 {
+    return cicfw_moip_open_as(m, port, CICFW_DIAG_TESTER, deadline);
+}
+
+int cicfw_moip_open_as(CicFwMoip *m, unsigned port, unsigned tester, cicfw_u32 deadline)
+{
     static const Byte hello[] = {0, 8, 6, 0xdb, 0, 1, 0, 2};   /* version offer 1.2 */
     static const Byte regready[] = {0, 4, 1, 9};
-    Byte model[] = {0, 8, 1, 0, 5, 6, (Byte)CICFW_DIAG_TESTER, 0};
+    Byte model[] = {0, 8, 1, 0, 5, 6, 0, 0};
     struct sockaddr_in a; Sock s; int e = 0; CicFwMoipEvent ev;
     cicfw_u32 settle;
 #ifdef _WIN32
@@ -219,6 +224,8 @@ int cicfw_moip_open(CicFwMoip *m, unsigned port, cicfw_u32 deadline)
 #endif
     memset(m, 0, sizeof *m);
     m->sock = -1; m->network = -1;
+    if (!tester || tester > 0xfeu) goto fail_noclose;
+    m->tester = tester; model[6] = (Byte)tester;
     s = socket(AF_INET, SOCK_STREAM, 0);
     if (s == BADSOCK) goto fail_noclose;
     m->sock = (long)s;
@@ -238,11 +245,12 @@ int cicfw_moip_open(CicFwMoip *m, unsigned port, cicfw_u32 deadline)
     /* Wait for the registry with 06/F4 and network on (status 04). In
      * 1.7 the run that registered while network was still unknown (01) lost
      * its socket on TX; the run that saw 04 first could send. */
-    while (!(m->snapshot && m->gateway && m->network == 1)) {
+    while (!(m->snapshot && m->network == 1 && (m->gateway || tester != CICFW_DIAG_TESTER))) {
         int r = next_event(m, &ev, deadline);
         if (r < 0) goto fail;
         if (r == 0) { cicfw_moip_close(m); return m->network == 0 ? -2 : -3; }
     }
+    m->listed = m->gateway;
     if (xfer(s, model, sizeof model, 1, deadline) != 1) goto fail;
     m->registered = 1;
     /* 1.6 observed 2 s before TX; replies came back. Keep that settle. */
@@ -252,7 +260,7 @@ int cicfw_moip_open(CicFwMoip *m, unsigned port, cicfw_u32 deadline)
         if (r < 0) goto fail;
         if (r == 0) break;
         if (m->network == 0) { cicfw_moip_close(m); return -2; }
-        if (!m->gateway) goto fail;
+        if (m->listed && !m->gateway) goto fail;
     }
     return 0;
 fail:
@@ -271,9 +279,9 @@ int cicfw_moip_send(void *ctx, unsigned target, unsigned tester,
     CicFwMoip *m = (CicFwMoip *)ctx;
     Byte buf[14 + 128];
     int k;
-    if (!m || m->sock < 0 || !m->registered || tester != CICFW_DIAG_TESTER) return -1;
+    if (!m || m->sock < 0 || !m->registered || tester != m->tester) return -1;
     if (!cicfw_diag_allowed(req, n)) return -1;
-    k = cicfw_moip_build_request(buf, sizeof buf, target, req, n);
+    k = cicfw_moip_build_request(buf, sizeof buf, m->tester, target, req, n);
     if (k < 0) return -1;
     m->most_error = 0; m->most_info = 0;
     return xfer((Sock)m->sock, buf, (unsigned)k, 1, deadline) == 1 ? 0 : -1;
@@ -287,7 +295,7 @@ int cicfw_moip_receive(void *ctx, CicFwDiagFrame *frame, cicfw_u32 deadline)
     for (;;) {
         int r = next_event(m, &ev, deadline);
         if (r <= 0) return r;
-        if (m->network == 0 || !m->gateway) return -1;
+        if (m->network == 0 || (m->listed && !m->gateway)) return -1;
         if (ev.type == CICFW_MOIP_EV_ERROR) return -1;
         if (ev.type == CICFW_MOIP_EV_DIAG) { *frame = ev.frame; return 1; }
     }
@@ -301,14 +309,15 @@ int cicfw_diag_query(CicFwMoip *m, unsigned target, const unsigned char *req, un
     unsigned guard;
     if (nrc) *nrc = 0;
     if (!cicfw_diag_allowed(req, n)) return -1;
-    if (m->sock < 0 && cicfw_moip_open(m, 0, cicfw_clock_ms() + 8000u)) return -1;
-    if (cicfw_moip_send(m, target, CICFW_DIAG_TESTER, req, n, cicfw_clock_ms() + 1000u)) goto fail;
+    if (m->sock < 0 && cicfw_moip_open_as(m, 0, m->tester ? m->tester : CICFW_DIAG_TESTER,
+                                          cicfw_clock_ms() + 8000u)) return -1;
+    if (cicfw_moip_send(m, target, m->tester, req, n, cicfw_clock_ms() + 1000u)) goto fail;
     deadline = cicfw_clock_ms() + response_ms;
     for (guard = 0; guard < 256u; guard++) {
         int r = cicfw_moip_receive(m, reply, deadline);
         if (r == 0) { cicfw_moip_close(m); return 2; }
         if (r < 0) goto fail;
-        if (reply->source != target || reply->target != CICFW_DIAG_TESTER) continue;
+        if (reply->source != target || reply->target != m->tester) continue;
         if (reply->size == 3 && reply->bytes[0] == 0x7f && reply->bytes[1] == req[0]) {
             if (reply->bytes[2] == 0x78) { deadline = cicfw_clock_ms() + pending_ms; continue; }
             if (nrc) *nrc = reply->bytes[2];

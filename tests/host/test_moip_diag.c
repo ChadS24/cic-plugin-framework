@@ -29,30 +29,32 @@ int main(void)
     unsigned n;
 
     /* build: matches the bytes 1.6 sent (F4 00 1A 80). */
-    CHECK(cicfw_moip_build_request(out, sizeof out, 0x00, (const unsigned char *)"\x1a\x80", 2) == 16);
+    CHECK(cicfw_moip_build_request(out, sizeof out, 0xf4, 0x00, (const unsigned char *)"\x1a\x80", 2) == 16);
     CHECK(!memcmp(out, "\x00\x10\x02\xdb\x00\x00\x06\xf4\x00\x50\x00\x00\xf4\x00\x1a\x80", 16));
-    CHECK(cicfw_moip_build_request(out, sizeof out, 0x12, (const unsigned char *)"\x22\xf1\x50", 3) == 17);
+    CHECK(cicfw_moip_build_request(out, sizeof out, 0xf4, 0x12, (const unsigned char *)"\x22\xf1\x50", 3) == 17);
     CHECK(out[13] == 0x12 && out[1] == 17);
-    CHECK(cicfw_moip_build_request(out, sizeof out, 0xf4, (const unsigned char *)"\x1a\x80", 2) < 0);
-    CHECK(cicfw_moip_build_request(out, 10, 0x12, (const unsigned char *)"\x1a\x80", 2) < 0);
+    CHECK(cicfw_moip_build_request(out, sizeof out, 0xf4, 0xf4, (const unsigned char *)"\x1a\x80", 2) < 0);
+    CHECK(cicfw_moip_build_request(out, 10, 0xf4, 0x12, (const unsigned char *)"\x1a\x80", 2) < 0);
 
+    CHECK(cicfw_moip_build_request(out, sizeof out, 0xef, 0x12, (const unsigned char *)"\x22\xf1\x50", 3) == 17);
+    CHECK(out[7] == 0xef && out[12] == 0xef && out[13] == 0x12);
     /* parse: positive KWP reply and NRC from the car. */
     n = wrap(f, 0x0c, kwp_reply, sizeof kwp_reply);
-    CHECK(!cicfw_moip_parse(f, n, &ev));
+    CHECK(!cicfw_moip_parse(f, n, 0xf4, &ev));
     CHECK(ev.type == CICFW_MOIP_EV_DIAG && ev.frame.source == 0 && ev.frame.target == 0xf4);
     CHECK(ev.frame.size == 18 && ev.frame.bytes[0] == 0x5a && ev.frame.bytes[17] == 0x0c);
     n = wrap(f, 0x0c, nrc_reply, sizeof nrc_reply);
-    CHECK(!cicfw_moip_parse(f, n, &ev));
+    CHECK(!cicfw_moip_parse(f, n, 0xf4, &ev));
     CHECK(ev.type == CICFW_MOIP_EV_DIAG && ev.frame.size == 3 && ev.frame.bytes[2] == 0x12);
     n = wrap(f, 0x0f, err, sizeof err);
-    CHECK(!cicfw_moip_parse(f, n, &ev) && ev.type == CICFW_MOIP_EV_ERROR && ev.a == 4 && ev.b == 2);
+    CHECK(!cicfw_moip_parse(f, n, 0xf4, &ev) && ev.type == CICFW_MOIP_EV_ERROR && ev.a == 4 && ev.b == 2);
     n = wrap(f, 0x0b, err, 0);
-    CHECK(!cicfw_moip_parse(f, n, &ev) && ev.type == CICFW_MOIP_EV_PROCESSING);
-    CHECK(!cicfw_moip_parse(reg_full, sizeof reg_full, &ev));
+    CHECK(!cicfw_moip_parse(f, n, 0xf4, &ev) && ev.type == CICFW_MOIP_EV_PROCESSING);
+    CHECK(!cicfw_moip_parse(reg_full, sizeof reg_full, 0xf4, &ev));
     CHECK(ev.type == CICFW_MOIP_EV_REGISTRY && ev.a == 4 && ev.b == 1);
-    CHECK(!cicfw_moip_parse((const unsigned char *)"\x00\x04\x03\x04", 4, &ev) &&
+    CHECK(!cicfw_moip_parse((const unsigned char *)"\x00\x04\x03\x04", 4, 0xf4, &ev) &&
           ev.type == CICFW_MOIP_EV_STATUS && ev.a == 1);
-    CHECK(cicfw_moip_parse((const unsigned char *)"\x00\x05\x03\x04", 4, &ev) < 0);
+    CHECK(cicfw_moip_parse((const unsigned char *)"\x00\x05\x03\x04", 4, 0xf4, &ev) < 0);
 
     /* allowlist */
     CHECK(cicfw_diag_allowed((const unsigned char *)"\x1a\x80", 2));

@@ -1,5 +1,6 @@
 /* moipq: one MOIP session, several read-only queries to one ECU.
- *   moipq [-p port] <ecu-hex> <request-hex> [request-hex ...]
+ *   moipq [-p port] [-t tester-hex] <ecu-hex> <request-hex> [request-hex ...]
+ * -t registers as 06/<tester> instead of 06/F4 (experimental).
  * Example (USB test): moipq 12 22F150 1A80
  * Prints one line per request; exit code = result of the last request
  * (0 positive, 1 NRC, 2 timeout, 3 refused/I/O, 4 open failed). */
@@ -40,27 +41,31 @@ int main(int argc, char **argv)
 {
     CicFwMoip m;
     CicFwDiagFrame reply;
-    unsigned char req[128], ecu[1];
+    unsigned char req[128], ecu[1], tester[1] = {0xf4};
     unsigned port = 0, nrc;
     int i = 1, rc = 3, r, n, opened;
     cicfw_u32 t0;
-    if (argc > 2 && !strcmp(argv[1], "-p")) { port = (unsigned)atoi(argv[2]); i = 3; }
+    for (;;) {
+        if (argc - i > 1 && !strcmp(argv[i], "-p")) { port = (unsigned)atoi(argv[i + 1]); i += 2; continue; }
+        if (argc - i > 1 && !strcmp(argv[i], "-t") && parse_hex(argv[i + 1], tester, 1) == 1) { i += 2; continue; }
+        break;
+    }
     if (argc - i < 2 || parse_hex(argv[i], ecu, 1) != 1) {
-        fprintf(stderr, "usage: moipq [-p port] <ecu-hex> <request-hex>...\n");
+        fprintf(stderr, "usage: moipq [-p port] [-t tester] <ecu-hex> <request-hex>...\n");
         return 3;
     }
     i++;
     t0 = cicfw_clock_ms();
-    opened = cicfw_moip_open(&m, port, t0 + 10000u);
-    printf("MOIPQ open=%d ms=%u network=%d gateway=%d\n", opened,
-           (unsigned)(cicfw_clock_ms() - t0), m.network, m.gateway);
+    opened = cicfw_moip_open_as(&m, port, tester[0], t0 + 10000u);
+    printf("MOIPQ tester=%02X open=%d ms=%u network=%d listed=%d\n", tester[0], opened,
+           (unsigned)(cicfw_clock_ms() - t0), m.network, m.listed);
     fflush(stdout);
     if (opened) return 4;
     for (; i < argc; i++) {
         n = parse_hex(argv[i], req, sizeof req);
         if (n <= 0) { printf("MOIPQ %s bad-hex\n", argv[i]); rc = 3; continue; }
         if (!cicfw_diag_allowed(req, (unsigned)n)) { printf("MOIPQ %s refused\n", argv[i]); rc = 3; continue; }
-        if (m.sock < 0 && cicfw_moip_open(&m, port, cicfw_clock_ms() + 10000u)) {
+        if (m.sock < 0 && cicfw_moip_open_as(&m, port, tester[0], cicfw_clock_ms() + 10000u)) {
             printf("MOIPQ %s reopen-failed\n", argv[i]); return 4;
         }
         t0 = cicfw_clock_ms();
