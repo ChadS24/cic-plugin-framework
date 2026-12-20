@@ -1,5 +1,16 @@
 # Changelog and compatibility
 
+## 0.8.11
+
+Dedicated native entries show the module on focus and after installation.
+Nonempty direct lists omit the launcher exit and skip the Back policy callback.
+Settings retains Open and the optional [Back policy](sdk/contracts.md#native-list-navigation).
+Host tests cover routing and rows. The SH4 package passed build checks. Vehicle validation pending.
+
+## 0.8.10
+
+Added `CICFW_MOD_EV_BACK_POLICY` and `CICFW_BACK_PROVIDED` for module-owned Back or Cancel rows. The V1 layout is unchanged.
+
 The version comes from `CF_VERSION_TEXT` in [runtime.c](../src/runtime/runtime.c). The minimum ABI in `plugin.ini` uses
 `CF_FRAMEWORK_ABI`. They are independent from the major ABIs of the [runtime](../include/cicfw/runtime.h) and the
 [module](../include/cicfw/module.h), both V1. Commits identify code changes; they do not prove a release or a car test.

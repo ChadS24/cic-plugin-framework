@@ -62,6 +62,11 @@ int cf_menu_rows(const CfMenu *m, char rows[][CF_ROW_MAX], int max);
 /* Aplica la fila elegida (puede cambiar de página) y devuelve el comando. */
 CfCmd cf_menu_select(CfMenu *m, int row);
 
+#ifdef CF_ROUTES
+/* Resolve a dedicated installed native entry without invoking install or exec. */
+CfCmd cf_menu_direct(const CfMenu *m);
+#endif
+
 /* Corrige la página si el catálogo cambió (p.ej. app borrada). */
 void cf_menu_fix(CfMenu *m);
 

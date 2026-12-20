@@ -38,7 +38,7 @@ int spawnl(int mode, const char *path, const char *arg0, ...);
 #define CF_AUTO_MAX       2u      /* tantos seguidos -> autostart desactivado */
 #define CF_AUTO_STABLE_MS 120000u /* 2 min sin reinicio = arranque estable */
 #define CF_FRAMEWORK_ABI 4u /* 4: shared plugin logging and child capture */
-#define CF_VERSION_TEXT "CFW 0.8.9"
+#define CF_VERSION_TEXT "CFW 0.8.11"
 
 static const char *const kUsbRoots[] = { "/fs/usb0/plugins", "/fs/usb1/plugins" };
 /* Archivo vacío en la raíz del USB: no arrancar módulos native al encender. */
@@ -467,9 +467,13 @@ static void english_status(char *label,unsigned cap)
 static void render(void)
 {
     char label[128];
-    int n;
+    int n, direct = 0;
+#ifdef CF_ROUTES
+    direct = g_menu.page == CF_PAGE_MODULE && g_menu.target && *g_menu.target &&
+             *g_menu.target != '@' && cf_mod_find(g_menu.target) == g_cur;
+#endif
     g_menu.english = language != 4;
-    n = g_menu.page == CF_PAGE_MODULE ? cf_mod_rows(g_cur, g_rows, CF_ROWS_MAX)
+    n = g_menu.page == CF_PAGE_MODULE ? cf_mod_rows_for_route(g_cur, g_rows, CF_ROWS_MAX, direct)
                                           : cf_menu_rows(&g_menu, g_rows, CF_ROWS_MAX);
     if (g_menu.english && g_menu.page == CF_PAGE_MODULE && n && !strcmp(g_rows[n-1],CF_BACK_TEXT))
         strcpy(g_rows[n-1],"« Back");
@@ -607,6 +611,14 @@ static void run_cmd(CfCmd c)
     }
 }
 
+#ifdef CF_ROUTES
+static void open_direct_route(void)
+{
+    CfCmd cmd = cf_menu_direct(&g_menu);
+    if (cmd.kind != CF_CMD_NONE) run_cmd(cmd);
+}
+#endif
+
 static void render(void);
 static void scan(void);
 
@@ -623,6 +635,9 @@ static void poll_pkg(void)
         if (g_auto_blocked && !exists(CF_AUTO_FAIL))
             g_auto_blocked = 0; /* pkg.sh lo borra tras instalar/borrar */
         scan();
+#ifdef CF_ROUTES
+        if (!g_menu.busy && active_route) open_direct_route();
+#endif
         render();
     }
     rt_unlock();
@@ -859,12 +874,7 @@ static CicFwStatus rt_open(void *context)
 #endif
     scan();
 #ifdef CF_ROUTES
-    if (g_menu.page == CF_PAGE_APPS && *g_menu.target && *g_menu.target != '@') {
-        CfCmd cmd = cf_menu_select(&g_menu, 0);
-        if (cmd.kind == CF_CMD_NEEDS_FW ||
-            (cmd.kind == CF_CMD_OPEN && g_inst[cmd.index].p.type == CF_TYPE_NATIVE))
-            run_cmd(cmd);
-    }
+    open_direct_route();
 #endif
     render();
     rt_unlock();

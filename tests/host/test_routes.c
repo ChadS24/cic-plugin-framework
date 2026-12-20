@@ -30,11 +30,20 @@ int main(void)
     assert(cf_menu_rows(&m, rows, 12) == 1 && strstr(rows[0], "Demo"));
     c = cf_menu_select(&m, 0);
     assert(c.kind == CF_CMD_OPEN && c.index == 1);
+    assert(cf_menu_direct(&m).kind == CF_CMD_NONE); /* exec */
+    inst[1].p.type = CF_TYPE_NATIVE;
+    c = cf_menu_direct(&m);
+    assert(c.kind == CF_CMD_OPEN && c.index == 1);
+    m.page = CF_PAGE_MODULE;
+    assert(cf_menu_direct(&m).kind == CF_CMD_NONE);
+    m.page = CF_PAGE_APPS;
     inst[1].p.min_framework = 9;
+    assert(cf_menu_direct(&m).kind == CF_CMD_NEEDS_FW);
     assert(cf_menu_select(&m, 0).kind == CF_CMD_NEEDS_FW);
     m.target = "missing";
     assert(cf_menu_select(&m, 0).kind == CF_CMD_NONE);
-    m.target = "new"; /* entry of a plugin only on the USB: install from the entry */
+    m.target = "new";
+    assert(cf_menu_direct(&m).kind == CF_CMD_NONE); /* entry of a plugin only on the USB: install from the entry */
     assert(cf_menu_rows(&m, rows, 12) == 1 && strstr(rows[0], "Instalar"));
     c = cf_menu_select(&m, 0);
     assert(c.kind == CF_CMD_INSTALL && c.index == 0 && m.page == CF_PAGE_APPS);

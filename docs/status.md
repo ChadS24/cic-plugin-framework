@@ -1,5 +1,16 @@
 # Status and validation
 
+## 0.8.11
+
+Dedicated native entries show the module on focus and after installation.
+Nonempty direct lists omit the launcher exit and skip the Back policy callback.
+Settings retains Open and the optional [Back policy](sdk/contracts.md#native-list-navigation).
+Host tests cover routing and rows. The SH4 package passed build checks. Vehicle validation pending.
+
+## 0.8.10
+
+Added `CICFW_MOD_EV_BACK_POLICY` and `CICFW_BACK_PROVIDED` for module-owned Back or Cancel rows. The V1 layout is unchanged.
+
 Three levels of evidence are never mixed: **host** (PC tests with GCC and mocks), **build** (SH4 cross-build, ELF checks, receipt)
 and **car**. Emulated QNX (IDEmu) is reported on its own line when it was used. **No car gate has passed for the framework as a
 whole**; individual car results are listed where they exist. A passing build is not compatibility with a vehicle.

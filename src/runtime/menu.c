@@ -266,3 +266,21 @@ CfCmd cf_menu_select(CfMenu *m, int row)
     }
     return c;
 }
+
+#ifdef CF_ROUTES
+CfCmd cf_menu_direct(const CfMenu *m)
+{
+    CfCmd c = { CF_CMD_NONE, -1 };
+    int i;
+    if (m->page != CF_PAGE_APPS || !m->target || !*m->target || *m->target == '@')
+        return c;
+    for (i = 0; i < m->ninstalled; ++i) {
+        if (strcmp(m->installed[i].p.id, m->target)) continue;
+        if (cf_menu_needs_fw(m, i)) c.kind = CF_CMD_NEEDS_FW;
+        else if (m->installed[i].p.type == CF_TYPE_NATIVE) c.kind = CF_CMD_OPEN;
+        if (c.kind != CF_CMD_NONE) c.index = i;
+        break;
+    }
+    return c;
+}
+#endif

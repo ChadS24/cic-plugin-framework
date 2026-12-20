@@ -24,6 +24,7 @@ by the runtime, valid until the end of the process:
 Statuses: `CICFW_OK` 0, `UNAVAILABLE` -1, `INCOMPATIBLE` -2, `INVALID` -3, `BUSY` -4,
 `INTERNAL` -5. Event types: `CICFW_EV_ACTION` 1, `CICFW_EV_DATA_UPDATE` 2,
 `CICFW_EV_KEY` 4, `CICFW_EV_VISIBILITY` 5 and `CICFW_EV_CAPABILITIES` 6.
+The runtime consumes capabilities event 6 itself. Module event 6 is a separate callback for list navigation.
 Focus 3 is synthesized by the runtime for modules when returning to their page.
 
 `attach(context, native_app)` receives two borrowed handles, kept until shutdown.
@@ -89,6 +90,56 @@ runtime, without unloading the ELF. All calls to the module on the HMI thread, n
 concurrently; `refresh` is accepted from any thread. The rows are published in the
 reserved list 103 and the full screen is the reserved terminalUI 20: the module
 does not receive arbitrary BMW IDs. One instance per app.
+
+## Native list navigation
+
+The entry used to open a module determines who supplies the exit. Opening a
+native module displays its rows. It does not invoke the first row's action.
+
+| Entry | What the driver sees | How to leave |
+|---|---|---|
+| Dedicated BMW entry (R00–R03), installed native module, CFW 0.8.11+ | The module list on focus and after installation completes on this entry | Physical iDrive BACK |
+| Settings > CFW > Manage > Options > Open | The module list with a runtime exit unless the module supplies navigation | Select the runtime exit to return to CFW |
+| Dedicated entry, missing module | Install if the matching USB package is available, otherwise a settings hint | iDrive BACK |
+| Dedicated entry, executable plugin | Open, requiring an explicit selection | iDrive BACK |
+
+A module that cannot load may still show Open for retry. A higher required
+framework ABI blocks launch. An already loaded library from a different
+version can require a CIC restart. Keep setup and recovery in Settings > CFW.
+
+### Handling Back in a native list
+
+Build the rows for the current page in `rows`. Keep an action for each
+visible row and update the page in `select`. Return `CICFW_SEL_STAY` after
+internal navigation so CFW repaints. `CICFW_SEL_BACK` leaves the module for
+the runtime menu. It does not simulate the physical BACK button.
+
+Since 0.8.10, before appending its exit to a nonempty list, CFW can call
+`event(self, CICFW_MOD_EV_BACK_POLICY, id, NULL)`. The ID is the number of
+module rows just rendered. Check the visible actions from that render.
+For example, a module that puts Back or Cancel first can use this branch
+inside its event callback, before handling other events.
+
+```c
+if (kind == CICFW_MOD_EV_BACK_POLICY) {
+    /* first_action is recorded by rows() for the current list. */
+    return id && (page->first_action == ACTION_BACK ||
+                  page->first_action == ACTION_CANCEL)
+        ? CICFW_BACK_PROVIDED : 0;
+}
+```
+
+Only `CICFW_BACK_PROVIDED` suppresses the extra row. A generic handled
+result of 1, an absent callback or an empty list keeps the runtime exit.
+The callback is a synchronous query on the HMI thread. Do not navigate,
+start work or request a refresh from it. On a dedicated nonempty list
+0.8.11 skips both the query and the extra row. Always build your own
+internal navigation independently of receiving this event.
+
+Older releases before 0.8.10 append their exit even on subpages.
+The event adds no fields to V1. Keep the existing ABI checks and ignore
+unknown events. Test both launch paths, including a confirmation page
+where Cancel returns to the previous list without executing the action.
 
 ## Trust and isolation
 

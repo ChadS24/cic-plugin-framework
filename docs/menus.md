@@ -81,10 +81,23 @@ attach initialises the catalog and the module environment, the following ones sh
 points the models at the active BMW object and capabilities are restored; actions of the other instances are ignored; the last
 close releases the modules. The routes mode is enabled by `CF_ROUTES`.
 
+Dedicated installed native entries open directly on focus and after installation.
+Use iDrive BACK to exit. The runtime does not append a row leading to the launcher.
+Missing apps retain the USB install action. Load failures still allow manual retry.
+
 Navigation shares a single active page. The plugin id is resolved at each opening and the minimum framework version is checked.
 No application is registered hot and the public BMW objects of the SDK are unchanged. For an `exec` entry the process starts only
 when **Abrir** is pressed, so regaining focus never spawns a process; the label `Lanzamiento solicitado` only means the shell
 accepted the request, so check an effect of the program itself.
+
+## Checking a dedicated entry
+
+1. Open an installed native app from its BMW section. Check that its list appears without selecting Open.
+2. Enter a child page. Its own Back action should return one level. Use iDrive BACK to leave the app.
+3. Launch through Settings > CFW > Manage > Options > Open and check the management exit on the root page.
+4. For an existing route with no installed app, check the USB install prompt and the missing-package hint.
+   After a successful installation on that entry the runtime attempts to open the native app.
+5. Check an executable entry separately. It must still wait for Open.
 
 ## Troubleshooting
 

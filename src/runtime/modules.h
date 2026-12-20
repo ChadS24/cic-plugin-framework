@@ -50,7 +50,8 @@ int cf_mod_find(const char *id);
 /* Carga (si hace falta) e inicia el módulo id desde dir/lib. Índice o CF_MOD_ERR_*. */
 int cf_mod_open(const char *id, const char *dir, const char *lib);
 
-/* Filas de la página del módulo + "« Volver" al final. Devuelve cuántas (>= 1). */
+/* Acceso directo sin salida adicional. Las listas vacías conservan una salida. */
+int cf_mod_rows_for_route(int s, char rows[][CF_ROW_MAX], int max, int direct);
 int cf_mod_rows(int slot, char rows[][CF_ROW_MAX], int max);
 
 /* Fila elegida. CICFW_SEL_STAY o CICFW_SEL_BACK ("« Volver" o el módulo lo pide). */

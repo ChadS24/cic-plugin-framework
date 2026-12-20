@@ -12,6 +12,15 @@ static int fails;
 static char g_loaded[256];
 static int g_loads, g_enter, g_leave, g_refresh;
 static int g_bad_abi;
+static int policy;
+static int32_t probe_event(void *self, uint32_t kind, uint32_t id, const void *parcel)
+{
+    if (kind == CICFW_MOD_EV_BACK_POLICY) {
+        CHECK(id > 0 && parcel == NULL);
+        return policy;
+    }
+    return cicfw_module_query()->event(self, kind, id, parcel);
+}
 static int g_probe, g_requests;
 static int g_startups;
 static const CicFwHostV1 *g_host;
@@ -28,6 +37,7 @@ static const CicFwModuleV1 *fake_load(const char *path)
     if (g_probe) {
         g_probe_module=*cicfw_module_query();
         g_probe_module.init=probe_init;
+        g_probe_module.event=probe_event;
         return &g_probe_module;
     }
     if (g_bad_abi) {
@@ -156,6 +166,13 @@ int main(void)
     CHECK(g_host->capabilities==3u);
     cf_mod_set_capabilities(3u | CICFW_HOST_CAP_HMI_PAGE);
     CHECK(cf_mod_rows(s, rows, CF_ROWS_MAX) == 6);
+    CHECK(cf_mod_rows_for_route(s, rows, CF_ROWS_MAX, 1) == 5);
+    CHECK(cf_mod_rows_for_route(s, rows, CF_ROWS_MAX, 0) == 6);
+    policy = CICFW_BACK_PROVIDED;
+    CHECK(cf_mod_rows(s, rows, CF_ROWS_MAX) == 5);
+    policy = 1;
+    CHECK(cf_mod_rows(s, rows, CF_ROWS_MAX) == 6);
+    policy = 0;
     CHECK(cf_mod_select(s, 4) == CICFW_SEL_STAY);
     CHECK(cf_mod_rows(s, rows, CF_ROWS_MAX) == 4);
     CHECK(cf_mod_event(s, CICFW_MOD_EV_ACTION, CICFW_HMI_TOOL3, 0));

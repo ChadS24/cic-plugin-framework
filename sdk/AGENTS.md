@@ -8,7 +8,7 @@ private BMW sources or LVGL engine sources.
 
 1. [Quick start](docs/quickstart.md): requirements and first project.
 2. [Components](docs/components.md): API and compiled reference recipes.
-3. [Lifecycle, input and focus](docs/lifecycle.md): limits you must preserve.
+3. [Lifecycle, input and focus](docs/lifecycle.md), including [native navigation](docs/lifecycle.md#native-list-navigation).
 4. [Build, tests and preview](docs/build-preview.md): required evidence.
 5. [Package and error recovery](docs/packaging-recovery.md): verifiable delivery.
 6. [Task template](docs/agent-task.md): specify the work before editing.

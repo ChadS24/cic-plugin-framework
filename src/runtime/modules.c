@@ -187,6 +187,11 @@ int cf_mod_open(const char *id, const char *dir, const char *lib)
 
 int cf_mod_rows(int s, char rows[][CF_ROW_MAX], int max)
 {
+    return cf_mod_rows_for_route(s, rows, max, 0);
+}
+
+int cf_mod_rows_for_route(int s, char rows[][CF_ROW_MAX], int max, int direct)
+{
     int n = 0, i;
     if (max < 1)
         return 0;
@@ -199,6 +204,8 @@ int cf_mod_rows(int s, char rows[][CF_ROW_MAX], int max)
         for (i = 0; i < n; ++i)
             rows[i][CF_ROW_MAX - 1] = 0; /* el módulo puede no terminar la cadena */
         g_mod[s].nrows = n;
+        if (n > 0 && (direct || cf_mod_event(s, CICFW_MOD_EV_BACK_POLICY, (uint32_t)n, 0) == CICFW_BACK_PROVIDED))
+            return n;
     }
     strcpy(rows[n++], CF_BACK_TEXT);
     return n;

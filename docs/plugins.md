@@ -64,10 +64,15 @@ ABI 2 introduced V1, 3 added graphics and input, 4 centralised logs and child pr
 | Function | Called |
 |---|---|
 | `init(host, &self)` | autostart or first opening (also after deleting and reinstalling the same version) |
-| `rows(self, rows, max)` | each repaint of its page; the runtime adds `« Volver` |
-| `select(self, row)` | row pressed; `CICFW_SEL_BACK` returns |
+| `rows(self, rows, max)` | each repaint of its page. Return only the rows owned by the module |
+| `select(self, row)` | return `CICFW_SEL_STAY` for internal navigation or `CICFW_SEL_BACK` to leave the module |
 | `event(self, kind, id, parcel)` | actions 112 to 117, normalised keys and visibility, data 230..243, `FOCUS` on return from fullscreen |
 | `shutdown(self)` | when the plugin is deleted or the runtime closes |
+
+On a dedicated native entry, CFW 0.8.11 skips the launcher exit for nonempty lists.
+Use iDrive BACK to exit. When opened through management, the module can suppress
+the runtime exit using `CICFW_MOD_EV_BACK_POLICY` (0.8.10+).
+See the [callback example and compatibility rules](sdk/contracts.md#native-list-navigation).
 
 Host services (`CicFwHostV1`): `refresh` (any thread), `enter_fullscreen` / `leave_fullscreen` (only from callbacks),
 `set_message` (label, errors only), `log`, `parcel_bytes`, `dir`, `native_app` (`bmw::PluginApp *`, for modules such as AA
@@ -141,7 +146,7 @@ time (`pkg.lock`).
 | Settings > CFW | `Instalar y gestionar apps`; `Reiniciar CIC (aplicar cambios)` only if a native is new or updated since boot | go to Manage; restart (asks a second selection) |
 | Manage | `+ Name` for USB plugins not installed, then the installed ones (`• ` when the USB carries another version), `« Volver` | `+`: install; installed: Options |
 | Options | `Abrir <name>`, `Actualizar a <version>` (only with another USB version), `Borrar <name>`, `« Volver` | open, update, delete, back |
-| App entry (R00..R03) | `Abrir <name>`; if not installed `Instalar <name>` (USB present) or `No instalada. Ver Ajustes CFW`; `Operación en curso...` while installing | open (a `native` opens directly on focus); install |
+| App entry (R00..R03) | Native list directly or `Abrir <name>` for exec. If not installed `Instalar <name>` (USB present) or `No instalada. Ver Ajustes CFW`; `Operación en curso...` while installing | open (a `native` opens directly on focus); install |
 
 Invalid USB plugins and those that need a newer CFW are not listed. While `pkg.sh` works, Manage shows
 `Operación en curso...` and refuses new operations; the runtime polls `pkg.lock` with `PluginApp::post` and repaints when it ends.

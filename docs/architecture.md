@@ -35,7 +35,7 @@ Decisions that follow from this:
    prepares the catalog and receives the capabilities. `open` follows explicitly; later focus calls `open` on the same
    instance and never repeats `attach`.
 3. [modules.c](../src/runtime/modules.c) loads a native module, validates `cicfw_module_query` and gives it a host with a
-   per-module context. `init` prepares its state, `rows` generates the list and the runtime adds `« Volver`.
+   per-module context. `init` prepares its state, `rows` generates the list and the runtime applies the [navigation policy](sdk/contracts.md#native-list-navigation) for the active entry.
 4. Libraries stay loaded until the process ends.
 
 If the file is missing or `dlopen` fails, a retry is allowed. A loaded but incompatible ELF requires an HmiMain restart. The

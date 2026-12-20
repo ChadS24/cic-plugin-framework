@@ -34,13 +34,17 @@ modules. Graphical apps run in their own process and draw on the layer manager o
 | Understand the design | [Architecture](docs/architecture.md), [SDK contracts](docs/sdk/contracts.md), [CIC SH4 ABI](docs/abi/cic-sh4.md) |
 | Know what is proven | [Status and validation](docs/status.md), [Changelog](docs/changelog.md) |
 
-## Status (0.8.8)
+[Native list navigation](docs/sdk/contracts.md#native-list-navigation) covers direct launch, installation,
+iDrive BACK and the optional callback for modules with internal pages.
+
+## Status (0.8.11)
 
 **Nothing of the framework as a whole has passed a car gate yet.** Host tests and the SH4 build pass; parts have run in the IDEmu
 emulator; the diagnosis transport has answered in an E90. [Status](docs/status.md) lists every component by evidence level.
 
 | Part | State |
 |---|---|
+| Direct native entries and optional module-owned Back row | host test, vehicle pending |
 | Bootstrap, runtime, loader, native modules, BMW page | host and SH4 build; emulator for most; car pending |
 | USB installer, per-app entries (`R00..R03`), uninstall, logs export | host (simulated mounts) and SH4 build; car pending |
 | Graphics provider and installer splash (LVGL 8.3.11, MIT) | host, build, emulator; the AA splash path it reuses is car-proven |
@@ -117,3 +121,12 @@ docs/                     documentation
 See [AGENTS.md](AGENTS.md). In short: distinguish host, build and car evidence; never include firmware, PRG files or keys in Git;
 HMI calls stay on the HMI thread and blocking I/O stays off it; the flash loader contains no diagnosis, graphics or catalog; and a
 build never deploys to a vehicle. Android Auto (`cic-aa-plugin`) is not modified from here.
+
+## License
+
+The original software is available under the [PolyForm Noncommercial License 1.0.0](LICENSE.md).
+You may use, modify and share it for noncommercial purposes under those terms.
+For commercial use, including sales, paid installations and bundling with a paid product
+or service, contact [josemalm32](https://github.com/josemalm32) for a separate license.
+
+See [NOTICE.md](NOTICE.md) for the required attribution and third-party terms.
