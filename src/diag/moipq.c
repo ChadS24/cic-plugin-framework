@@ -1,6 +1,6 @@
 /* moipq: one MOIP session, several read-only queries to one ECU.
  *   moipq [-p port] [-t tester-hex] <ecu-hex> <request-hex> [request-hex ...]
- * -t registers as 06/<tester> instead of 06/F4 (experimental).
+ * -t registers as 06/<tester> instead of the default 06/F7.
  * Example (USB test): moipq 12 22F150 1A80
  * Prints one line per request; exit code = result of the last request
  * (0 positive, 1 NRC, 2 timeout, 3 refused/I/O, 4 open failed). */

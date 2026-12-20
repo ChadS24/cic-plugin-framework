@@ -2,10 +2,11 @@
 #define CICFW_DIAG_H
 /* Read-only ECU diagnosis over the CIC's own MOIP service (127.0.0.1:10200).
  *
- * Route (car-proven for the JBE, 2026-12-20, MOIP-IOC-USB 1.6):
- *   CIC registers as diagnosis model 06/F4, sends FktID 0050 OpType 0 (Start)
- *   with payload [F4, ecu, service...]; the gateway answers OpType 0C with
- *   [ecu, F4, response...]. DDE (0x12) through the same route: pending.
+ * Route (car-proven 2026-12-20, E90 N57):
+ *   CIC registers as diagnosis model 06/<tester>, sends FktID 0050 OpType 0 (Start)
+ *   with payload [tester, ecu, service...]; the gateway answers OpType 0C with
+ *   [ecu, tester, response...]. Tester F7 or FA reaches PT-CAN (DDE 0x12, KWP);
+ *   F4 reaches only K-CAN (JBE, CAS, KOMBI). Full reference: docs/moip-api.md.
  *
  * Blocking I/O: never call these from the HMI thread. One session belongs to
  * one thread. Deadlines are absolute cicfw_clock_ms() values (uint32 wrap).
@@ -30,10 +31,11 @@ typedef struct {
 
 typedef struct {
     long sock;            /* -1 when closed */
-    unsigned tester;      /* model instance = tester address (default F4) */
+    unsigned tester;      /* model instance = tester address (default F7) */
     int listed;           /* 06/<tester> was in the registry at open */
     int network;          /* -1 unknown, 0 off, 1 on */
     int snapshot;         /* full registry seen */
+    int allow_clear;      /* 1 = 14 clear-DTC requests may be sent (off after every open) */
     int gateway;          /* 06/<tester> present in registry */
     int registered;       /* REG_MODEL sent */
     unsigned most_error;  /* last MOST error code (0 = none) */
@@ -46,7 +48,7 @@ enum {
     CICFW_MOIP_EV_OTHER = 0,
     CICFW_MOIP_EV_VERSION,   /* a = major, b = minor */
     CICFW_MOIP_EV_STATUS,    /* a = network (0/1) or -1 for other status */
-    CICFW_MOIP_EV_REGISTRY,  /* a = change, b = F4 present (1/0) */
+    CICFW_MOIP_EV_REGISTRY,  /* a = change, b = 06/<tester> present (1/0) */
     CICFW_MOIP_EV_DIAG,      /* frame filled */
     CICFW_MOIP_EV_PROCESSING,/* 0B/0A: request accepted, still working */
     CICFW_MOIP_EV_ERROR      /* a = MOST error code, b = info */
@@ -66,17 +68,26 @@ cicfw_u32 cicfw_clock_ms(void);
  * 10, 11, 14, 27, 2E, 2F, 30, 31, 34-37, 3B, 85, is refused. */
 int cicfw_diag_allowed(const unsigned char *req, unsigned size);
 
+/* Clear-DTC allowlist: KWP 14 FF 00 / 14 FF FF (3 bytes), UDS 14 FF FF FF
+ * (4 bytes). Anything else (specific groups, other write services) is
+ * refused. Only honoured when the session opted in with
+ * cicfw_moip_allow_clear(); cicfw_diag_allowed() stays read-only. */
+int cicfw_diag_clear_allowed(const unsigned char *req, unsigned size);
+/* Opt the session in (1) or out (0) of clear-DTC requests. open resets it. */
+void cicfw_moip_allow_clear(CicFwMoip *m, int on);
+
 /* Pure helpers (no I/O), exposed for tests and tools. */
 int cicfw_moip_build_request(unsigned char *out, unsigned cap, unsigned tester, unsigned target,
                              const unsigned char *req, unsigned size);
 int cicfw_moip_parse(const unsigned char *b, unsigned len, unsigned tester, CicFwMoipEvent *ev);
 
-/* Session. open: 0 ok, -1 I/O or protocol, -2 network off, -3 no 06/F4 in
+/* Session. open: 0 ok, -1 I/O or protocol, -2 network off, -3 no 06/<tester> in
  * registry before deadline. The 2 s settle after REG_MODEL is included. */
 int cicfw_moip_open(CicFwMoip *m, unsigned port, cicfw_u32 deadline);
-/* Experimental: register as diagnosis model 06/<tester> instead of 06/F4.
- * Only F4 is car-proven. An instance missing from the registry is still
- * tried (result -3 is reserved for F4). */
+/* Experimental: register as diagnosis model 06/<tester> instead of the default.
+ * Car results: F7 and FA reach PT-CAN, F4 only K-CAN, EF/EE/EC/DF nothing.
+ * An instance missing from the registry is still tried (result -3 is
+ * reserved for the default tester). */
 int cicfw_moip_open_as(CicFwMoip *m, unsigned port, unsigned tester, cicfw_u32 deadline);
 /* send: 0 sent, -1 refused/I/O. tester must equal the session tester. */
 int cicfw_moip_send(void *ctx, unsigned target, unsigned tester,
@@ -93,6 +104,19 @@ void cicfw_moip_close(void *ctx);
 int cicfw_diag_query(CicFwMoip *m, unsigned target, const unsigned char *req, unsigned size,
                      CicFwDiagFrame *reply, unsigned *nrc,
                      unsigned response_ms, unsigned pending_ms);
+
+/* Collective query: send req to target (physical or functional, e.g. 0xDF)
+ * and gather replies from ANY source addressed to the tester, unlike
+ * cicfw_diag_query() which keeps only target->tester frames. Pending
+ * (7F xx 78) frames extend the wait but are not stored. Collection ends when
+ * `max` frames are held, or `idle_ms` pass without a new reply after the
+ * first one, or `response_ms` pass with none. Positive (req[0]+0x40) and
+ * negative (7F req[0] nrc) replies are stored in order of arrival.
+ * Returns the number of stored frames (0 = silence), -1 on refusal/I/O/MOST
+ * error (session closed). */
+int cicfw_diag_collect(CicFwMoip *m, unsigned target, const unsigned char *req, unsigned size,
+                       CicFwDiagFrame *frames, unsigned max,
+                       unsigned response_ms, unsigned idle_ms);
 
 #ifdef __cplusplus
 }
