@@ -8,7 +8,9 @@ Transport for querying ECUs from the CIC through its own MOIP service
 | Date | Build | Target | Result |
 |---|---|---|---|
 | 2026-12-20 | MOIP-IOC-USB 1.6 | JBE `00` | `1A80` -> `5A80...` (18 bytes, ~1.8 s); `22F150` -> `7F2212` |
-| 2026-12-20 | MOIP-IOC-USB 1.7 | DDE `12` | pending |
+| 2026-12-20 | MOIP-IOC-USB 1.7 | DDE `12` | no reply (1A80, 22 s) |
+| 2026-12-20 | 1.8 (`moipq`) | JBE `00`, CAS `40`, KOMBI `60` | `1A80` positive in 49/82/162 ms; `22F150` NRC 12; two requests per session OK |
+| 2026-12-20 | 1.8 (`moipq`) | DDE `12` (x2), EGS `18`, DSC `29` | timeout 3 s on both requests: PT-CAN not reached |
 
 ## Protocol
 
@@ -35,6 +37,5 @@ Not interpreted on the CIC. PRG -> job table is generated on the PC
 
 ## Open
 
-- Several requests on one MOIP session (1.6 sent one per connection).
-- DDE through the gateway; concurrency with BMW's own diagnosis users.
+- PT-CAN (DDE/EGS/DSC) not reached: JBE gateway table likely forwards only other testers. Concurrency with BMW's own diagnosis users.
 - Export in runtime.so / SDK once the DDE answers.
