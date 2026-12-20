@@ -80,14 +80,9 @@ int cicfw_diag_clear_allowed(const unsigned char *r, unsigned n)
     return 0;
 }
 
-void cicfw_moip_allow_clear(CicFwMoip *m, int on)
+static int request_ok(const unsigned char *r, unsigned n)
 {
-    if (m) m->allow_clear = on ? 1 : 0;
-}
-
-static int request_ok(const CicFwMoip *m, const unsigned char *r, unsigned n)
-{
-    return cicfw_diag_allowed(r, n) || (m && m->allow_clear && cicfw_diag_clear_allowed(r, n));
+    return cicfw_diag_allowed(r, n) || cicfw_diag_clear_allowed(r, n);
 }
 
 /* ---- framing ------------------------------------------------------------ */
@@ -301,7 +296,7 @@ int cicfw_moip_send(void *ctx, unsigned target, unsigned tester,
     Byte buf[14 + 128];
     int k;
     if (!m || m->sock < 0 || !m->registered || tester != m->tester) return -1;
-    if (!request_ok(m, req, n)) return -1;
+    if (!request_ok(req, n)) return -1;
     k = cicfw_moip_build_request(buf, sizeof buf, m->tester, target, req, n);
     if (k < 0) return -1;
     m->most_error = 0; m->most_info = 0;
@@ -329,7 +324,7 @@ int cicfw_diag_query(CicFwMoip *m, unsigned target, const unsigned char *req, un
     cicfw_u32 deadline;
     unsigned guard;
     if (nrc) *nrc = 0;
-    if (!request_ok(m, req, n)) return -1;
+    if (!request_ok(req, n)) return -1;
     if (m->sock < 0 && cicfw_moip_open_as(m, 0, m->tester ? m->tester : CICFW_DIAG_TESTER,
                                           cicfw_clock_ms() + 8000u)) return -1;
     if (cicfw_moip_send(m, target, m->tester, req, n, cicfw_clock_ms() + 1000u)) goto fail;
@@ -357,12 +352,10 @@ int cicfw_diag_collect(CicFwMoip *m, unsigned target, const unsigned char *req, 
 {
     cicfw_u32 deadline;
     unsigned count = 0, guard;
-    if (!m || !frames || !max || !request_ok(m, req, n)) return -1;
+    if (!m || !frames || !max || !request_ok(req, n)) return -1;
     if (m->sock < 0) {
-        int keep = m->allow_clear;
         if (cicfw_moip_open_as(m, 0, m->tester ? m->tester : CICFW_DIAG_TESTER,
                                cicfw_clock_ms() + 8000u)) return -1;
-        m->allow_clear = keep;
     }
     if (cicfw_moip_send(m, target, m->tester, req, n, cicfw_clock_ms() + 1000u)) goto fail;
     deadline = cicfw_clock_ms() + response_ms;

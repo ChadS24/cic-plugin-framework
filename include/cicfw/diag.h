@@ -35,7 +35,6 @@ typedef struct {
     int listed;           /* 06/<tester> was in the registry at open */
     int network;          /* -1 unknown, 0 off, 1 on */
     int snapshot;         /* full registry seen */
-    int allow_clear;      /* 1 = 14 clear-DTC requests may be sent (off after every open) */
     int gateway;          /* 06/<tester> present in registry */
     int registered;       /* REG_MODEL sent */
     unsigned most_error;  /* last MOST error code (0 = none) */
@@ -69,12 +68,10 @@ cicfw_u32 cicfw_clock_ms(void);
 int cicfw_diag_allowed(const unsigned char *req, unsigned size);
 
 /* Clear-DTC allowlist: KWP 14 FF 00 / 14 FF FF (3 bytes), UDS 14 FF FF FF
- * (4 bytes). Anything else (specific groups, other write services) is
- * refused. Only honoured when the session opted in with
- * cicfw_moip_allow_clear(); cicfw_diag_allowed() stays read-only. */
+ * (4 bytes), i.e. clear all groups. Always accepted by send/query/collect,
+ * together with cicfw_diag_allowed(). Specific groups and every other write
+ * service are refused. cicfw_diag_allowed() itself stays read-only. */
 int cicfw_diag_clear_allowed(const unsigned char *req, unsigned size);
-/* Opt the session in (1) or out (0) of clear-DTC requests. open resets it. */
-void cicfw_moip_allow_clear(CicFwMoip *m, int on);
 
 /* Pure helpers (no I/O), exposed for tests and tools. */
 int cicfw_moip_build_request(unsigned char *out, unsigned cap, unsigned tester, unsigned target,

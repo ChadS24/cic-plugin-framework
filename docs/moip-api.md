@@ -6,8 +6,8 @@ Implementation: [`src/diag/moip.c`](../src/diag/moip.c). Command-line tool: [`mo
 
 <p align="center"><img src="images/moip-session.svg" width="95%" alt="Sequence of a MOIP diagnosis session"></p>
 
-**Read-only by design.** Only services on an allowlist reach the wire; everything else is refused before
-the socket is touched. The only opt-in exception is a clear-DTC request (see [Allowlist](#allowlist)).
+**Allowlist only.** Reads plus clear-all-DTC reach the wire; everything else is refused before the socket is
+touched (see [Allowlist](#allowlist)).
 
 ## At a glance
 
@@ -86,7 +86,6 @@ typedef struct {
     int listed;           /* 06/<tester> was in the registry at open */
     int network;          /* -1 unknown, 0 off, 1 on */
     int snapshot;         /* full registry seen */
-    int allow_clear;      /* clear-DTC opt-in, reset by every open */
     int gateway;          /* 06/<tester> is present in the registry */
     int registered;       /* REG_MODEL sent */
     unsigned most_error;  /* last MOST error code, 0 = none */
@@ -109,7 +108,6 @@ useful for diagnostics. A session is about 2.1 KiB: keep it in static or heap st
 | `void cicfw_moip_close(ctx)` | Close the socket. Safe on an already closed session |
 | `int cicfw_diag_query(m, target, req, size, reply, nrc, response_ms, pending_ms)` | Open if needed, send, wait for the reply of `target`, handle pending |
 | `int cicfw_diag_collect(m, target, req, size, frames, max, response_ms, idle_ms)` | Send once and gather replies from any source (functional addressing) |
-| `void cicfw_moip_allow_clear(m, on)` | Opt in or out of clear-DTC requests |
 | `cicfw_u32 cicfw_clock_ms(void)` | Monotonic milliseconds used by every deadline |
 
 `ctx` is a `CicFwMoip *`. `send`, `receive` and `close` have the exact shape of `N57TransportOps`, so an app
@@ -183,11 +181,10 @@ for (;;) {
 
 Everything else is refused, notably `10`, `11`, `27`, `2E`, `2F`, `30`, `31`, `34` to `37`, `3B` and `85`.
 
-**Clear DTC (opt-in).** `14` is refused unless the session called `cicfw_moip_allow_clear(&moip, 1)`.
-Even then only `14 FF 00`, `14 FF FF` (KWP, 3 bytes) and `14 FF FF FF` (UDS, 4 bytes) pass: clearing all
-groups. `cicfw_diag_clear_allowed()` tests the shape alone. `cicfw_moip_open*` resets the flag, and
-`cicfw_diag_query` re-opens a closed session, so open the session yourself and enable the flag afterwards.
-`cicfw_diag_collect` preserves the flag across its own re-open.
+**Clear DTC.** `14 FF 00` and `14 FF FF` (KWP, 3 bytes) and `14 FF FF FF` (UDS, 4 bytes) are always accepted: clear all
+groups. Specific groups (`14 12 34 56`) are refused. `cicfw_diag_clear_allowed()` tests that shape alone;
+`cicfw_diag_allowed()` stays read-only. Clearing erases the ECU's fault memory and freeze frames, so read and
+store the DTCs first.
 
 ## Tester instances
 

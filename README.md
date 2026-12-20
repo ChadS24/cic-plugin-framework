@@ -62,7 +62,7 @@ if (!cicfw_moip_open(&m, 0, cicfw_clock_ms() + 10000u)) {            /* tester 0
 }
 ```
 
-Read-only allowlist, blocking I/O off the HMI thread, no cable. Wire protocol, tester instances, results per ECU and the
+Allowlist (reads and clear-all-DTC), blocking I/O off the HMI thread, no cable. Wire protocol, tester instances, results per ECU and the
 `moipq` tool are in the [MOIP API](docs/moip-api.md).
 
 ## Build and test
