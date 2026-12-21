@@ -26,4 +26,4 @@ boot image. That says nothing about writing coding in a car.
 ## What a lab result means
 
 A lab pass shows that the XML, the manifests and the SH4 libraries are accepted by the emulated HmiMain and that actions reach the
-runtime. It does not show behaviour on the real HDD, with the real BMW manager over time, or in the vehicle. See [status](../status.md).
+runtime. It does not show behaviour on the real HDD, with the real BMW manager over time, or in the vehicle.
