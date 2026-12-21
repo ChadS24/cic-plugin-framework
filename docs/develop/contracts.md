@@ -98,7 +98,7 @@ native module displays its rows. It does not invoke the first row's action.
 
 | Entry | What the driver sees | How to leave |
 |---|---|---|
-| Dedicated BMW entry (R00–R03), installed native module, CFW 0.8.11+ | The module list on focus and after installation completes on this entry | Physical iDrive BACK |
+| Dedicated BMW entry (R00–R15), installed native module, CFW 0.8.11+ | The module list on focus and after installation completes on this entry | Physical iDrive BACK |
 | Settings > CFW > Manage > Options > Open | The module list with a runtime exit unless the module supplies navigation | Select the runtime exit to return to CFW |
 | Dedicated entry, missing module | Install if the matching USB package is available, otherwise a settings hint | iDrive BACK |
 | Dedicated entry, executable plugin | Open, requiring an explicit selection | iDrive BACK |

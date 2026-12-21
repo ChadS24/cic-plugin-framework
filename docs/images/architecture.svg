@@ -15,9 +15,9 @@
   <text x="54" y="138" fill="#8b98a9" font-size="12">entry "CFW" in Settings</text>
   <rect x="40" y="162" width="238" height="52" rx="8" fill="#1b2635" stroke="#33465f"/>
   <text x="54" y="184" fill="#e6edf3">R00..R15 manifests -> CFW.so</text>
-  <text x="54" y="202" fill="#8b98a9" font-size="12">one BMW menu entry per app (max 4)</text>
-  <text x="40" y="238" fill="#8b98a9" font-size="12">Read by HmiMain at start, before the HDD</text>
-  <text x="40" y="256" fill="#8b98a9" font-size="12">is guaranteed. Generic, never per app.</text>
+  <text x="54" y="202" fill="#8b98a9" font-size="12">one BMW menu entry per app (max 16)</text>
+  <text x="40" y="238" fill="#8b98a9" font-size="12">CFW.xml stays in flash: Settings works</text>
+  <text x="40" y="256" fill="#8b98a9" font-size="12">without HDD. App entry XML is on the HDD.</text>
   <text x="40" y="282" fill="#8b98a9" font-size="12">Bootstrap = factory + trampolines + loader</text>
 
   <!-- HmiMain -->
@@ -39,7 +39,7 @@
   <text x="702" y="82" fill="#ffb43c" font-weight="600">HDD /mnt/hbdebug/cicfw/</text>
   <g font-family="Consolas, Menlo, monospace" font-size="12" fill="#e6edf3">
     <text x="702" y="108">runtime.so  pkg.sh  routes.ini</text>
-    <text x="702" y="128">libcicfw-gfx.so</text>
+    <text x="702" y="128">libcicfw-gfx.so  entries/Rnn.xml</text>
     <text x="702" y="148">apps/&lt;id&gt;/active</text>
     <text x="702" y="168">apps/&lt;id&gt;/&lt;version&gt;/plugin.ini</text>
     <text x="702" y="188">data/&lt;id&gt;/</text>

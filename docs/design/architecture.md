@@ -5,8 +5,11 @@
 ## Why two layers
 
 The CIC reads a plugin's XML (`DescFile`) when HmiMain starts, before the HDD is guaranteed. So a small, stable
-**bootstrap** lives in flash with a reserved **generic** XML (never one per app), and everything that changes lives on the
-HDD in a **runtime** that the bootstrap loads on demand. A broken HDD never blocks the rest of the HMI.
+**bootstrap** lives in flash with a reserved **generic** XML, and everything that changes lives on the HDD in a **runtime** that
+the bootstrap loads on demand. A broken HDD never blocks the rest of the HMI.
+
+App entries reuse the same bootstrap: each is a flash manifest that loads `CFW.so`, with its XML on the HDD. If the HDD is late,
+the entry starts as soon as its XML appears ([menu entries](../develop/menu-entries.md)). The `CFW` entry keeps its XML in flash.
 
 | Layer | Where | Size | Contains | Never contains |
 |---|---|---|---|---|
