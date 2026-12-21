@@ -1,12 +1,4 @@
-# Plugins: format, types and lifecycle
-
-## 0.8.16 native module language
-
-CFW sends the last known CIC language as model 238 on native app open, reopen and autostart, before rendering rows. Read it through parcel_bytes. If the language is still unknown, the module keeps its default until a live update arrives.
-
-## 0.8.15 logging
-
-Settings > CFW > Logging toggles /mnt/hbdebug/cicfw/logs.on (absent by default). Framework and plugin messages follow the setting immediately. Child output and package traces follow it at launch, so reopen active plugins to switch their output. Existing files are retained. The USB installer report and pkg.status remain available for installation and recovery.
+# Writing a plugin
 
 A plugin is a folder with a `plugin.ini` and either an executable or a native library. It lives on a USB
 stick under `plugins/<id>/` and is installed from **Settings > CFW > Install and manage apps** onto the HDD.
@@ -40,7 +32,7 @@ menu=VehicleInformation ; optional. BMW section of the app's own entry (see belo
 
 `menu` values: `Multimedia` (default, also for empty or `Apps`), `VehicleInformation`, `Settings`,
 `Navigation`, `Radio`, `Phone`, `OnlineServices`, `Addressbook`. Unknown values fall back to Multimedia.
-See [menus](menus.md).
+See [menus](menu-entries.md).
 
 Rules: `key=value` lines; `;` or `#` start a comment; whitespace around key and value is trimmed; unknown
 keys are ignored (forward compatibility); a missing or invalid required key makes the plugin **invalid** and
@@ -65,7 +57,7 @@ paths, `..` and duplicates are rejected.
 
 ### Native module
 
-The library exports `cicfw_module_query` and returns `CicFwModuleV1` (see [`module.h`](../include/cicfw/module.h)).
+The library exports `cicfw_module_query` and returns `CicFwModuleV1` (see [`module.h`](../../include/cicfw/module.h)).
 ABI 2 introduced V1, 3 added graphics and input, 4 centralised logs and child processes. Always check
 `host->struct_size` and the capability bits before using an extension.
 
@@ -77,15 +69,15 @@ ABI 2 introduced V1, 3 added graphics and input, 4 centralised logs and child pr
 | `event(self, kind, id, parcel)` | actions 112 to 117, normalised keys and visibility, data 230..243, `FOCUS` on return from fullscreen |
 | `shutdown(self)` | when the plugin is deleted or the runtime closes |
 
-On a dedicated native entry, CFW 0.8.11 skips the launcher exit for nonempty lists.
+On a dedicated native entry, CFW adds no launcher exit to a nonempty list.
 Use iDrive BACK to exit. When opened through management, the module can suppress
 the runtime exit using `CICFW_MOD_EV_BACK_POLICY` (0.8.10+).
-See the [callback example and compatibility rules](sdk/contracts.md#native-list-navigation).
+See the [callback example and compatibility rules](contracts.md#native-list-navigation).
 
 Host services (`CicFwHostV1`): `refresh` (any thread), `enter_fullscreen` / `leave_fullscreen` (only from callbacks),
 `set_message` (label, errors only), `log`, `parcel_bytes`, `dir`, `native_app` (`bmw::PluginApp *`, for modules such as AA
 that talk to the BMW framework), and the extensions `capabilities`, `gfx_library`, `request_leave_fullscreen`, `data_dir`,
-`spawn_logged` and `hmi_page` (the [BMW page](hmi-page.md)).
+`spawn_logged` and `hmi_page` (the [BMW page](bmw-page.md)).
 
 Rules:
 
@@ -95,7 +87,7 @@ Rules:
 - One instance per app. Rows go into the reserved list 103; fullscreen is the reserved terminalUI 20. The module
   never receives arbitrary BMW ids.
 
-Example: [`examples/native-demo`](../examples/native-demo/native_demo.c) (counter, fullscreen, keys, BMW page). The build
+Example: [`examples/native-demo`](../../examples/native-demo/native_demo.c) (counter, fullscreen, keys, BMW page). The build
 leaves it in `out/pkg/usb/plugins/native-demo`.
 
 ## Autostart (`autostart=1`)
@@ -121,7 +113,8 @@ Safeguards against a restart loop from a broken module:
   runtime.so
   libcicfw-gfx.so  libcicfw-lvgl8.so.1  libcicfw-ui.so.1  LVGL-LICENCE.txt
   pkg.sh                      installer driver (separate process)
-  routes.ini                  Rnn=<plugin id>, written by the USB installer
+  routes.ini                  Rnn=<plugin id>, written with the menu entries
+  entries/Rnn.xml             XML of each BMW app entry
   pkg.status  pkg.lock        last operation state and lock
   autostart.fail              boot counter
   apps/<id>/active            one line: active version
@@ -149,16 +142,10 @@ time (`pkg.lock`).
 
 ## Menu rows
 
-| Where | Rows | On press |
-|---|---|---|
-| Settings > CFW | `Instalar y gestionar apps`; `Reiniciar CIC (aplicar cambios)` only if a native is new or updated since boot | go to Manage; restart (asks a second selection) |
-| Manage | `+ Name` for USB plugins not installed, then the installed ones (`• ` when the USB carries another version), `« Volver` | `+`: install; installed: Options |
-| Options | `Abrir <name>`, `Actualizar a <version>` (only with another USB version), `Borrar <name>`, `« Volver` | open, update, delete, back |
-| App entry (R00..R03) | Native list directly or `Abrir <name>` for exec. If not installed `Instalar <name>` (USB present) or `No instalada. Ver Ajustes CFW`; `Operación en curso...` while installing | open (a `native` opens directly on focus); install |
-
-Invalid USB plugins and those that need a newer CFW are not listed. While `pkg.sh` works, Manage shows
-`Operación en curso...` and refuses new operations; the runtime polls `pkg.lock` with `PluginApp::post` and repaints when it ends.
-The entry for a new app is created the next time the CFW USB is inserted ([menus](menus.md)).
+The rows of Settings > CFW and of each app entry are described in [using CFW](../user/using-cfw.md). While `pkg.sh` works, Manage
+shows `Working...` and refuses new operations; the runtime polls `pkg.lock` with `PluginApp::post` and repaints when it ends.
+Apps that are invalid or need a newer CFW are not listed. The BMW entry of a new app is created by the package worker after
+installation ([menu entries](menu-entries.md)).
 
 ## Flash reserve for native modules
 
@@ -170,9 +157,9 @@ The flash XML is read only when HmiMain starts, so `CFW.xml` reserves ids up fro
 | `raAction` of the terminalUI | 112 | keys and rotation to the runtime |
 | `hmiAction` to 20 / to 10 | 21 / 22 | enter terminalUI / return |
 | `actionEvent` | 23 / 24 | fired by the runtime with `triggerEvent` for 21 / 22 |
-| Bar state, navigation action, event | 30 / 31 / 32 | [BMW page](hmi-page.md) |
+| Bar state, navigation action, event | 30 / 31 / 32 | [BMW page](bmw-page.md) |
 | Page actions | 113 to 117 | button, option and three tools |
 | Page models | 150 to 160 | texts, boolean and icons |
 
-Details of the contract in [architecture](architecture.md) and [SDK contracts](sdk/contracts.md). See also
-[version history](changelog.md) for the ABI each extension arrived with.
+Details of the contract in [architecture](../design/architecture.md) and [SDK contracts](contracts.md). See also
+[version history](../changelog.md) for the ABI each extension arrived with.

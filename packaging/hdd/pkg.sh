@@ -1,5 +1,5 @@
 #!/bin/sh
-# CFW plugin installer (docs/plugins.md). Launched by runtime.so as a separate
+# CFW plugin installer (docs/develop/plugins.md). Launched by runtime.so as a separate
 # process; never runs on the HMI thread. One operation at a time (pkg.lock).
 #   sh pkg.sh install <src-dir> <id> <version>
 #   sh pkg.sh remove <id>

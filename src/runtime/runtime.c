@@ -1,5 +1,5 @@
 /*
- * Runtime CFW v1 (docs/plugins.md): catálogo de plugins en HDD, menú en la lista
+ * Runtime CFW v1 (docs/develop/plugins.md): catálogo de plugins en HDD, menú en la lista
  * nativa, lanzamiento de plugins exec e instalación/desinstalación desde USB
  * delegada a pkg.sh (proceso aparte: el hilo HMI nunca copia ni borra).
  * Se instala en /mnt/hbdebug/cicfw/runtime.so.

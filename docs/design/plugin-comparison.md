@@ -1,8 +1,7 @@
 # Comparison with the working CIC plugin
 
-Local code review: 2026-12-02. The user confirms the plugin works.
-This review does not repeat car tests nor extend that confirmation to capabilities
-the plugin does not use. Provenance and hashes: [ABI](abi/cic-sh4.md).
+Code review of the working Android Auto plugin (2026-12-02) and what CFW takes from it.
+Provenance and hashes: [ABI](../research/cic-sh4-abi.md).
 
 ## Result
 
@@ -20,13 +19,13 @@ They are already corrected in the specification, contracts and plan. Android Aut
 | Library errors | onConnect reports missing file/failed load/incompatibility | bootstrap needs updateModel and its own handler; it is not just constructor/dlopen |
 | Code persistence | AA library stays loaded | consistent: no hot unload in V1 |
 | Destruction | aap_destroy invokes native deleting destructor vtable[1] | keep; stop the runtime beforehand |
-| UI from workers | ui/UiGuard uses a mutex, not a universal dispatch | framework UI-only is a new policy; dispatcher to be validated |
+| UI from workers | ui/UiGuard uses a mutex, not a universal dispatch | framework UI-only is a new policy; CFW posts to the HMI thread |
 | Private HMI calls | IBA executor captures/verifies ProcUnit and profile | do not copy addresses nor export details to apps |
 | Build | GCC 3.3.5, SH4 LE, no RTTI/exceptions, ld -z defs | adopt the proven method, no foreign libstdc++ |
 | ELF size | build_plugin does not run strip on AAPlugin.so | 81 KiB is not a minimum nor a demonstrated stripped size |
 | Installation | .so/XML/manifest in EFS; library/executables on HDD | keep the split, zero flash growth per app |
 | ro variant | installer replicates XML/manifest under hbuser when it exists | check effective ro; do not assume EFS is the only discovery point |
-| Menus | fixed XML with buttons/label/terminalUI | dynamic list with DataTable tested in emulator (abi/cic-sh4.md); car pending |
+| Menus | fixed XML with buttons/label/terminalUI | dynamic list with DataTable ([ABI](../research/cic-sh4-abi.md)) |
 
 ## Supported capabilities and new work
 

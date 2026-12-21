@@ -1,6 +1,6 @@
 /*
  * Declaraciones mínimas privadas del framework de plugins CIC (SH4 LE, 32 bits).
- * Fuente: ../cic-aa-plugin src/plugin/AAPlugin.cpp (ver docs/abi/cic-sh4.md).
+ * Fuente: ../cic-aa-plugin src/plugin/AAPlugin.cpp (ver docs/research/cic-sh4-abi.md).
  * Solo bootstrap y adaptador runtime incluyen este archivo; nunca el SDK público.
  */
 #ifndef CICFW_CIC_PLUGIN_ABI_H

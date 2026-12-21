@@ -6,7 +6,7 @@
  *   CIC registers as diagnosis model 06/<tester>, sends FktID 0050 OpType 0 (Start)
  *   with payload [tester, ecu, service...]; the gateway answers OpType 0C with
  *   [ecu, tester, response...]. Tester F7 or FA reaches PT-CAN (DDE 0x12, KWP);
- *   F4 reaches only K-CAN (JBE, CAS, KOMBI). Full reference: docs/moip-api.md.
+ *   F4 reaches only K-CAN (JBE, CAS, KOMBI). Full reference: docs/develop/moip-api.md.
  *
  * Blocking I/O: never call these from the HMI thread. One session belongs to
  * one thread. Deadlines are absolute cicfw_clock_ms() values (uint32 wrap).

@@ -1,4 +1,4 @@
-/* Núcleo portable del bootstrap. Ver loader.h y docs/sdk/contracts.md. C89. */
+/* Núcleo portable del bootstrap. Ver loader.h y docs/develop/contracts.md. C89. */
 #include <string.h>
 #include "bootstrap/loader.h"
 

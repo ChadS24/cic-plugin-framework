@@ -1,6 +1,6 @@
 # Architecture
 
-<p align="center"><img src="images/architecture.svg" width="95%" alt="CFW architecture: flash bootstrap, HDD runtime, native modules and exec apps"></p>
+<p align="center"><img src="../images/architecture.svg" width="95%" alt="CFW architecture: flash bootstrap, HDD runtime, native modules and exec apps"></p>
 
 ## Why two layers
 
@@ -17,25 +17,25 @@ HDD in a **runtime** that the bootstrap loads on demand. A broken HDD never bloc
 
 Decisions that follow from this:
 
-- The name `CFW` has three letters like `AAP` and `CMD`, the only names proven in the car.
+- The name `CFW` has three letters, like the `AAP` and `CMD` plugins.
 - The bootstrap registers every handler (trampoline) in the factory. The runtime never calls `addHandler`.
 - `exec` runs in a separate process. `native` shares HmiMain and requires trust: see [Trust](#trust-and-isolation).
-- Own graphics run in a separate process with LVGL on the layer manager, the path already proven by the AA installer splash.
+- Own graphics run in a separate process with LVGL on the layer manager, the same path the Android Auto installer splash uses.
 - The public SDK is a versioned C API. Implementations may be C++ compatible with the SH4 compiler (no STL, exceptions or RTTI across
   the boundary).
 - Android Auto (`cic-aa-plugin`) is not modified; its port would be a native module with the same menu rows.
 
 ## Loading
 
-1. HmiMain reads the [manifest](../packaging/flash/CFW.manifest) and [XML](../packaging/flash/CFW.xml). The factory
-   `cf_create` ([bootstrap.cpp](../src/bootstrap/bootstrap.cpp)) builds one `bmw::PluginApp` from the dependencies and parameters
+1. HmiMain reads the [manifest](../../packaging/flash/CFW.manifest) and [XML](../../packaging/flash/CFW.xml). The factory
+   `cf_create` ([bootstrap.cpp](../../src/bootstrap/bootstrap.cpp)) builds one `bmw::PluginApp` from the dependencies and parameters
    BMW passes, and registers a minimal handler **without touching the HDD**.
-2. On first focus (the CFW entry or an app entry), or from the deferred load, the [loader](../src/bootstrap/loader.c) opens
+2. On first focus (the CFW entry or an app entry), or from the deferred load, the [loader](../../src/bootstrap/loader.c) opens
    `/mnt/hbdebug/cicfw/runtime.so`, resolves `cicfw_runtime_query` and attaches. The runtime resolves the BMW symbols,
    prepares the catalog and receives the capabilities. `open` follows explicitly; later focus calls `open` on the same
    instance and never repeats `attach`.
-3. [modules.c](../src/runtime/modules.c) loads a native module, validates `cicfw_module_query` and gives it a host with a
-   per-module context. `init` prepares its state, `rows` generates the list and the runtime applies the [navigation policy](sdk/contracts.md#native-list-navigation) for the active entry.
+3. [modules.c](../../src/runtime/modules.c) loads a native module, validates `cicfw_module_query` and gives it a host with a
+   per-module context. `init` prepares its state, `rows` generates the list and the runtime applies the [navigation policy](../develop/contracts.md#native-list-navigation) for the active entry.
 4. Libraries stay loaded until the process ends.
 
 If the file is missing or `dlopen` fails, a retry is allowed. A loaded but incompatible ELF requires an HmiMain restart. The
@@ -44,7 +44,7 @@ HMI thread and the first `open` arrives on focus.
 
 ## Bootstrap to runtime contract
 
-Defined in [`include/cicfw/runtime.h`](../include/cicfw/runtime.h), implemented but not frozen until the car gates pass. The symbol
+Defined in [`include/cicfw/runtime.h`](../../include/cicfw/runtime.h). The symbol
 `cicfw_runtime_query` returns a `const CicFwRuntimeV1 *` owned by the runtime, valid until the process ends, with no constructors
 that have external effects.
 
@@ -84,8 +84,8 @@ ATTACHED. The Parcel is opaque outside the BMW adapter and valid only during the
 
 ## Runtime to module contract
 
-[`include/cicfw/module.h`](../include/cicfw/module.h), V1 since framework ABI 2, extended to ABI 4. See [plugins](plugins.md) for the
-calls and [SDK contracts](sdk/contracts.md) for host extensions, logging and data directories.
+[`include/cicfw/module.h`](../../include/cicfw/module.h), V1 since framework ABI 2, extended to ABI 4. See [plugins](../develop/plugins.md) for the
+calls and [SDK contracts](../develop/contracts.md) for host extensions, logging and data directories.
 
 Order: `query`, validation (`abi_major`, `struct_size`, mandatory functions), `init`, then `rows` / `select` / `event` any number of times,
 then `shutdown`. `shutdown` happens when the plugin is deleted or the runtime closes, never by unloading the ELF.
@@ -120,17 +120,17 @@ invoking callbacks. Separation by `CICFW_CAP_NATIVE` belongs to the original des
 | Tools 1 to 3 | 38 / 39 / 40 | 158..160 icons, 154..156 help | 115 / 116 / 117 |
 | Return | 10 | none | event 24 to action 22 |
 
-Ids 101 and 110 are reserved without a visible button. Models 230 to 243 and their types: [`reserved.h`](../src/bootstrap/reserved.h).
-`build.py` fails if `reserved.h` and `CFW.xml` disagree. Which interface fits which need: [hmi-page](hmi-page.md).
+Ids 101 and 110 are reserved without a visible button. Models 230 to 243 and their types: [`reserved.h`](../../src/bootstrap/reserved.h).
+`build.py` fails if `reserved.h` and `CFW.xml` disagree. Which interface fits which need: [hmi-page](../develop/bmw-page.md).
 
 ## HDD services (proposal)
 
 Diagnosis and EDIABAS-style services are separate processes over local IPC with a version, a maximum length and a request id;
 results carry a monotonic timestamp, status and unit, and a timeout invalidates the value. The HMI thread never waits for a
-diagnostic answer. A working read-only diagnosis transport exists today as a static library: [MOIP API](moip-api.md).
+diagnostic answer. A working read-only diagnosis transport exists today as a static library: [MOIP API](../develop/moip-api.md).
 
 ## Further reading
 
-- [CIC SH4 ABI and provenance](abi/cic-sh4.md) · [Per-plugin XML research](abi/hmi-plugin-resources.md)
+- [CIC SH4 ABI and provenance](../research/cic-sh4-abi.md) · [Per-plugin XML research](../research/hmi-plugin-resources.md)
 - [Comparison with the working AA plugin](plugin-comparison.md) · [References and reuse limits](references.md)
-- [Graphics/input SDK](sdk/gfx-input.md) · [Shared LVGL](sdk/lvgl.md) · [Agent kit](sdk/agent-sdk.md)
+- [Graphics/input SDK](../develop/graphics-input.md) · [Shared LVGL](../develop/lvgl.md) · [Agent kit](../develop/agent-sdk.md)

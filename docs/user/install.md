@@ -1,0 +1,77 @@
+# Installing CFW
+
+## Requirements
+
+- BMW CIC HIGH head unit.
+- HMI coding with `REMOTE_HMI=aktiv`. Without it the CIC shows no plugin menus at all. CFW does not change coding: set it with
+  your usual CIC coding tool.
+- A FAT32 USB stick.
+
+## Install or update
+
+1. Download `CFW-<version>-usb.zip` (or build it, see the [README](../../README.md#building)).
+2. Extract the **whole** ZIP at the root of the stick. It contains:
+
+   ```text
+   copie_scr.sh        installer (encoded)
+   LEEME.TXT           short instructions
+   CFW/                CFW.so CFW.xml CFW.manifest runtime.so pkg.sh cfwtool cfwsplash
+                       libcicfw-gfx.so LVGL-LICENCE.txt slots.sh slot.xml slot.manifest
+   plugins/<id>/       apps to install afterwards from Settings > CFW (optional)
+   ```
+
+3. With the CIC already started, insert the stick. A progress screen appears.
+4. If something changed the CIC reboots by itself. If everything was already up to date it does not.
+5. Open **Settings > CFW**.
+
+The installer writes its report to `CFWINSTALL.TXT` on the stick. It never touches Android Auto or other plugins.
+
+<p align="center"><img src="../images/install-flow.svg" width="95%" alt="USB installer flow"></p>
+
+### What the installer does
+
+1. Exports the previous logs to `CFWLOGS/` on the stick.
+2. Copies the changed files to the HDD (`/mnt/hbdebug/cicfw/`) and checks every copy.
+3. Before writing to flash, checks the free space (at least 64 KiB) and saves the current flash files in `CFWBACKUP/<n>/` on the
+   stick.
+4. Writes `CFW.so`, `CFW.xml` and `CFW.manifest` to `/mnt/EFS_RO/Hmi/data/ro/Plugins/CFW/`.
+5. Creates one BMW menu entry per installed app (see [using CFW](using-cfw.md#app-entries)).
+6. Reboots only if something changed: `INSTALLED_REBOOTING` reboots, `UP_TO_DATE_NO_REBOOT` does not.
+
+## Files on the stick that change what the installer does
+
+| File | Effect |
+|---|---|
+| `CFW/logs_only` (empty) | only export logs to `CFWLOGS/`; nothing is installed and the CIC does not reboot |
+| `CFW/uninstall` (empty) | remove CFW: flash entries, runtime and menu files. Apps, their data and logs are **kept** |
+| `CFW/uninstall` + `CFW/uninstall_apps` | remove CFW and the whole `/mnt/hbdebug/cicfw/` folder, including apps, data and logs |
+| `cicfw-noautostart` (empty, at the root) | apps with autostart do not start while the stick is inserted |
+
+## Logs
+
+CFW logs to `/mnt/hbdebug/cicfw/logs/` when **Settings > CFW > Logging** is on:
+
+- `framework.log` for CFW itself,
+- `<app id>/plugin.log` for each app (including the output of its processes).
+
+To collect them, put an empty `CFW/logs_only` on the stick and insert it: the logs are copied to `CFWLOGS/` and nothing else
+happens. Archive `CFWLOGS/` before the next export, which reuses the same names. Logs can contain personal data.
+
+## Troubleshooting
+
+| Symptom | What to check |
+|---|---|
+| No CFW entry at all | `REMOTE_HMI=aktiv`; the three files in `Plugins/CFW/` |
+| An app entry is missing | restart the CIC after installing; at most sixteen app entries; `entries/Rnn.xml` exists on the HDD |
+| The CIC reboots in a loop after installing an app | put `cicfw-noautostart` on a stick and insert it, then remove or update that app |
+| `EFS_FULL_NO_CHANGE`, `BACKUP_FAILED_NO_CHANGE`, `REMOUNT_RW_FAIL_NO_CHANGE` | flash was not touched; the HDD part may already be updated |
+| `PLUGIN_WRITE_FAILED` | check the three flash files together; the previous ones are in `CFWBACKUP/` |
+| `EFS_FULL_NO_SLOTS` | not enough flash for app entries; apps still open from Settings > CFW |
+| `SLOT_LIMIT` | more than sixteen apps; the rest open from Settings > CFW |
+| Incomplete log export (`LOG_COPY_FAIL`) | keep the originals on the CIC and export again |
+
+## Going back to a previous version
+
+1. Keep `CFWINSTALL.TXT`, `pkg.status` and the `CFWBACKUP/` folder.
+2. Install the complete package of the version you want. Apps and their data are kept.
+3. Never mix the flash files of one version with the runtime of another: install the whole package and let the CIC reboot.

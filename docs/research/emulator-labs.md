@@ -9,8 +9,8 @@ clean copy of the emulator with `REMOTE_HMI` active and one ZIP per boot; do not
 | `python tools/build_player_lab.py` | `player.zip` | a Sonora player screen: PNG cover, three text lines, progress and a three-action bar, simulated tracks, preinstalled icons |
 | `python tools/build_routes_lab.py` (`--control`) | `routes.zip`, `routes-control.zip` | per-plugin BMW entries and the settings manager; `--control` puts everything in Multimedia to bypass menus the emulator blocks. Accepts `plugin.ini` paths to build other sets |
 
-Sources: [`examples/hmi-lab`](../examples/hmi-lab) (`player.cpp`, `probe.cpp`, `HLA.xml`, `HLB.xml`, `routes/`) and the native example in
-[`examples/native-demo`](../examples/native-demo). Each ZIP contains `sha256.json` and a logical `rootfs` tree; `routes.json` lists name,
+Sources: [`examples/hmi-lab`](../../examples/hmi-lab) (`player.cpp`, `probe.cpp`, `HLA.xml`, `HLB.xml`, `routes/`) and the native example in
+[`examples/native-demo`](../../examples/native-demo). Each ZIP contains `sha256.json` and a logical `rootfs` tree; `routes.json` lists name,
 destination, title and id. Link stubs, firmware and captures are not distributed.
 
 ## Typical routes run
@@ -26,4 +26,4 @@ boot image. That says nothing about writing coding in a car.
 ## What a lab result means
 
 A lab pass shows that the XML, the manifests and the SH4 libraries are accepted by the emulated HmiMain and that actions reach the
-runtime. It does not show behaviour on the real HDD, with the real BMW manager over time, or in the vehicle. See [status](status.md).
+runtime. It does not show behaviour on the real HDD, with the real BMW manager over time, or in the vehicle. See [status](../status.md).

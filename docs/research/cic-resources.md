@@ -14,7 +14,7 @@ Start-Process out/cic-catalog/index.html
 
 The argument is the directory that contains `ResDB.bitmap`. To compare versions use `--out out/otra-version`. Keep the XMLs from the same software. If they are missing, references are lost even though images can be decoded. The HTML contains the thumbnails and works without a server. Keep that file local. Only the indexes and the tools are versioned.
 
-Search for `57025`, `play` or the hexadecimal identifier. If you do not know the name, filter by group and browse the pages. From an application rule you can jump to its active and inactive icons. The 225 names in [the editable list](../tools/cic_icon_names.txt) were assigned by visual inspection. The groups are estimated by ranges. An empty name indicates the drawing is still unclassified. To add it, write a line with the decimal ID, a space and a description, regenerate and review the change in the CSV.
+Search for `57025`, `play` or the hexadecimal identifier. If you do not know the name, filter by group and browse the pages. From an application rule you can jump to its active and inactive icons. The 225 names in [the editable list](../../tools/cic_icon_names.txt) were assigned by visual inspection. The groups are estimated by ranges. An empty name indicates the drawing is still unclassified. To add it, write a line with the decimal ID, a space and a description, regenerate and review the change in the CSV.
 
 ## Player cheat sheet
 
@@ -31,7 +31,7 @@ In `Plugins/PIM/PIM.xml` lines 204, 208 and 210 use play, previous and next resp
 
 ## From drawing to button
 
-In the `models` block declare the model and in the bar state link it to an already declared action. Fragments to integrate into different sections of the [Sonora lab](lab.md) XML in its variant with preinstalled resources.
+In the `models` block declare the model and in the bar state link it to an already declared action. Fragments to integrate into different sections of the [Sonora lab](emulator-labs.md) XML in its variant with preinstalled resources.
 
 ```xml
 <imageIdModel id="120" imageId="57015" preinst="TRUE"/>
@@ -53,7 +53,7 @@ The CSV uses UTF-8 and a semicolon separator. `offset` and `bytes` locate the st
 
 ## How this version was decoded
 
-1. [The reader](../tools/cic_resources.py) recognizes `07 03` and `EF BE AD DE` at offset 6. Two big-endian 32-bit integers from byte 18 delimit the index at the end of the file.
+1. [The reader](../../tools/cic_resources.py) recognizes `07 03` and `EF BE AD DE` at offset 6. Two big-endian 32-bit integers from byte 18 delimit the index at the end of the file.
 2. The index and the compressed blocks begin with a little-endian expanded length. NRV2D is used with bits from the most significant and a local limit of 8 MiB per block. Analysis points of this build at `0x08d53f90` and `0x08d541b4`.
 3. After the little-endian counter there are 5,642 records of three little-endian 32-bit integers. The key combines the ID in the high 16 bits and a flag in the low ones. Position and length follow. Flag 2 indicates compression in 2,820 images and 0 direct data in one image and the records.
 4. Each high ID has a record at `imageId - 55000` with height, width and format in `>HHB`. The image header `<2s6HBB` contains DM, width, height, origin, end, format and subtype. The match is checked before drawing.

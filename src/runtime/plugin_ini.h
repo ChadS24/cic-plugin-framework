@@ -1,5 +1,5 @@
 /*
- * Descriptor plugin.ini (docs/plugins.md). C89, sin dependencias ni memoria dinámica.
+ * Descriptor plugin.ini (docs/develop/plugins.md). C89, sin dependencias ni memoria dinámica.
  */
 #ifndef CICFW_PLUGIN_INI_H
 #define CICFW_PLUGIN_INI_H

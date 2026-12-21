@@ -1,12 +1,12 @@
 # Native components and entry points
 
-[Full index by line of HmiGen_GenerationRules.xml](componentes.csv) · [Gallery and references](cic-resources.md) · [BMW page API](hmi-page.md) · [Emulator labs](lab.md)
+[Full index by line of HmiGen_GenerationRules.xml](componentes.csv) · [Gallery and references](cic-resources.md) · [BMW page API](../develop/bmw-page.md) · [Emulator labs](emulator-labs.md)
 
 ## What we can use today
 
 In IDEmu a Sonora screen of our own was seen with a PNG cover, three text lines, progress and a bar of three actions. The track and the central icon changed. Cover showed external XML in RAM and preinstalled icons. They are laboratory BMW applications registered at boot. Hot loading, the vehicle and the exposure of these controls in the public API remain pending. The tracks are simulated.
 
-To reproduce the walkthrough follow [the emulator labs](lab.md), [the generator](../tools/build_player_lab.py) and [the code](../examples/hmi-lab/player.cpp). First identify the state, then its components and finally the actions and models each one consumes. A model can change without rebuilding the XML. The existence of a rule only proves that there is a template in this firmware.
+To reproduce the walkthrough follow [the emulator labs](emulator-labs.md), [the generator](../../tools/build_player_lab.py) and [the code](../../examples/hmi-lab/player.cpp). First identify the state, then its components and finally the actions and models each one consumes. A model can change without rebuilding the XML. The existence of a rule only proves that there is a template in this firmware.
 
 ## The 33 state and control rules
 
@@ -73,4 +73,4 @@ PIM provides examples of `raListModel` with lines and cells, `raBoolModel`, date
 4. If the button does not respond, check that its action exists in the XML and that the library processes that number. Independent updates of several models can leave an intermediate state visible.
 5. PIM uses properties 1, 2, 3, 6, 7, 17, 35 and 37. TerminalUIApp uses 1, 2, 22 and 26. The function of 35 remains to be isolated. Compare HLA with HLC keeping the same resources and record geometry and focus before generalizing.
 
-The test with `bmw::Image` keeps the images alive during the process. Destroying objects remains to be solved before allowing changing cover art in the SDK. See [integration limits](abi/hmi-plugin-resources.md).
+The test with `bmw::Image` keeps the images alive during the process. Destroying objects remains to be solved before allowing changing cover art in the SDK. See [integration limits](hmi-plugin-resources.md).

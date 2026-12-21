@@ -1,5 +1,5 @@
 /*
- * Catálogo de plugins: instalados en HDD y disponibles en USB (docs/plugins.md).
+ * Catálogo de plugins: instalados en HDD y disponibles en USB (docs/develop/plugins.md).
  * Solo lectura del sistema de archivos; nunca escribe.
  */
 #ifndef CICFW_CATALOG_H

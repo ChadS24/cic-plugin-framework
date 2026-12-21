@@ -1,4 +1,4 @@
-# CFW 0.8 kit for agents
+# SDK kit for apps and agents
 
 CFW distributes `out/CFW-sdk.zip`: public headers, compiled libraries,
 Python tools and Markdown documentation. The agent starts with `AGENTS.md`
@@ -39,8 +39,7 @@ After adding a platform or updating documents, run
   and SONAME `libcicfw-ui.so.1`; it is only loaded in renderer processes.
 - `new/check/build/preview/package` do not deploy to USB, flash or vehicle.
 - Preview and component tests: real LVGL and UI on host; CIC graphics
-  simulated in the process tests. SH4 build: architecture/imports/paths
-  verified. QNX loader, physical controller and car require separate evidence.
+  simulated in the process tests. SH4 build: architecture, imports and paths
+  are checked.
 
-The installation of CFW and of the plugin remains separate. N57 is not migrated to these
-components and its navigation does not change in this task.
+CFW and each plugin are installed separately.

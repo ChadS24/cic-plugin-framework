@@ -26,7 +26,7 @@ Package installation compares the staged tree with USB before activation. Settin
 
 Dedicated native entries show the module on focus and after installation.
 Nonempty direct lists omit the launcher exit and skip the Back policy callback.
-Settings retains Open and the optional [Back policy](sdk/contracts.md#native-list-navigation).
+Settings retains Open and the optional [Back policy](develop/contracts.md#native-list-navigation).
 Host tests cover routing and rows. The SH4 package passed build checks. Vehicle validation pending.
 
 ## 0.8.10
@@ -46,14 +46,14 @@ whole**; individual car results are listed where they exist. A passing build is 
 | Runtime `runtime.so`: menu, catalog, install driver (framework ABI 4) | pass | pass | install, repaint, open, delete | pending |
 | Per-app BMW entries (`R00..R03`, `routes.ini`) | pass (installer) | pass | multi-instance verified with the lab ZIP | pending |
 | Native modules (`module.h`): rows, select, events, autostart, reboot row | pass | pass | native page and counter | pending |
-| [BMW page](hmi-page.md) (`hmi_page`) | pass | pass | player lab page | pending |
+| [BMW page](develop/bmw-page.md) (`hmi_page`) | pass | pass | player lab page | pending |
 | Language (RHMI model 238: Spanish for 4, else English; bilingual installer) | pass | pass | n/a | pending |
 | Graphics provider `libcicfw-gfx.so`: render, VFB alternation, input queue, recovery | pass | pass | render and exit | pending (the AA splash path is car-proven) |
 | LVGL 8.3.11 (static in the installer splash and in N57's renderer) | pass | pass | splash and demo | pending |
 | USB installer: install, update, no-change, full flash, backup, uninstall, logs-only | pass (fake paths) | n/a | n/a | pending |
 | Shared logging (framework and per plugin, child output) | pass | pass | n/a | pending |
 | Agent kit (`CFW-sdk.zip`, CLI, graphical template) | pass | pass | n/a | pending |
-| [MOIP diagnosis](moip-api.md) (`diag.h`, `moipq`) | pass (framing, allowlist, fake server) | pass | n/a | **JBE, CAS, KOMBI and DDE answer** (2026-12-20) |
+| [MOIP diagnosis](develop/moip-api.md) (`diag.h`, `moipq`) | pass (framing, allowlist, fake server) | pass | n/a | **JBE, CAS, KOMBI and DDE answer** (2026-12-20) |
 
 Not exported yet: the diagnosis API is static source, not part of `runtime.so` or the SDK zip.
 
@@ -73,7 +73,7 @@ Not exported yet: the diagnosis API is static source, not part of `runtime.so` o
 | Area | Result |
 |---|---|
 | AA installer splash on the layer manager | works; the path CFW's splash reuses |
-| MOIP diagnosis, E90 N57 | JBE, CAS, KOMBI (tester F4) and DDE (tester F7 or FA) answer; see [MOIP API](moip-api.md#car-evidence) |
+| MOIP diagnosis, E90 N57 | JBE, CAS, KOMBI (tester F4) and DDE (tester F7 or FA) answer; see [MOIP API](develop/moip-api.md#car-evidence) |
 | Static LVGL (the CFW demo) | renders correctly; the shared LVGL rendered white for N57 |
 | CFW 0.8.6 entries with N57 | `init` arrives with capabilities at 0 and they come later; modules must start when they arrive |
 
@@ -102,4 +102,4 @@ Receipts in the car should carry firmware or profile, artifact hashes, space bef
 - Host tests simulate callbacks with mocks and do not invent BMW class layouts. ELF checks are separate from host tests.
 - `test_modules` checks the first capability negotiation before autostart and that a later publication does not restart modules.
 - The HIGH resource catalog (2 821 image ids, 2 707 unique combinations, 60 explicit uses, 45 rules) is reproducible with
-  `python tests/host/test_cic_resources.py` (needs Pillow for decoding); see [cic-resources](cic-resources.md).
+  `python tests/host/test_cic_resources.py` (needs Pillow for decoding); see [cic-resources](research/cic-resources.md).

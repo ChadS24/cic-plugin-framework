@@ -1,6 +1,6 @@
 /* Private CIC SH4 declarations, not the later QNX/ARM surface layout.
  * Offsets verified in local libgf.so.1 gf_surface_get_info @0x12d40.
- * Source hash/provenance and unverified assumptions: docs/gfx-lvgl.md. */
+ * Source hash/provenance and unverified assumptions: docs/develop/lvgl-standalone.md. */
 #include "qnx_backend.h"
 #include <stddef.h>
 #include <stdio.h>

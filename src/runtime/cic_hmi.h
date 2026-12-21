@@ -1,6 +1,6 @@
 /*
  * Adaptador HMI del runtime: única parte que toca clases BMW, todas resueltas con
- * dlsym en HmiMain (docs/abi/cic-sh4.md, "Foco de estado y listas nativas").
+ * dlsym en HmiMain (docs/research/cic-sh4-abi.md, "Foco de estado y listas nativas").
  * Llamar solo desde el hilo HMI (attach/open/dispatch).
  */
 #ifndef CICFW_CIC_HMI_H

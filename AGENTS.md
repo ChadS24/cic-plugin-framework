@@ -10,8 +10,9 @@
 - HMI calls run on the validated HMI thread; diagnostics and blocking I/O go outside it.
 - Do not include firmware, PRG, credentials or user keys in Git.
 - Do not deploy to the vehicle as part of a build. Emit reviewable packages and receipts.
-- Every code change updates in the same commit: the README status table, `docs/status.md`,
-  `docs/changelog.md`, the contracts if a signature changes and the relevant guide (`docs/moip-api.md` for `diag.h`).
+- Every user-visible change updates in the same commit: `docs/changelog.md`, the contracts if a signature
+  changes and the relevant guide (`docs/develop/moip-api.md` for `diag.h`). Documentation index: `docs/README.md`.
+- Documentation describes behaviour and usage. Keep test logs and validation notes out of the docs.
 - Keep `reserved.h` and `CFW.xml` in sync (build.py verifies it).
 
 ## SDK and plugins developed by agents
@@ -20,7 +21,7 @@
   `AGENTS.md`; it includes tools, a complete template and guides. The plugin does not
   need the CFW checkout or the LVGL engine sources.
 - Kit sources: `sdk/`; public API: `include/cicfw/`. The kit's documentation
-  paths are resolved inside the extracted SDK. Maintenance: `docs/sdk/agent-sdk.md`.
+  paths are resolved inside the extracted SDK. Maintenance: `docs/develop/agent-sdk.md`.
 - Apps edit their callbacks/content; UI components are owned by CFW.
   UI/LVGL only in renderers, never in the native adapter or in the recovery process.
 - Kit changes require regenerating the SDK, verifying its complete manifest,

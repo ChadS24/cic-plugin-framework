@@ -1,5 +1,5 @@
 /*
- * CIC framework: contrato runtime -> módulo native, V1 (docs/plugins.md, "native").
+ * CIC framework: contrato runtime -> módulo native, V1 (docs/develop/plugins.md, "native").
  *
  * Un plugin `type=native` es un .so que el runtime carga dentro de HmiMain con
  * dlopen y exporta cicfw_module_query. El módulo:
@@ -78,7 +78,7 @@ typedef struct CicFwKeyEventV1 {
  * dir:              carpeta del plugin instalado (sin barra final).
  * parcel_bytes:     copia hasta cap bytes de un bmw::Parcel prestado; devuelve su
  *                   tamaño total o -1. Acción de lista/tecla: u16 acción + u32 valor
- *                   (big-endian), ver docs/abi/cic-sh4.md.
+ *                   (big-endian), ver docs/research/cic-sh4-abi.md.
  * native_app:       bmw::PluginApp* del bootstrap, para módulos que hablan con el
  *                   framework BMW directamente (p.ej. AA). Solo hilo HMI.
  */

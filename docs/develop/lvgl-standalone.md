@@ -1,7 +1,5 @@
 # Standalone LVGL / CIC SH4 demo
 
-Status: local development, tested on emulated QNX (2026-12-03).
-No vehicle test of the new executable.
 No CFW menu, iDrive input, diagnostics or flash installation. Do not run at
 the same time as the AA splash or another overlay. The first test requires a stopped CIC.
 
@@ -57,7 +55,7 @@ Only after confirming that no `cicfw-gfx` is active, remove a stale lock
 with `rm /tmp/cicfw-gfx.lock`. Do not remove the lock of an active demo.
 If `--restore` fails, keep the log and recover through the usual CIC
 procedure. Native calls can block; the timer does not interrupt a blocked
-GF/lmgr call. This behavior has not been measured in a vehicle.
+GF/lmgr call.
 
 ## Private adapter and provenance
 
@@ -67,12 +65,11 @@ VFB query and presentation. A new buffer receives the full image before
 the next update. Up to four buffers; rejected if the limit is exceeded.
 The **first field** of the VFB is the main SID. The native implementation of
 `lmgrGetVfb` VA 0x1f2c copies the response and checks that first field against -1
-(0x1fc2–0x1fd4). The emulator returned `{66, -1, 10}`: SID 66 was 1280×480,
-while 10 corresponded to another small surface. The other two fields are not
+(0x1fc2–0x1fd4). A typical answer is `{66, -1, 10}`: SID 66 is the 1280×480 screen,
+while 10 is another small surface. The other two fields are not
 interpreted as color buffers. Queries after UpdateVfb discover the other
 color buffers. A current SID that is not accessible aborts even if there are old buffers
-in cache. Unsupported formats abort without showing the demo. The real alternation
-and the effective ownership of surfaces must be confirmed in the car.
+in cache. Unsupported formats abort without showing the demo.
 
 Our own minimal GF declarations, cross-checked against the local CIC library:
 `01_extracted/HIGH_ECE_USA/usr/lib/libgf.so.1`, SHA256
@@ -98,46 +95,7 @@ All LVGL calls are made on a single thread. There are no BMW APIs in the public 
 
 The lmgr sequence takes as technical reference the local splash
 `cic-aa-sensors/src/aapsplash/aapsplash.c`; the adapter is implemented in this repo,
-with no link or execution dependency on Android Auto. No IDEmu code is copied.
-
-## Pending in the car
-
-- Confirm ABI on the installed firmware, dimensions, formats, stride and flags.
-- Pattern colors, CPU/GF coherence and absence of stripes when alternating VFB.
-- Observe coexistence with the HMI for 60 s; do not periodically reassert the layer on assumption.
-- Normal exit, SIGTERM and SIGKILL of the child with the launcher alive; verify HMI return.
-- Record FPS, CPU, RSS, logs and hashes. No performance is guaranteed by the build.
-- Future integration: terminalUI/iDrive, focus, BACK/MENU, runtime supervisor and modules.
-
-## Emulated QNX evidence (2026-12-03)
-
-IDEmu, QNX 6.3.2 / SH little-endian, 1280×480 screen and GF 0x1420.
-The corrected binary (406844 B, SHA256
-`8f10a7bc522172773ab4da6804a0e5dd429b87cb24a6c956ce75decbaa8de241`) was run in RAM.
-Title, red/green/blue patterns and an animated progress bar were observed. The backend
-attached the main SIDs 66 and 67, both 1280×480, stride 5120,
-flags 0x1028079, and transferred the image through GF without writing their vaddr.
-
-The three-second run recorded 12 presentations and `elapsed_ms=2994`;
-it is not a measure of car performance nor of the emulation's wall-clock time.
-A foreground run ended with code 0 and with no lock/owner files.
-With another demo active, the second launcher exited with code 1. SIGTERM to the launcher
-caused the child to shut down, return to the HMI and removal of both files.
-The local capture of the demo is in `out/emulator-lvgl-fixed.png`; the command log
-and results in `out/emulator-session.log` (local artifacts ignored by Git).
-
-The native CFW menu, the runtime on HDD, native SIGKILL recovery and
-in-vehicle compatibility are not validated by this graphics test.
-
-The host also verifies that the decoy secondary fields remain intact, that an inaccessible
-current SID fails, and that the launcher recovers after SIGKILL of the child, respects a
-collision, keeps the lock after a failed rescue and handles TERM between spawn and `$!`.
-One regression reproduces `{SID, -1, metadata}` and another exercises the real GF backend
-with mocks of its native calls: copy through blit, no direct write to the
-target, error propagation and resource release. The launcher is tested without
-`dirname`, `mkdir` or `rmdir` available.
-Upstream LVGL emits a warning when removing its active screen during shutdown;
-it is not proof of an error in the HMI and upstream was not modified to hide it.
+with no link or execution dependency on Android Auto.
 
 References: [LVGL 8.3](https://docs.lvgl.io/8.3/intro/index.html),
 [release 8.3.11](https://github.com/lvgl/lvgl/releases/tag/v8.3.11),

@@ -1,5 +1,5 @@
 /*
- * Menú del runtime: una sola lista con tres páginas (docs/plugins.md, "Menú").
+ * Menú del runtime: una sola lista con tres páginas (docs/develop/plugins.md, "Menú").
  *   Apps:      apps instaladas (abrir) + "Gestionar apps".
  *   Gestionar: "+ nombre" (solo en USB: instalar), luego instaladas ("• " si el USB
  *              trae otra versión).

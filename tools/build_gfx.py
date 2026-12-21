@@ -100,7 +100,7 @@ def package(binary, dependency):
     shutil.copyfile(binary, package_dir / 'cicfw-gfx')
     for name in ('run.sh', 'restore.sh'):
         shutil.copyfile(ROOT / 'packaging/gfx' / name, package_dir / name)
-    shutil.copyfile(ROOT / 'docs/gfx-lvgl.md', package_dir / 'README.md')
+    shutil.copyfile(ROOT / 'docs/develop/lvgl-standalone.md', package_dir / 'README.md')
     shutil.copyfile(dependency / 'LICENCE.txt', package_dir / 'LVGL-LICENCE.txt')
     shutil.copyfile(ROOT / 'tools/lvgl.lock.json', package_dir / 'lvgl.lock.json')
     expected = {'cicfw-gfx', 'run.sh', 'restore.sh', 'README.md', 'LVGL-LICENCE.txt', 'lvgl.lock.json'}

@@ -2,7 +2,7 @@
 
 The loader, the runtime and the native modules are implemented. The current C contracts are in
 `include/cicfw`. The service proposals below do not imply availability. See the
-[BMW page extension](../hmi-page.md), the [architecture](../architecture.md) and the [status](../status.md).
+[BMW page extension](bmw-page.md), the [architecture](../design/architecture.md) and the [status](../changelog.md).
 
 ## Bootstrap -> runtime
 
@@ -67,7 +67,7 @@ Implemented in `include/cicfw/module.h` (V1 since framework ABI 2, extended up t
 C symbol `cicfw_module_query` -> `CicFwModuleV1 {abi_major, struct_size, init,
 shutdown, rows, select, event}`. The runtime provides `CicFwHostV1 {refresh,
 enter_fullscreen, leave_fullscreen, set_message, log, parcel_bytes, dir,
-native_app}` as a prefix. It is followed by capabilities, gfx_library, request_leave_fullscreen, data_dir, spawn_logged and hmi_page. Verify struct_size before reading each extension. Details and rules in [plugins](../plugins.md), "Types".
+native_app}` as a prefix. It is followed by capabilities, gfx_library, request_leave_fullscreen, data_dir, spawn_logged and hmi_page. Verify struct_size before reading each extension. Details and rules in [plugins](plugins.md), "Types".
 
 ### Logging (framework ABI 4)
 
@@ -160,7 +160,7 @@ design and is not a check of the current loader.
 
 ## HDD catalog
 
-`apps/<id>/<version>/plugin.ini` uses a small INI format (see [plugins](../plugins.md)):
+`apps/<id>/<version>/plugin.ini` uses a small INI format (see [plugins](plugins.md)):
 id, name, version, type, `exec`/`lib` and `min_framework`. Only a local basename is accepted;
 absolute paths, `..`, duplicates and oversized metadata are rejected.
 `apps/<id>/active` selects the version. The native ELF is loaded by autostart or on opening the app.
@@ -176,7 +176,7 @@ are not isolated; only reviewed in-house modules.
 External process communicating over local IPC. The UI module never waits for a diagnostic
 response on the HMI thread. Protocol with version, maximum length and request ID;
 results with monotonic timestamp, status and unit. A timeout invalidates the value.
-A read-only diagnosis transport already exists as a static library: see the [MOIP API](../moip-api.md). Exporting it through the runtime or the SDK is not part of V1.
+A read-only diagnosis transport already exists as a static library: see the [MOIP API](moip-api.md). Exporting it through the runtime or the SDK is not part of V1.
 
 ### SDK3 extension (CFW 0.6)
 
@@ -185,7 +185,7 @@ capabilities, graphics provider path, asynchronous exit request and
 stable per-plugin data directory. Check `struct_size` before reading them.
 KEY4 events carry a borrowed `CicFwKeyEventV1` (not Parcel); VISIBILITY5
 carries id0/1 and NULL. The C ABI V1 library `gfx.h` lives on the HDD, only for renderer
-processes. Contracts and limits: [SDK3 graphics/input](gfx-input.md).
+processes. Contracts and limits: [SDK3 graphics/input](graphics-input.md).
 
 ## Deferred opening (contrast with Android Auto)
 

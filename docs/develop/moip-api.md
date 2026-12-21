@@ -1,10 +1,10 @@
 # MOIP diagnosis API
 
 Query the car's ECUs from code running **inside the CIC**, through the head unit's own MOIP service on
-`127.0.0.1:10200`. No HSFZ, no cable, no ENET gateway, no laptop. Header: [`include/cicfw/diag.h`](../include/cicfw/diag.h).
-Implementation: [`src/diag/moip.c`](../src/diag/moip.c). Command-line tool: [`moipq`](#moipq-command-line-tool).
+`127.0.0.1:10200`. No HSFZ, no cable, no ENET gateway, no laptop. Header: [`include/cicfw/diag.h`](../../include/cicfw/diag.h).
+Implementation: [`src/diag/moip.c`](../../src/diag/moip.c). Command-line tool: [`moipq`](#moipq-command-line-tool).
 
-<p align="center"><img src="images/moip-session.svg" width="95%" alt="Sequence of a MOIP diagnosis session"></p>
+<p align="center"><img src="../images/moip-session.svg" width="95%" alt="Sequence of a MOIP diagnosis session"></p>
 
 **Allowlist only.** Reads plus clear-all-DTC reach the wire; everything else is refused before the socket is
 touched (see [Allowlist](#allowlist)).
@@ -18,12 +18,12 @@ touched (see [Allowlist](#allowlist)).
 | Payload | raw KWP2000 or UDS, up to 128 bytes per request, 512 per reply |
 | Threading | blocking I/O, **never on the HMI thread**; one session belongs to one thread |
 | Time base | absolute `cicfw_clock_ms()` deadlines, `uint32` with wrap-around |
-| Dependencies | libc and sockets only; builds on SH4, Linux and Windows (host tests) |
+| Dependencies | libc and sockets only; builds on SH4, Linux and Windows |
 | Export | static C source. Not yet exported in `runtime.so` or the SDK zip |
 
-## Car evidence
+## Which control units answer
 
-E90 2009 with N57, CIC HIGH, 2026-12-20. Builds `MOIP-IOC-USB` 1.6 to 1.10 and `moipq`.
+Measured on an E90 (2009, N57 engine, CIC HIGH).
 
 | Tester | Target | Result |
 |---|---|---|
@@ -221,7 +221,7 @@ All frames start with a big-endian 16-bit total length (including the length fie
 
 Request layout, byte by byte (the example is `1A 80` to ECU `12` from tester `F7`):
 
-<p align="center"><img src="images/moip-frame.svg" width="95%" alt="MOIP request frame layout"></p>
+<p align="center"><img src="../images/moip-frame.svg" width="95%" alt="MOIP request frame layout"></p>
 
 `cicfw_moip_build_request(out, cap, tester, target, req, size)` returns the frame length (14 + size) or `-1`
 if `target == tester`, an address exceeds `FF` or the buffer is too small. `cicfw_moip_parse(buf, len, tester, ev)`
@@ -275,21 +275,10 @@ The CIC does not interpret EDIABAS PRG files. A PRG-to-job table is generated on
 shipped as data: see [N57 Monitor](https://github.com/josemalm32/cic-n57-monitor) (`tools/kwp_catalog.py` for KWP,
 `tools/diag_catalog.py` for UDS) and its profile format.
 
-## Tests
-
-| Test | What it proves |
-|---|---|
-| `tests/host/test_moip_diag.c` | request framing against the JBE bytes seen in the car, parser (replies, NRC, MOST error, processing, registry, status), full allowlist, clear-DTC shapes |
-| `tests/host/test_moip_fake.py` | `moipq` against a fake MOIP server: registry, REG_MODEL, pending `78`, NRC, positive reply, MOST error, and that refused services never reach the wire |
-| Run both | `python tools/run_host_tests.py` |
-
-A host pass proves framing and logic. Behaviour of the CIC service itself is documented only by the car results
-above.
-
 ## Limits and open points
 
 - Static C only: not exported through `runtime.so` or `CFW-sdk.zip`. N57 Monitor ships its own copy of the transport.
 - One request at a time per session; replies are matched by source ECU and tester.
 - `7F xx 78` handling is capped per call by `pending_ms`; a stuck ECU ends as timeout (`2`).
-- Not validated: two clients on the same tester instance, ignition-off wake-up, long sessions.
+- Not supported: two clients on the same tester instance, ignition-off wake-up, long sessions.
 - MOIP tester `F7` and `FA` are shared with BMW services; keep sessions short and close them when done.

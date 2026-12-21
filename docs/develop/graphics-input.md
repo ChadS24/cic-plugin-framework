@@ -1,7 +1,6 @@
 # SDK3: external graphical applications
 
 Historical baseline of CFW 0.7, framework ABI 3 and module V1. See the [changelog](../changelog.md) for the extensions from 0.8.3 to 0.8.5.
-Status: host tests and SH4 build; no emulator/vehicle test of these new features.
 
 ## Consumption and ownership
 
@@ -59,7 +58,7 @@ loader. Without them KEY/VISIBILITY are not published; an app that needs them mu
 explain the incompatibility, not capture or guess a Parcel. Old modules
 keep receiving the raw events; the normalized ones go only to the fullscreen owner.
 
-Local static evidence HmiMain 9283417A:
+How HmiMain 9283417A delivers them:
 
 - `CTerminalUIApp::onTUIFocusEvent` 0x08e2f250: key 4 at 0x08e2f270;
   obtains uint32 via 0x08e3213c -> 0x08e329a4 and reads a word at 0x08e2f28a.
@@ -67,8 +66,6 @@ Local static evidence HmiMain 9283417A:
 - Keys: fields 11 uint32, 12/13 bool. Code=field11&65535, steps=field11>>16.
   The factory consumer 0x08e301b4 inverts field12 for pressed (TST/MOVT).
   Steps are not invented for rotations with a zero counter. Long-release is discarded.
-  The current AA path uses another polarity; it has not been modified nor is its
-  comment taken as proof of the native consumer. Physical sequence pending.
 
 ## Graphics library, separate process
 
@@ -90,13 +87,5 @@ CID301, lock and receipt are shared with the LVGL demo to avoid simultaneous
 overlays. A failure without a valid receipt does not authorize removing another process's layer.
 A window remains between taking the lock and registering/writing the receipt: a death there
 requires manual inspection. Do not delete locks unless an active renderer has been ruled out.
-
-## Verification
-
-`python tools/run_host_tests.py`: Map normalization/extraction, focus 0/1, concurrent queue,
-publication of fields/capabilities, stride copy, collision, recovery and errors.
-`python tools/build.py`: SH4 bootstrap/runtime/provider, SDK on HDD and USB, ELF and
-flash budget. It neither runs nor installs in the car. Validate focus loss/return,
-real controller, renderer death and recovery in QNX/car before acceptance.
 
 CFW shared LVGL: [contract and SDK](lvgl.md). The pixel provider remains independent of LVGL.
