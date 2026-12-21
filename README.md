@@ -22,6 +22,7 @@ their own graphics, start with the car and read the car's control units. Nothing
 |---|---|
 | [BMW Diagnostics](https://github.com/josemalm32/cic-bmw-diagnostics) | read and clear fault codes of every control unit, from the CIC |
 | [Live Monitor](https://github.com/josemalm32/cic-live-monitor) | live engine data: boost, temperatures, DPF, charts |
+| [xDrive](https://github.com/josemalm32/cic-xdrive) | switch xDrive off and on, watch the transfer case and clear DSC faults |
 
 Release ZIPs of the apps include CFW, so one stick installs everything.
 
