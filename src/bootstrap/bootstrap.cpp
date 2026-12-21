@@ -29,7 +29,26 @@
 extern "C" {
 void *dlopen(const char *, int);
 void *dlsym(void *, const char *);
+int access(const char *, int);
 }
+
+/* Deferred descriptor (slot entries only). The installer points the manifest DescFile of an
+ * entry other than CF_SETTINGS_NAME at CF_ENTRY_XML_DIR/<name>.xml on the HDD, so flash holds
+ * only the manifest. HmiMain calls PluginApp::start() (vtable slot 2, reads DescFile) about 10 s
+ * into boot, possibly before the HDD; activate() (slot 4) follows on the HMI thread once the
+ * HMI is up. As in the CarPlay plugin (bmw-cic-mmi milestone, CPPlugin.cpp): start() reports
+ * success without reading when the file is missing, and the real start()+activate() run on the
+ * HMI thread once it exists. CFW itself keeps its XML in flash: settings stay reachable without
+ * HDD. */
+#if defined(CF_ROUTES) && !defined(CF_TARGET)
+#define CF_DEFER_XML 1
+#ifndef CF_ENTRY_XML_DIR
+#define CF_ENTRY_XML_DIR "/mnt/hbdebug/cicfw/entries/"
+#endif
+#define CF_XML_POLL_MS   1000u
+#define CF_XML_TRIES      300u /* 5 min after activate */
+#define CF_VT_WORDS        34u /* offset-to-top, typeinfo, up to 32 primary slots */
+#endif
 
 #ifdef CF_ROUTES
 #include "bootstrap/routes.h"
@@ -66,6 +85,15 @@ struct Runnable {
 
 struct Inst {
     bmw::PluginApp *app;
+#ifdef CF_DEFER_XML
+    unsigned long vt[CF_VT_WORDS]; /* copy of the native vtable with slots 2/4 wrapped */
+    unsigned long *native_vt;
+    char xml[64];                  /* CF_ENTRY_XML_DIR<name>.xml */
+    volatile int hmi_ready;        /* activate() reached */
+    volatile int menu_loaded;      /* real start()+activate() done (or not deferred) */
+    volatile int menu_posted;
+    Runnable menu_rn;
+#endif
     CicFwLoader loader;
 #ifdef CF_ROUTES
     CfRoute route;
@@ -275,6 +303,177 @@ static void register_trampolines(Inst *in)
     }
 }
 
+#ifdef CF_DEFER_XML
+typedef bool (*AppBoolFn)(bmw::PluginApp *);
+static AppBoolFn g_real_start, g_real_activate; /* same class for every entry */
+static pthread_mutex_t g_menu_mtx = PTHREAD_MUTEX_INITIALIZER;
+static void *g_menu_vtable[5];
+#ifdef CF_DEFER_DEBUG
+extern "C" int open(const char *, int, ...);
+extern "C" int write(int, const void *, unsigned);
+extern "C" int close(int);
+static void dlog(const char *what, const char *name)
+{
+    int f = open("/tmp/cfw-defer.log", 0x0001 | 0x0100 | 0x0008 /* WRONLY|CREAT|APPEND */, 0644);
+    unsigned n;
+    if (f < 0) return;
+    for (n = 0; what[n]; ++n) {}
+    write(f, what, n);
+    write(f, " ", 1);
+    for (n = 0; name[n]; ++n) {}
+    write(f, name, n);
+    write(f, "\n", 1);
+    close(f);
+}
+#else
+#define dlog(a, b) ((void)0)
+#endif
+
+/* HMI thread (activate, posted runnable) or, without PluginApp::post, the poll thread. */
+static int menu_load(Inst *in)
+{
+    int run;
+    if (in->menu_loaded) return 1;
+    if (access(in->xml, 0) != 0) return 0;
+    pthread_mutex_lock(&g_menu_mtx);
+    run = !in->menu_loaded;
+    if (run) {
+        in->menu_loaded = 1;
+        *reinterpret_cast<unsigned long **>(in->app) = in->native_vt;
+    }
+    pthread_mutex_unlock(&g_menu_mtx);
+    if (!run) return 1;
+    dlog("menu_load real start", in->xml);
+    /* start() true means DescFile was read; some builds return false from activate() even
+     * when the menu integrated (CarPlay notes on B0909/B1009), so its result is ignored. */
+    if (g_real_start(in->app)) { dlog("start ok", in->xml); g_real_activate(in->app); dlog("activate done", in->xml); }
+    else dlog("start FAILED", in->xml);
+    return 1;
+}
+
+static void menu_run(void *self)
+{
+    Inst *in = static_cast<Runnable *>(self)->owner;
+    in->menu_posted = 0;
+    dlog("menu_run", in->xml);
+    menu_load(in);
+}
+
+static bool wrapped_start(bmw::PluginApp *app)
+{
+    Inst *in = inst_of(app);
+    if (!in) return false;
+    dlog("wrapped_start", in->xml);
+    if (access(in->xml, 0) == 0) { /* HDD already there: normal start, no deferral */
+        pthread_mutex_lock(&g_menu_mtx);
+        in->menu_loaded = 1;
+        *reinterpret_cast<unsigned long **>(app) = in->native_vt;
+        pthread_mutex_unlock(&g_menu_mtx);
+        return g_real_start(app);
+    }
+    return true; /* lets ManagedPluginApp go on; the real start comes in menu_load */
+}
+
+static bool wrapped_activate(bmw::PluginApp *app)
+{
+    Inst *in = inst_of(app);
+    if (!in) return false;
+    in->hmi_ready = 1;
+    dlog("wrapped_activate", in->xml);
+    menu_load(in);
+    return true;
+}
+
+static void *menu_thread(void *arg)
+{
+    Inst *in = static_cast<Inst *>(arg);
+    struct timespec t;
+    unsigned i;
+    t.tv_sec = CF_XML_POLL_MS / 1000u;
+    t.tv_nsec = (CF_XML_POLL_MS % 1000u) * 1000000L;
+    unsigned waited = 0;
+    for (i = 0; !in->menu_loaded; ) {
+        nanosleep(&t, 0);
+        if (in->menu_loaded) break; /* loaded while sleeping */
+        if (!in->hmi_ready) continue;
+        if (in->menu_posted) {
+            if (++waited < 15u) continue; /* a post that never ran: try again */
+            in->menu_posted = 0;
+        }
+        waited = 0;
+        if (++i > CF_XML_TRIES) break;
+        if (access(in->xml, 0) != 0) continue;
+        /* PluginApp::post of an entry whose real start() has not run is never executed
+         * (IDEmu 2026-12-21), so post through a started entry: one not deferred (CFW, flash XML)
+         * or already loaded. Without one, call directly as the CarPlay shim does on builds
+         * whose integrator marshals cross-thread calls itself. */
+        Inst *poster = 0;
+        unsigned k;
+        for (k = 0; k < CF_MAX_INST && !poster; ++k)
+            if (g_insts[k] && g_insts[k] != in && (!g_insts[k]->native_vt || g_insts[k]->menu_loaded))
+                poster = g_insts[k];
+        dlog(g_post && poster ? "post" : "direct", in->xml);
+        if (g_post && poster) {
+            in->menu_posted = 1;
+            g_post(poster->app, &in->menu_rn, 0);
+        } else {
+            menu_load(in);
+        }
+    }
+    return 0;
+}
+
+/* Wrap start/activate of this entry; 0 leaves the native vtable untouched. */
+static int defer_install(Inst *in, const char *name)
+{
+    static const char dir[] = CF_ENTRY_XML_DIR;
+    unsigned long *orig = *reinterpret_cast<unsigned long **>(in->app);
+    unsigned i, n;
+    pthread_t tid;
+    if (!orig || !orig[2] || !orig[4]) return 0;
+    {   /* entries installed before 0.9 keep their XML in flash next to the manifest */
+        static const char ro[] = "/usr/Hmi/data/ro/Plugins/";
+        char flash[96];
+        for (n = 0; ro[n]; ++n) flash[n] = ro[n];
+        for (i = 0; name[i] && n < sizeof flash - 40; ++i) flash[n++] = name[i];
+        flash[n++] = '/';
+        for (i = 0; name[i] && n < sizeof flash - 6; ++i) flash[n++] = name[i];
+        flash[n++] = '.'; flash[n++] = 'x'; flash[n++] = 'm'; flash[n++] = 'l'; flash[n] = 0;
+        if (access(flash, 0) == 0) return 0;
+    }
+    for (n = 0; dir[n] && n < sizeof in->xml - 1; ++n) in->xml[n] = dir[n];
+    for (i = 0; name[i] && n < sizeof in->xml - 5; ++i) in->xml[n++] = name[i];
+    if (name[i]) return 0; /* name too long for the path: keep the native start */
+    in->xml[n++] = '.'; in->xml[n++] = 'x'; in->xml[n++] = 'm'; in->xml[n++] = 'l'; in->xml[n] = 0;
+    in->native_vt = orig;
+    g_real_start = reinterpret_cast<AppBoolFn>(orig[2]);
+    g_real_activate = reinterpret_cast<AppBoolFn>(orig[4]);
+    in->vt[0] = orig[-2];
+    in->vt[1] = orig[-1];
+    for (i = 0; i < CF_VT_WORDS - 2; ++i) {
+        in->vt[2 + i] = orig[i];
+        if (i >= 6 && orig[i] == (unsigned long)(-4L)) break; /* next sub-vtable */
+    }
+    in->vt[2 + 2] = reinterpret_cast<unsigned long>(&wrapped_start);
+    in->vt[2 + 4] = reinterpret_cast<unsigned long>(&wrapped_activate);
+    *reinterpret_cast<unsigned long **>(in->app) = &in->vt[2];
+    if (!g_post) {
+        void *self = dlopen(0, 2);
+        void *sym = self ? dlsym(self, kPost) : 0;
+        if (sym) __builtin_memcpy(&g_post, &sym, sizeof g_post);
+    }
+    g_menu_vtable[2] = (void *)&bg_dtor;
+    g_menu_vtable[3] = (void *)&bg_dtor;
+    g_menu_vtable[4] = (void *)&menu_run;
+    in->menu_rn.vptr = &g_menu_vtable[2];
+    in->menu_rn.owner = in;
+    if (pthread_create(&tid, 0, &menu_thread, in) == 0)
+        pthread_detach(tid);
+    dlog("defer_install", in->xml);
+    return 1;
+}
+#endif
+
 #ifdef CF_ROUTES
 /* Route target. CF_TARGET pins one (legacy CFW.so build). Otherwise the manifest name decides,
  * so one binary serves every entry: CF_SETTINGS_NAME is package management (@settings), any
@@ -337,6 +536,10 @@ extern "C" void *cf_create(bmw::IDispatcher &dispatcher, const char *name,
     app->addHandler(CF_STATE_APPS, CF_EVENT_FOCUS, h);
     register_trampolines(in);
     register_input(in);
+#ifdef CF_DEFER_XML
+    if (in->slot[0] != '@')
+        defer_install(in, name);
+#endif
 #ifdef CF_ROUTES
     if (in->slot[0] == '@')
 #endif
