@@ -38,7 +38,7 @@ int spawnl(int mode, const char *path, const char *arg0, ...);
 #define CF_AUTO_MAX       2u      /* tantos seguidos -> autostart desactivado */
 #define CF_AUTO_STABLE_MS 120000u /* 2 min sin reinicio = arranque estable */
 #define CF_FRAMEWORK_ABI 4u /* 4: shared plugin logging and child capture */
-#define CF_VERSION_TEXT "CFW 0.8.16"
+#define CF_VERSION_TEXT "CFW 0.9.0"
 
 static const char *const kUsbRoots[] = { "/fs/usb0/plugins", "/fs/usb1/plugins" };
 /* Archivo vacío en la raíz del USB: no arrancar módulos native al encender. */
@@ -65,7 +65,7 @@ static CfRoute *route_of(void *context)
     return r && r->magic == CF_ROUTE_MAGIC ? r : &legacy_route;
 }
 
-/* Installer slots (R00..R03) name a line "R01=plugin-id" in routes.ini. Retry until first successful read: the HDD may not be mounted yet when HmiMain creates the BMW instance. */
+/* Installer slots (R00..R15) name a line "R01=plugin-id" in routes.ini. Retry until first successful read: the HDD may not be mounted yet when HmiMain creates the BMW instance. */
 static const char *route_target(const char *slot)
 {
     static char id[CF_ID_MAX];

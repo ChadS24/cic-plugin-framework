@@ -54,12 +54,16 @@ add_slot() {
   Addressbook*) PMENU=Addressbook;;
   *) PMENU=Multimedia;;
  esac
- if [ "$NSLOT" -ge 4 ]; then echo "SLOT_LIMIT $PID (max 4 entradas; abrir desde Ajustes CFW)"; return 0; fi
- R=R0$NSLOT
+ R=
+ N=0
+ for S in $SLOTS; do
+  [ "$N" = "$NSLOT" ] && { R=$S; break; }
+  N=$((N + 1))
+ done
+ if [ -z "$R" ]; then echo "SLOT_LIMIT $PID (max $NSLOT entries; open it from Settings > CFW)"; return 0; fi
  NSLOT=$((NSLOT + 1))
  SEEN="$SEEN$PID "
  mkdir "$WANT/$R" &&
- cp "$PAY/$R.so" "$WANT/$R/$R.so" &&
  "$V" tmpl "$PAY/slot.xml" "$WANT/$R/$R.xml" "$PMENU" "$PNAME" "$R" &&
  "$V" tmpl "$PAY/slot.manifest" "$WANT/$R/$R.manifest" "$PMENU" "$PNAME" "$R" || {
   echo "SLOT_BUILD_FAIL $PID"; return 1; }
@@ -72,29 +76,42 @@ for A in "$DIR"/apps/*/active; do
  VER=${VER%%[!A-Za-z0-9._-]*}
  [ -f "${A%/active}/$VER/plugin.ini" ] && { add_slot "${A%/active}/$VER/plugin.ini" || return 1; }
 done
+# CFW 0.9: a flash entry is only its manifest, which loads CFW.so and reads its XML from
+# $DIR/entries on the HDD (deferred start in the bootstrap). Older entries also carried
+# Rnn.so and Rnn.xml in flash: they are removed here.
+mkdir -p "$DIR/entries" || { echo ENTRIES_DIR_FAIL; return 1; }
+for R in $SLOTS; do
+ if [ -d "$WANT/$R" ]; then
+  inst "$WANT/$R/$R.xml" "$DIR/entries/$R.xml" 644 || { echo "ENTRY_XML_FAIL $R"; return 1; }
+ elif [ -f "$DIR/entries/$R.xml" ]; then
+  rm -f "$DIR/entries/$R.xml" && echo "ENTRY_XML_REMOVED $R"
+ fi
+done
 SCHG=0
 for R in $SLOTS; do
  if [ -d "$WANT/$R" ]; then
-  for S in so xml manifest; do "$V" verify "$PLUG/$R/$R.$S" "$WANT/$R/$R.$S" || SCHG=1; done
+  "$V" verify "$PLUG/$R/$R.manifest" "$WANT/$R/$R.manifest" || SCHG=1
+  { [ -f "$PLUG/$R/$R.so" ] || [ -f "$PLUG/$R/$R.xml" ]; } && SCHG=1
  elif [ -d "$PLUG/$R" ]; then
   SCHG=1
  fi
 done
 if [ "$SCHG" = 1 ]; then
  efs_free
- if [ -n "$FREE" ] && [ "$FREE" -lt $((MIN_FREE_KB + 12 * NSLOT)) ]; then
+ if [ -n "$FREE" ] && [ "$FREE" -lt $((MIN_FREE_KB + 2 * NSLOT)) ]; then
   echo EFS_FULL_NO_SLOTS; return 1
  elif rw; then
   OK=1
   for R in $SLOTS; do
    if [ -d "$WANT/$R" ]; then
     mkdir -p "$PLUG/$R" || OK=0
-    for S in so xml manifest; do
-     [ "$OK" = 1 ] || break
-     "$V" verify "$PLUG/$R/$R.$S" "$WANT/$R/$R.$S" && continue
+    # old layout: free the flash first; the manifest switches the entry to CFW.so
+    [ "$OK" = 1 ] && rm -f "$PLUG/$R/$R.so" "$PLUG/$R/$R.xml" "$PLUG/$R"/.$R.*.new
+    S=manifest
+    if [ "$OK" = 1 ] && ! "$V" verify "$PLUG/$R/$R.$S" "$WANT/$R/$R.$S"; then
      cp "$WANT/$R/$R.$S" "$PLUG/$R/.$R.$S.new" && chmod 555 "$PLUG/$R/.$R.$S.new" &&
      mv -f "$PLUG/$R/.$R.$S.new" "$PLUG/$R/$R.$S" && "$V" verify "$PLUG/$R/$R.$S" "$WANT/$R/$R.$S" || OK=0
-    done
+    fi
    elif [ -d "$PLUG/$R" ]; then
     rm -f "$PLUG/$R"/* && "$V" rmdir "$PLUG/$R" && echo "SLOT_REMOVED $R" || OK=0
    fi
@@ -114,7 +131,8 @@ for ALT in "$HBUSER"/*/ro/Plugins; do
  [ -d "$ALT" ] || continue
  for R in $SLOTS; do
   if [ -d "$WANT/$R" ]; then
-   mkdir -p "$ALT/$R" && for S in xml manifest; do inst "$WANT/$R/$R.$S" "$ALT/$R/$R.$S" 644 || return 1; done || return 1
+   mkdir -p "$ALT/$R" && inst "$WANT/$R/$R.manifest" "$ALT/$R/$R.manifest" 644 || return 1
+   [ -f "$ALT/$R/$R.xml" ] && { rm -f "$ALT/$R/$R.xml"; CHANGED=1; }
   elif [ -d "$ALT/$R" ]; then
    rm -f "$ALT/$R"/* && "$V" rmdir "$ALT/$R" && echo "ALT_REMOVED $ALT/$R" || return 1; CHANGED=1
   fi

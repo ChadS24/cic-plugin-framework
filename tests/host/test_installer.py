@@ -115,10 +115,9 @@ class InstallerTests(unittest.TestCase):
 
     def slot_payload(self):
         pay = self.usb / 'CFW'
-        for n in ('R00', 'R01', 'R02', 'R03'):
-            (pay / (n + '.so')).write_bytes(n.encode())
         (pay / 'slot.xml').write_bytes(b'<p applicationType="@MENU@" text="@TITLE@"/>')
-        (pay / 'slot.manifest').write_bytes(b'<name>@NAME@</name><file>Plugins/@NAME@/@NAME@.so</file>')
+        (pay / 'slot.manifest').write_bytes(b'<name>@NAME@</name><file>Plugins/CFW/CFW.so</file>'
+                                            b'<DescFile>entries/@NAME@.xml</DescFile>')
 
     def prepare_worker(self):
         rc, log = self.run_installer()
@@ -182,20 +181,23 @@ class InstallerTests(unittest.TestCase):
         self.assertEqual(rc, 0, log)
         self.assertIn('SLOTS_INSTALLED', log)
         plug = self.efs / 'Hmi/data/ro/Plugins'
-        self.assertEqual((plug / 'R00/R00.xml').read_bytes(),
+        self.assertEqual((self.hdd / 'entries/R00.xml').read_bytes(),
                          b'<p applicationType="VehicleInformation" text="N57 &amp; Co"/>')
+        self.assertEqual(sorted(x.name for x in (plug / 'R00').iterdir()), ['R00.manifest'])
         self.assertFalse((plug / 'R01').exists())
         demo = self.hdd / 'apps/z-demo'
         shutil.copytree(usb, demo / '1')
         (demo / 'active').write_bytes(b'1\n')
         rc, log = self.run_installer()
-        self.assertEqual((plug / 'R01/R01.xml').read_bytes(),
+        self.assertEqual((self.hdd / 'entries/R01.xml').read_bytes(),
                          b'<p applicationType="Multimedia" text="LVGL demo"/>')
-        self.assertEqual((plug / 'R01/R01.so').read_bytes(), b'R01')
-        self.assertIn(b'Plugins/R01/R01.so', (plug / 'R01/R01.manifest').read_bytes())
+        self.assertFalse((plug / 'R01/R01.so').exists())
+        self.assertIn(b'Plugins/CFW/CFW.so', (plug / 'R01/R01.manifest').read_bytes())
+        self.assertIn(b'entries/R01.xml', (plug / 'R01/R01.manifest').read_bytes())
         self.assertFalse((plug / 'R02').exists())
         self.assertEqual((self.hdd / 'routes.ini').read_bytes(), b'R00=n57-monitor\nR01=lvgl-demo\n')
-        self.assertTrue((self.alt / 'R00/R00.xml').is_file())
+        self.assertTrue((self.alt / 'R00/R00.manifest').is_file())
+        self.assertFalse((self.alt / 'R00/R00.xml').exists())
         self.assertFalse((self.alt / 'R00/R00.so').exists())
         rc, log = self.run_installer()
         self.assertIn('SLOTS_SAME', log)
@@ -205,6 +207,7 @@ class InstallerTests(unittest.TestCase):
         self.assertEqual(rc, 0, log)
         self.assertIn('SLOT_REMOVED R01', log)
         self.assertFalse((plug / 'R01').exists())
+        self.assertFalse((self.hdd / 'entries/R01.xml').exists())
         self.assertFalse((self.alt / 'R01').exists())
         self.assertEqual((self.hdd / 'routes.ini').read_bytes(), b'R00=n57-monitor\n')
         (self.usb / 'CFW/uninstall').write_bytes(b'')
@@ -237,7 +240,7 @@ class InstallerTests(unittest.TestCase):
         (usb / 'plugin.ini').write_bytes(b'[plugin]\nid=lvgl-demo\nname=LVGL demo\n')
         shutil.copytree(usb, self.hdd / 'apps/lvgl-demo/1')
         (self.hdd / 'apps/lvgl-demo/active').write_bytes(b'1\n')
-        rc, log = self.run_installer(DF_FREE='70')
+        rc, log = self.run_installer(DF_FREE='65')
         self.assertEqual(rc, 88, log)
         self.assertIn('SLOT_SYNC_FAILED', log)
         self.assertNotIn('UP_TO_DATE_NO_REBOOT', log)
@@ -245,6 +248,50 @@ class InstallerTests(unittest.TestCase):
         self.assertIn('EFS_FULL_NO_SLOTS', log)
         self.assertFalse((self.efs / 'Hmi/data/ro/Plugins/R00').exists())
         self.assertIn('PLUGIN_INSTALLED', log)
+
+    def test_more_than_four_entries(self):
+        names = ['app-%d' % i for i in range(6)]
+        for name in names:
+            app = self.hdd / 'apps' / name
+            (app / '1').mkdir(parents=True)
+            (app / 'active').write_bytes(b'1\n')
+            (app / '1/plugin.ini').write_bytes(('id=%s\nname=%s\n' % (name, name)).encode())
+        rc, log = self.run_installer()
+        self.assertEqual(rc, 0, log)
+        self.assertNotIn('SLOT_LIMIT', log)
+        plug = self.efs / 'Hmi/data/ro/Plugins'
+        for i in range(6):
+            r = 'R%02d' % i
+            self.assertEqual(sorted(x.name for x in (plug / r).iterdir()), [r + '.manifest'])
+            self.assertTrue((self.hdd / 'entries' / (r + '.xml')).is_file())
+        self.assertEqual((self.hdd / 'routes.ini').read_bytes(),
+                         ''.join('R%02d=%s\n' % (i, n) for i, n in enumerate(names)).encode())
+
+    def test_old_flash_entry_migrates_to_manifest(self):
+        app = self.hdd / 'apps/demo'
+        (app / '1').mkdir(parents=True)
+        (app / 'active').write_bytes(b'1\n')
+        (app / '1/plugin.ini').write_bytes(b'id=demo\nname=Demo\n')
+        old = self.efs / 'Hmi/data/ro/Plugins/R00'
+        old.mkdir()
+        for ext in ('so', 'xml', 'manifest'):
+            (old / ('R00.' + ext)).write_bytes(b'old')
+        (self.alt / 'R00').mkdir()
+        (self.alt / 'R00/R00.xml').write_bytes(b'old')
+        self.hdd.mkdir(parents=True, exist_ok=True)
+        (self.hdd / 'menu').mkdir()
+        (self.hdd / 'menu/R01.so').write_bytes(b'old')
+        rc, log = self.run_installer()
+        self.assertEqual(rc, 0, log)
+        self.assertIn('SLOTS_INSTALLED', log)
+        self.assertEqual(sorted(x.name for x in old.iterdir()), ['R00.manifest'])
+        self.assertIn(b'Plugins/CFW/CFW.so', (old / 'R00.manifest').read_bytes())
+        self.assertFalse((self.alt / 'R00/R00.xml').exists())
+        self.assertTrue((self.hdd / 'entries/R00.xml').is_file())
+        self.assertFalse((self.hdd / 'menu/R01.so').exists())
+        rc, log = self.run_installer()
+        self.assertIn('SLOTS_SAME', log)
+        self.assertIn('UP_TO_DATE_NO_REBOOT', log)
 
     def test_update_backs_up_old_flash(self):
         self.run_installer()

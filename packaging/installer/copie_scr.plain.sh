@@ -10,7 +10,7 @@
 #       HDD   /mnt/hbdebug/cicfw : runtime.so pkg.sh
 #       flash /mnt/EFS_RO/Hmi/data/ro/Plugins/CFW : CFW.so CFW.xml CFW.manifest
 #       alt   /mnt/hbuser/*/ro/Plugins/CFW (si existe) : CFW.xml CFW.manifest
-#       entradas por plugin: Plugins/R00..R03 en la sección BMW de su plugin.ini
+#       entradas por plugin: Plugins/R00..R15 (solo manifest -> CFW.so; XML en $DIR/entries)
 #       (menu=), para las apps instaladas en el HDD;
 #       routes.ini en el HDD asocia cada entrada a su ID.
 #     Antes de cambiar la flash guarda la versión anterior en el USB (CFWBACKUP/).
@@ -38,7 +38,7 @@ SPL=/tmp/cfwsplash
 SPLOWN=/tmp/cfwsplash.owner
 SPLPID=
 MIN_FREE_KB=64
-SLOTS="R00 R01 R02 R03"
+SLOTS="R00 R01 R02 R03 R04 R05 R06 R07 R08 R09 R10 R11 R12 R13 R14 R15"
 [ -d "$PAY" ] || exit 0
 echo "CFW installer @VERSION@" > "$LOG" || exit 80
 exec >> "$LOG" 2>&1
@@ -268,10 +268,11 @@ fi
 
 # Keep the menu tools on HDD for removals without USB.
 mkdir -p "$DIR/menu" || exit 82
-for F in slots.sh cfwtool slot.xml slot.manifest R00.so R01.so R02.so R03.so; do
+for F in slots.sh cfwtool slot.xml slot.manifest; do
  inst "$PAY/$F" "$DIR/menu/$F" 755 || exit 82
 done
-# ---- 2d. entradas por plugin (R00..R03) ----
+rm -f "$DIR"/menu/R0[0-3].so  # pre-0.9 per-entry copies of the bootstrap
+# ---- 2d. entradas por plugin (R00..R15) ----
 # Una entrada BMW por app, en la sección de su plugin.ini (menu=; Apps o vacío =
 # Multimedia). Fuentes: apps activas del HDD. Sin sed en el CIC: cfwtool tmpl.
 prog "70 ENTRADAS DE APPS / APP ENTRIES"

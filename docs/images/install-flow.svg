@@ -25,7 +25,7 @@
 
     <rect x="594" y="64" width="170" height="86" rx="10" fill="#1b2635" stroke="#33465f"/>
     <text x="679" y="92" fill="#e6edf3" font-weight="600">4. App entries</text>
-    <text x="679" y="114" fill="#8b98a9" font-size="12">R00..R03 from plugin.ini</text>
+    <text x="679" y="114" fill="#8b98a9" font-size="12">R00..R15 from plugin.ini</text>
     <text x="679" y="132" fill="#8b98a9" font-size="12">routes.ini on the HDD</text>
 
     <rect x="784" y="64" width="172" height="86" rx="10" fill="#1b2635" stroke="#ffb43c"/>

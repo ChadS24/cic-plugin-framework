@@ -48,8 +48,8 @@ directory, including persistent data and logs, and the flash copy does not recov
 ## Flash and loading
 
 `CFW.so`, `CFW.xml` and `CFW.manifest` go to `/mnt/EFS_RO/Hmi/data/ro/Plugins/CFW/`; the manifest uses the view
-`/usr/Hmi/data/ro/Plugins/CFW/`. The entry is **Settings > CFW**. Each app gets an extra flash entry `Plugins/R00..R03` of about
-12 KiB. Check `out/receipt.txt` for the current sizes; flash use must stay under 16 384 bytes for the bootstrap.
+`/usr/Hmi/data/ro/Plugins/CFW/`. The entry is **Settings > CFW**. Each app gets an extra flash entry `Plugins/R00..R15`: only a manifest
+(about 0.5 KiB) that loads `CFW.so`; its XML lives in `/mnt/hbdebug/cicfw/entries/`. Check `out/receipt.txt` for the current sizes; flash use must stay under 16 384 bytes for the bootstrap.
 
 The bootstrap opens `/mnt/hbdebug/cicfw/runtime.so` on first focus (CFW or an app entry) or through the deferred load of the CFW entry
 ([autostart](plugins.md#autostart-autostart1)). The HDD layout is in [plugins](plugins.md#hdd-layout).

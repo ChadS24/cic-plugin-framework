@@ -1,5 +1,13 @@
 # Changelog and compatibility
 
+## 0.9.0 manifest-only entries
+
+Plugin entries no longer copy the bootstrap. Each `R00..R15` entry is a flash manifest that loads `CFW.so`, with its XML on the
+HDD in `/mnt/hbdebug/cicfw/entries/`. The limit grows from four to sixteen entries and each one costs about 0.5 KiB of flash
+instead of about 12 KiB. The bootstrap keeps one state per entry and starts an entry late, on the HMI thread, when its XML
+appears after HmiMain started. Installing 0.9 removes the `Rnn.so` and `Rnn.xml` flash files of earlier releases.
+IDEmu: two entries on one `CFW.so`, and an entry whose XML appeared after boot, opened their routes. Vehicle test pending.
+
 ## 0.8.16 native module language
 
 CFW sends the last known CIC language as model 238 on native app open, reopen and autostart, before rendering rows. Read it through parcel_bytes. If the language is still unknown, the module keeps its default until a live update arrives.

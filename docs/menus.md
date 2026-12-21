@@ -17,14 +17,14 @@ During fullscreen entry, a visible notification can precede a repeated open on t
 The CIC lacks the rmdir command. The USB installer and package worker use cfwtool to remove empty menu directories. USB menu sync failure exits with code 88 before success or reboot. Vehicle retest pending.
 
 CFW has no "Apps" container. The flash `CFW` entry is **Settings > CFW** and each plugin gets its own entry in the BMW
-section named by its `menu=` key, up to four entries (`R00` to `R03`). Plugins are managed from Settings > CFW.
+section named by its `menu=` key, up to sixteen entries (`R00` to `R15`). Plugins are managed from Settings > CFW.
 
 ## Navigation
 
 | Entry | BMW section | On focus |
 |---|---|---|
 | CFW | Settings | Install and manage apps. Offers a CIC reboot when menu entries or native modules change |
-| `<plugin name>` (R00..R03) | the plugin's `menu=` | `Abrir <name>` for an `exec` app; a `native` app opens its page directly |
+| `<plugin name>` (R00..R15) | the plugin's `menu=` | `Abrir <name>` for an `exec` app; a `native` app opens its page directly |
 
 Inside **Instalar y gestionar apps**: USB plugins that are not installed carry a `+`; installed ones with another version on the USB
 carry a dot. A new one starts installing when selected. An installed one opens Options (Open, Update, Delete, Back). `Borrar`
@@ -45,20 +45,24 @@ The CFW installer and the package worker share the following procedure:
 2. maps `menu=` (empty or `Apps` means Multimedia),
 3. fills the templates `slot.xml` and `slot.manifest` with `cfwtool tmpl` (the CIC has no `sed`), using the section from `menu=`
    and the title from `name=`,
-4. writes `Plugins/Rnn/Rnn.{so,xml,manifest}` into flash and the alternate `hbuser` tree, removes stale slots, and writes
-   `routes.ini` (`Rnn=<plugin id>`) on the HDD.
+4. writes only `Plugins/Rnn/Rnn.manifest` into flash and the alternate `hbuser` tree, the entry XML into
+   `/mnt/hbdebug/cicfw/entries/Rnn.xml`, removes stale slots (and the `Rnn.so`/`Rnn.xml` flash files of releases before 0.9),
+   and writes `routes.ini` (`Rnn=<plugin id>`) on the HDD.
 
-`R00.so` to `R03.so` are the same code with distinct sonames, so each BMW instance keeps its own state. The runtime reads
-`routes.ini` once per HMI session, retrying if the HDD is unavailable.
+Every entry manifest loads the flash `CFW.so`. HmiMain maps it once and calls its factory once per manifest; each call keeps its
+own state, and the manifest name picks the route (`CFW` is Settings, `Rnn` a plugin). An entry whose XML is not on the HDD yet
+when HmiMain starts is started later, on the HMI thread, once the file appears (same approach as the CarPlay shim of
+bmw-cic-mmi). CFW keeps its own XML in flash so Settings works without HDD. The runtime reads `routes.ini` once per HMI
+session, retrying if the HDD is unavailable.
 
 | Result line in `CFWINSTALL.TXT` | Meaning |
 |---|---|
 | `SLOT`, `SLOTS_INSTALLED`, `SLOTS_SAME` | entries written or unchanged |
 | `SLOT_REMOVED` | an entry of a removed app was deleted |
-| `SLOT_LIMIT` | more than four apps; the rest are reachable from Settings > CFW > Options > Open |
-| `EFS_FULL_NO_SLOTS` | `df` reported less than 64 KiB plus 12 KiB per entry; entries skipped, apps still reachable from CFW |
+| `SLOT_LIMIT` | more than sixteen apps; the rest are reachable from Settings > CFW > Options > Open |
+| `EFS_FULL_NO_SLOTS` | `df` reported less than 64 KiB plus 2 KiB per entry; entries skipped, apps still reachable from CFW |
 
-Each entry costs about 12 KiB of flash. A changed set of entries reboots the CIC. Entries are regenerated, never backed up.
+Each entry costs one manifest (about 0.5 KiB) of flash. A changed set of entries reboots the CIC. Entries are regenerated, never backed up.
 Settings refreshes entries after installation, update and removal using tools cached in `cicfw/menu`.
 Wait for completion and restart the CIC to reload BMW labels. The active HMI retains its original route mapping until restart.
 If synchronization fails, inspect `cicfw/menu.log` and rerun the CFW installer. Uninstall (`CFW/uninstall`) removes the entries, their `hbuser`
@@ -123,6 +127,6 @@ accepted the request, so check an effect of the program itself.
 | An "Apps" entry appears | an old CFW manifest remains from before 0.8.6; remove it and reinstall |
 | App not in Manage | folder name, `active`, version, descriptor and permissions |
 | Entry shows "No instalada" | the app is not installed; insert the USB or use Manage |
-| Entry missing after installing an app | restart after installation and check the four-entry limit |
+| Entry missing after installing an app | restart after installation and check the sixteen-entry limit and that `/mnt/hbdebug/cicfw/entries/Rnn.xml` exists |
 | USB not listed | `plugins` folder on `usb0` or `usb1`; each descriptor valid; a different version may be older than the installed one |
 | Runtime not available | HDD mount, path `/mnt/hbdebug/cicfw/runtime.so` and mapped libraries |

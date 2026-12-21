@@ -130,7 +130,7 @@ if [ -f "$root/menu/slots.sh" ]; then
   EFS=/mnt/EFS_RO
   PLUG=$EFS/Hmi/data/ro/Plugins
   HBUSER=/mnt/hbuser
-  SLOTS="R00 R01 R02 R03"
+  SLOTS="R00 R01 R02 R03 R04 R05 R06 R07 R08 R09 R10 R11 R12 R13 R14 R15"
   MIN_FREE_KB=64
   CHANGED=0
   flush() { persist; }

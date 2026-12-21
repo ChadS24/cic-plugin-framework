@@ -14,7 +14,7 @@
   <text x="54" y="120" fill="#e6edf3">CFW.so + CFW.xml + manifest</text>
   <text x="54" y="138" fill="#8b98a9" font-size="12">entry "CFW" in Settings</text>
   <rect x="40" y="162" width="238" height="52" rx="8" fill="#1b2635" stroke="#33465f"/>
-  <text x="54" y="184" fill="#e6edf3">R00..R03.so + slot XML</text>
+  <text x="54" y="184" fill="#e6edf3">R00..R15 manifests -> CFW.so</text>
   <text x="54" y="202" fill="#8b98a9" font-size="12">one BMW menu entry per app (max 4)</text>
   <text x="40" y="238" fill="#8b98a9" font-size="12">Read by HmiMain at start, before the HDD</text>
   <text x="40" y="256" fill="#8b98a9" font-size="12">is guaranteed. Generic, never per app.</text>
