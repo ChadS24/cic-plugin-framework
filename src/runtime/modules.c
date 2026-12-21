@@ -92,9 +92,25 @@ static int h_spawn_logged(void *ctx, const char *path, char *const argv[])
     return g_env.spawn_logged(((CfMod *)ctx)->id, path, argv);
 }
 
+/* Opaque callback token, never a retained HMI Parcel. Only the decoded
+ * language is needed for modules opened after the initial model update. */
+static unsigned char language_bytes[6] = {0, 1, 0, 0, 0, 0};
+
+void cf_mod_language(int slot, unsigned language)
+{
+    if (!language || language > 255u) return;
+    language_bytes[5] = (unsigned char)language;
+    cf_mod_event(slot, CICFW_MOD_EV_DATA_UPDATE, 238u, language_bytes);
+}
+
 static int h_parcel(void *ctx, const void *parcel, unsigned char *buf, unsigned cap)
 {
     (void)ctx;
+    if (parcel == language_bytes) {
+        if (cap && !buf) return -1;
+        if (cap) memcpy(buf, language_bytes, cap < sizeof language_bytes ? cap : sizeof language_bytes);
+        return (int)sizeof language_bytes;
+    }
     return g_env.parcel_bytes ? g_env.parcel_bytes(parcel, buf, cap) : -1;
 }
 

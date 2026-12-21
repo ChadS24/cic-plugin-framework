@@ -51,7 +51,12 @@ int main(void)
     assert(cf_menu_select(&m, 0).kind == CF_CMD_NONE);
     m.busy = 0;
     m.target = "@settings";
-    assert(cf_menu_rows(&m, rows, 12) == 2 && strstr(rows[0], "Instalar"));
+    assert(cf_menu_rows(&m, rows, 12) == 3 && strstr(rows[0], "Instalar"));
+    assert(strstr(rows[2], "desactivados") && cf_menu_select(&m, 2).kind == CF_CMD_LOGGING);
+    m.restart = 0; m.logging = 1; m.english = 1;
+    assert(cf_menu_rows(&m, rows, 12) == 2 && !strcmp(rows[1], "Logging: On"));
+    assert(cf_menu_select(&m, 1).kind == CF_CMD_LOGGING && m.page == CF_PAGE_APPS);
+    m.restart = 1; m.english = 0;
     cf_menu_select(&m, 0);
     assert(m.page == CF_PAGE_MANAGE);
     c = cf_menu_select(&m, 0);

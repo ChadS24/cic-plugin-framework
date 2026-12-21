@@ -23,6 +23,7 @@
 #define CF_PAGE_MODULE  3 /* página de un módulo native (la pinta el runtime) */
 #define CF_PAGE_RESTART 4 /* confirmar reinicio del CIC */
 
+#define CF_CMD_LOGGING 6
 #define CF_CMD_NONE    0 /* solo volver a pintar */
 #define CF_CMD_OPEN    1 /* index = instalado */
 #define CF_CMD_INSTALL 2 /* index = entrada USB (instalar o actualizar) */
@@ -48,6 +49,7 @@ typedef struct CfMenu {
     unsigned framework_abi;
     int busy;                  /* operación pkg en curso */
     int english;
+    int logging;
     int restart;               /* native nuevo/actualizado desde el arranque */
 } CfMenu;
 

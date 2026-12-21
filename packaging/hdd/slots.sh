@@ -96,7 +96,7 @@ if [ "$SCHG" = 1 ]; then
      mv -f "$PLUG/$R/.$R.$S.new" "$PLUG/$R/$R.$S" && "$V" verify "$PLUG/$R/$R.$S" "$WANT/$R/$R.$S" || OK=0
     done
    elif [ -d "$PLUG/$R" ]; then
-    rm -f "$PLUG/$R"/* && rmdir "$PLUG/$R" && echo "SLOT_REMOVED $R" || OK=0
+    rm -f "$PLUG/$R"/* && "$V" rmdir "$PLUG/$R" && echo "SLOT_REMOVED $R" || OK=0
    fi
   done
   ro || return 1
@@ -116,7 +116,7 @@ for ALT in "$HBUSER"/*/ro/Plugins; do
   if [ -d "$WANT/$R" ]; then
    mkdir -p "$ALT/$R" && for S in xml manifest; do inst "$WANT/$R/$R.$S" "$ALT/$R/$R.$S" 644 || return 1; done || return 1
   elif [ -d "$ALT/$R" ]; then
-   rm -f "$ALT/$R"/* && rmdir "$ALT/$R" && echo "ALT_REMOVED $ALT/$R" || return 1; CHANGED=1
+   rm -f "$ALT/$R"/* && "$V" rmdir "$ALT/$R" && echo "ALT_REMOVED $ALT/$R" || return 1; CHANGED=1
   fi
  done
 done

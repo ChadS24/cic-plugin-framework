@@ -25,7 +25,10 @@ static struct LogRecord {
     char text[512];
 } queue[LOG_QUEUE_SIZE];
 static unsigned head, count, dropped;
-static int started;
+#ifndef CF_LOG_FLAG
+#define CF_LOG_FLAG "/mnt/hbdebug/cicfw/logs.on"
+#endif
+static int started, enabled;
 static pthread_mutex_t queue_lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t available = PTHREAD_COND_INITIALIZER;
 
@@ -96,17 +99,35 @@ static void *writer(void *unused)
     return NULL;
 }
 
-void cf_log_start(void)
+int cf_log_start(void)
 {
     pthread_t thread;
     pthread_attr_t attributes;
+    int initial = access(CF_LOG_FLAG, F_OK) == 0;
     pthread_mutex_lock(&queue_lock);
     if (!started && pthread_attr_init(&attributes) == 0) {
         if (pthread_attr_setdetachstate(&attributes, PTHREAD_CREATE_DETACHED) == 0)
             started = pthread_create(&thread, &attributes, writer, NULL) == 0;
         pthread_attr_destroy(&attributes);
     }
+    enabled = initial;
     pthread_mutex_unlock(&queue_lock);
+    return initial;
+}
+
+int cf_log_set(int on)
+{
+    if (on) {
+        int fd = open(CF_LOG_FLAG, O_WRONLY | O_CREAT | O_CLOEXEC, 0644);
+        if (fd < 0 || close(fd) != 0) return -1;
+    } else if (unlink(CF_LOG_FLAG) && errno != ENOENT) {
+        return -1;
+    }
+    pthread_mutex_lock(&queue_lock);
+    enabled = on;
+    if (!on) head = count = dropped = 0;
+    pthread_mutex_unlock(&queue_lock);
+    return 0;
 }
 
 void cf_log(const char *id, const char *event, const char *detail)
@@ -115,6 +136,10 @@ void cf_log(const char *id, const char *event, const char *detail)
     if (id && !cf_id_valid(id))
         return;
     pthread_mutex_lock(&queue_lock);
+    if (!enabled) {
+        pthread_mutex_unlock(&queue_lock);
+        return;
+    }
     if (started && count < LOG_QUEUE_SIZE) {
         record = &queue[(head + count) % LOG_QUEUE_SIZE];
         strcpy(record->id, id ? id : "");
@@ -131,7 +156,11 @@ void cf_log(const char *id, const char *event, const char *detail)
 int cf_log_spawn(const char *id, const char *path, char *const argv[])
 {
     pid_t pid;
-    int saved, fd_map[3], fd = log_open(id);
+    int saved, fd_map[3], fd, capture;
+    pthread_mutex_lock(&queue_lock);
+    capture = enabled;
+    pthread_mutex_unlock(&queue_lock);
+    fd = capture ? log_open(id) : open("/dev/null", O_WRONLY | O_CLOEXEC);
     if (fd < 0)
         return -1;
     fd_map[STDIN_FILENO] = SPAWN_FDCLOSED;

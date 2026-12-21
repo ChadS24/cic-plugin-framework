@@ -66,7 +66,7 @@ class InstallerTests(unittest.TestCase):
         script = script.replace('/bin/sync', 'sync')
         script = script.replace('sleep 4', ':').replace('sleep 2', ':')
         self.script = t / 'copie_scr.sh'
-        self.script.write_text(script, newline='\n')
+        self.script.write_text('rmdir() { return 127; }\n' + script, newline='\n')
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -154,9 +154,13 @@ class InstallerTests(unittest.TestCase):
         self.assertTrue((self.hdd / 'restart').exists())
         self.assertEqual((self.hdd / 'pkg.status').read_text().strip(), 'ok install demo 1')
         self.assertFalse((self.hdd / 'pkg.lock').exists())
-        self.assertIn('install demo sync', (self.hdd / 'pkg.log').read_text())
+        for name in ('pkg.log', 'menu.log', 'pkg.err'):
+            self.assertFalse((self.hdd / name).exists())
+        (self.hdd / 'logs.on').touch()
         self.usb.rename(self.t / 'disconnected')
         subprocess.run([BASH, script.as_posix(), 'remove', 'demo'], cwd=self.hdd, check=True)
+        self.assertIn('remove demo sync', (self.hdd / 'pkg.log').read_text())
+        self.assertTrue((self.hdd / 'menu.log').exists())
         self.assertEqual((self.hdd / 'routes.ini').read_bytes(), b'')
         self.assertFalse((self.flash.parent / 'R00').exists())
         self.assertFalse((self.alt / 'R00').exists())
@@ -208,6 +212,24 @@ class InstallerTests(unittest.TestCase):
         self.assertIn('SLOT_REMOVED R00', log)
         self.assertFalse((plug / 'R00').exists())
 
+    def test_stale_empty_r02_without_shell_rmdir(self):
+        for name in ('bmw-diagnostics', 'n57-monitor'):
+            app = self.hdd / 'apps' / name
+            (app / '1').mkdir(parents=True)
+            (app / 'active').write_bytes(b'1\n')
+            (app / '1/plugin.ini').write_bytes(('id=%s\nname=%s\nmenu=VehicleInformation\n' % (name, name)).encode())
+        for base in (self.flash.parent, self.alt):
+            (base / 'R02').mkdir()
+        rc, log = self.run_installer(DF_FREE='475')
+        self.assertEqual(rc, 0, log)
+        self.assertIn('SLOT_REMOVED R02', log)
+        for base in (self.flash.parent, self.alt):
+            self.assertFalse((base / 'R02').exists())
+        self.assertEqual((self.hdd / 'routes.ini').read_bytes(), b'R00=bmw-diagnostics\nR01=n57-monitor\n')
+        rc, log = self.run_installer()
+        self.assertEqual(rc, 0, log)
+        self.assertIn('UP_TO_DATE_NO_REBOOT', log)
+
     def test_slots_skipped_when_flash_full(self):
         self.slot_payload()
         usb = self.usb / 'plugins/lvgl-demo'
@@ -216,7 +238,10 @@ class InstallerTests(unittest.TestCase):
         shutil.copytree(usb, self.hdd / 'apps/lvgl-demo/1')
         (self.hdd / 'apps/lvgl-demo/active').write_bytes(b'1\n')
         rc, log = self.run_installer(DF_FREE='70')
-        self.assertEqual(rc, 0, log)
+        self.assertEqual(rc, 88, log)
+        self.assertIn('SLOT_SYNC_FAILED', log)
+        self.assertNotIn('UP_TO_DATE_NO_REBOOT', log)
+        self.assertNotIn('INSTALLED_REBOOTING', log)
         self.assertIn('EFS_FULL_NO_SLOTS', log)
         self.assertFalse((self.efs / 'Hmi/data/ro/Plugins/R00').exists())
         self.assertIn('PLUGIN_INSTALLED', log)

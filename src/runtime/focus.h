@@ -11,6 +11,7 @@ typedef struct CfFocus {
     int leaving;  /* the module asked to leave fullscreen */
 } CfFocus;
 
+int cf_focus_startup_open(const CfFocus *f, unsigned long elapsed);
 void cf_focus_reset(CfFocus *f);
 /* A VISIBILITY event coming from the focus path. */
 void cf_focus_event(CfFocus *f, unsigned visible);

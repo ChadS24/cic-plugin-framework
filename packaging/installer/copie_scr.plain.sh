@@ -180,21 +180,21 @@ if [ -f "$PAY/uninstall" ]; then
  if [ -d "$TARGET" ]; then
   backup || { echo BACKUP_FAILED_NO_CHANGE; flush; exit 84; }
   rw || { echo REMOUNT_RW_FAIL_NO_CHANGE; flush; exit 85; }
-  rm -f "$TARGET"/CFW.* "$TARGET"/.CFW.*.new && rmdir "$TARGET" && echo "FLASH_REMOVED" || echo "FLASH_REMOVE_FAILED"
+  rm -f "$TARGET"/CFW.* "$TARGET"/.CFW.*.new && "$V" rmdir "$TARGET" && echo "FLASH_REMOVED" || echo "FLASH_REMOVE_FAILED"
   ro
   CHANGED=1
  fi
  for R in $SLOTS; do
   [ -d "$PLUG/$R" ] || continue
   rw || { echo REMOUNT_RW_FAIL; break; }
-  rm -f "$PLUG/$R"/* && rmdir "$PLUG/$R" && echo "SLOT_REMOVED $R" || echo "SLOT_REMOVE_FAILED $R"
+  rm -f "$PLUG/$R"/* && "$V" rmdir "$PLUG/$R" && echo "SLOT_REMOVED $R" || echo "SLOT_REMOVE_FAILED $R"
   ro
   CHANGED=1
  done
  for ALT in "$HBUSER"/*/ro/Plugins; do
   for R in CFW $SLOTS; do
    [ -d "$ALT/$R" ] || continue
-   rm -f "$ALT/$R"/* && rmdir "$ALT/$R" && echo "ALT_REMOVED $ALT/$R"
+   rm -f "$ALT/$R"/* && "$V" rmdir "$ALT/$R" && echo "ALT_REMOVED $ALT/$R"
    CHANGED=1
   done
  done
@@ -275,7 +275,7 @@ done
 # Una entrada BMW por app, en la sección de su plugin.ini (menu=; Apps o vacío =
 # Multimedia). Fuentes: apps activas del HDD. Sin sed en el CIC: cfwtool tmpl.
 prog "70 ENTRADAS DE APPS / APP ENTRIES"
-sync_slots || echo SLOT_SYNC_FAILED
+sync_slots || { echo SLOT_SYNC_FAILED; exit 88; }
 prog "85 COMPROBANDO / CHECKING"
 # ---- 2c. HmiMain alternativo en /mnt/hbuser (lee manifiestos de su propio ro) ----
 for ALT in "$HBUSER"/*/ro/Plugins; do

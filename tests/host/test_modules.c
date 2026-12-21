@@ -12,10 +12,22 @@ static int fails;
 static char g_loaded[256];
 static int g_loads, g_enter, g_leave, g_refresh;
 static int g_bad_abi;
-static int policy, data_calls;
+static int policy, data_calls, language_calls;
+static unsigned last_language;
+static const CicFwHostV1 *g_host;
 static int32_t probe_event(void *self, uint32_t kind, uint32_t id, const void *parcel)
 {
     if (kind == CICFW_MOD_EV_DATA_UPDATE) {
+        if (id == 238u) {
+            unsigned char b[6], small[3] = {0, 0, 42};
+            CHECK(g_host->parcel_bytes(g_host->ctx, parcel, small, 2) == 6);
+            CHECK(small[2] == 42);
+            CHECK(g_host->parcel_bytes(g_host->ctx, parcel, b, sizeof b) == 6);
+            CHECK(!b[2] && !b[3] && !b[4]);
+            last_language = b[5];
+            ++language_calls;
+            return 1;
+        }
         CHECK(id==231 && parcel!=NULL);
         ++data_calls;
         return 1;
@@ -28,7 +40,7 @@ static int32_t probe_event(void *self, uint32_t kind, uint32_t id, const void *p
 }
 static int g_probe, g_requests;
 static int g_startups;
-static const CicFwHostV1 *g_host;
+
 static CicFwDataModuleV1 extended;
 #define g_probe_module extended.base
 static int probe_init(const CicFwHostV1 *host,void **self)
@@ -172,6 +184,13 @@ int main(void)
     s=cf_mod_open("probe","/apps/probe/1","probe.so");
     CHECK(s>=0 && g_host->struct_size==sizeof *g_host);
     CHECK(cf_mod_data_mask()==CICFW_DATA_SPEED);
+    cf_mod_language(s, 0);
+    CHECK(!language_calls);
+    cf_mod_language(s, 4);
+    CHECK(language_calls == 1 && last_language == 4);
+    CHECK(cf_mod_open("probe","/apps/probe/1","probe.so") == s);
+    cf_mod_language(s, 2);
+    CHECK(language_calls == 2 && last_language == 2);
     CHECK(cf_mod_data(-1,231,"p")==1 && data_calls==1);
     CHECK(cf_mod_data(s,231,"p")==1 && data_calls==2);
     CHECK(!cf_mod_data(-1,230,"p") && !cf_mod_data(-1,244,"p"));

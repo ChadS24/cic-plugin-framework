@@ -12,8 +12,8 @@
 #include <errno.h>
 #include <sys/stat.h>
 #include <string.h>
-#ifdef __QNXNTO__
 #include <unistd.h>
+#ifdef __QNXNTO__
 #include <sys/sysmgr.h>
 #endif
 
@@ -125,6 +125,11 @@ int main(int argc, char **argv)
         }
         return tmpl(argv[2], argv[3], argv[4], argv[5], argv[6]);
     }
+    if (argc == 3 && !strcmp(argv[1], "rmdir")) {
+        if (rmdir(argv[2]) == 0) return 0;
+        perror(argv[2]);
+        return 1;
+    }
     if (argc == 4 && !strcmp(argv[1], "verify-tree"))
         return verify_tree(argv[2], argv[3], 0);
     if (argc == 2 && !strcmp(argv[1], "sync")) {
@@ -146,6 +151,6 @@ int main(int argc, char **argv)
         return 0;
 #endif
     }
-    fprintf(stderr, "uso: cfwtool verify A B | sysreboot | tmpl IN OUT MENU TITLE NAME\n");
+    fprintf(stderr, "uso: cfwtool rmdir DIR | verify A B | sysreboot | tmpl IN OUT MENU TITLE NAME\n");
     return 2;
 }

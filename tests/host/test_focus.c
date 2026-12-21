@@ -27,6 +27,16 @@ int main(void)
     cf_focus_event(&f, 0);
     cf_focus_event(&f, 1);                                       /* focus came back by itself */
     assert(!f.lost && !cf_focus_key(&f, 0));
+    cf_focus_reset(&f);
+    assert(cf_focus_startup_open(&f, 20));
+    cf_focus_event(&f, 1);
+    assert(cf_focus_startup_open(&f, 100));
+    assert(!cf_focus_startup_open(&f, 1000));
+    cf_focus_leave(&f);
+    assert(!cf_focus_startup_open(&f, 200));
+    cf_focus_reset(&f);
+    cf_focus_event(&f, 0);
+    assert(!cf_focus_startup_open(&f, 200));
     puts("test_focus OK");
     return 0;
 }

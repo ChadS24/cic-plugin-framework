@@ -1,5 +1,21 @@
 # Changelog and compatibility
 
+## 0.8.16 native module language
+
+CFW sends the last known CIC language as model 238 on native app open, reopen and autostart, before rendering rows. Read it through parcel_bytes. If the language is still unknown, the module keeps its default until a live update arrives.
+
+## 0.8.15 logging
+
+Settings > CFW > Logging toggles /mnt/hbdebug/cicfw/logs.on (absent by default). Framework and plugin messages follow the setting immediately. Child output and package traces follow it at launch, so reopen active plugins to switch their output. Existing files are retained. The USB installer report and pkg.status remain available for installation and recovery.
+
+## 0.8.14 terminalUI focus
+
+During fullscreen entry, a visible notification can precede a repeated open on the same route. Ignore that first open within one second of entry. A key, hide, explicit exit or route change ends the guard. Vehicle retest pending.
+
+## 0.8.13 menu cleanup
+
+The CIC lacks the rmdir command. The USB installer and package worker use cfwtool to remove empty menu directories. USB menu sync failure exits with code 88 before success or reboot. Vehicle retest pending.
+
 ## 0.8.12
 
 Native modules can [subscribe to HMI data](sdk/hmi-data.md) in the background. The runtime shares subscriptions across loaded modules.

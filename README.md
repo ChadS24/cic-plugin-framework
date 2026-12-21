@@ -37,13 +37,17 @@ modules. Graphical apps run in their own process and draw on the layer manager o
 [Native list navigation](docs/sdk/contracts.md#native-list-navigation) covers direct launch, installation,
 iDrive BACK and the optional callback for modules with internal pages.
 
-## Status (0.8.12)
+## Status (0.8.16)
 
 **Nothing of the framework as a whole has passed a car gate yet.** Host tests and the SH4 build pass; parts have run in the IDEmu
 emulator; the diagnosis transport has answered in an E90. [Status](docs/status.md) lists every component by evidence level.
 
 | Part | State |
 |---|---|
+| CIC language on native module open | Model 238 replay, vehicle retest pending |
+| Settings > CFW > Logging | Off by default, stored on HDD. Reopen running plugin processes after changing it. |
+| TerminalUI visible before same-route open | Host regression test, vehicle pending |
+| Menu cleanup without a shell rmdir command | CIC fix, vehicle retest pending |
 | Direct native entries and optional module-owned Back row | host test, vehicle pending |
 | Bootstrap, runtime, loader, native modules, BMW page | host and SH4 build; emulator for most; car pending |
 | Package copy verification, sync and completion checks | host worker tests, vehicle pending |

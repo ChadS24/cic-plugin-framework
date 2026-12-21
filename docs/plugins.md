@@ -1,5 +1,13 @@
 # Plugins: format, types and lifecycle
 
+## 0.8.16 native module language
+
+CFW sends the last known CIC language as model 238 on native app open, reopen and autostart, before rendering rows. Read it through parcel_bytes. If the language is still unknown, the module keeps its default until a live update arrives.
+
+## 0.8.15 logging
+
+Settings > CFW > Logging toggles /mnt/hbdebug/cicfw/logs.on (absent by default). Framework and plugin messages follow the setting immediately. Child output and package traces follow it at launch, so reopen active plugins to switch their output. Existing files are retained. The USB installer report and pkg.status remain available for installation and recovery.
+
 A plugin is a folder with a `plugin.ini` and either an executable or a native library. It lives on a USB
 stick under `plugins/<id>/` and is installed from **Settings > CFW > Install and manage apps** onto the HDD.
 

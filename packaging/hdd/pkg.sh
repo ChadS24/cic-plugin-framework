@@ -9,13 +9,21 @@ case "$0" in */*) root=${0%/*} ;; *) root=. ;; esac
 lock=$root/pkg.lock
 status=$root/pkg.status
 apps=$root/apps
+pkglog=/dev/null
+menulog=/dev/null
+err=/dev/null
+if [ -f "$root/logs.on" ]; then
+    pkglog=$root/pkg.log
+    menulog=$root/menu.log
+    err=$root/pkg.err
+fi
 
 if ! (set -C; : > "$lock") 2>/dev/null; then
-    echo "busy $1" >> "$root/pkg.log"
+    echo "busy $1" >> "$pkglog"
     exit 1
 fi
 tool=$root/menu/cfwtool
-phase() { echo "$op $id $*" >> "$root/pkg.log"; }
+phase() { echo "$op $id $*" >> "$pkglog"; }
 persist() {
     if [ -f "$tool" ]; then "$tool" sync; else sync; fi
 }
@@ -49,7 +57,6 @@ install)
     [ -d "$apps" ] || mkdir "$apps" || fail mkdir
     [ -d "$dir" ] || mkdir "$dir" || fail mkdir
     rm -rf "$dir/$ver.tmp"
-    err=$root/pkg.err
     # Espacio: /mnt/hbdebug es pequeno. Se compara lo que ocupa el origen con lo libre
     # antes de copiar.
     need=0
@@ -133,7 +140,7 @@ if [ -f "$root/menu/slots.sh" ]; then
    : > /tmp/cfw_menu_restart || exit 1
    flush
   fi
- ) > "$root/menu.log" 2>&1 || fail menu-sync
+ ) > "$menulog" 2>&1 || fail menu-sync
 fi
 
 phase sync

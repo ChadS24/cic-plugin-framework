@@ -38,7 +38,7 @@ int spawnl(int mode, const char *path, const char *arg0, ...);
 #define CF_AUTO_MAX       2u      /* tantos seguidos -> autostart desactivado */
 #define CF_AUTO_STABLE_MS 120000u /* 2 min sin reinicio = arranque estable */
 #define CF_FRAMEWORK_ABI 4u /* 4: shared plugin logging and child capture */
-#define CF_VERSION_TEXT "CFW 0.8.12"
+#define CF_VERSION_TEXT "CFW 0.8.16"
 
 static const char *const kUsbRoots[] = { "/fs/usb0/plugins", "/fs/usb1/plugins" };
 /* Archivo vacío en la raíz del USB: no arrancar módulos native al encender. */
@@ -123,6 +123,7 @@ static unsigned g_pending_event; /* triggerEvent diferido hasta soltar g_mx */
  * mostrar la terminalUI. Ese open no es una vuelta del usuario: se ignora una vez
  * (coche 2026-12-08: "enter pending" -> "focus return" -> pantalla negra). */
 static int g_entering;
+static unsigned long g_enter_ms;
 
 static void rt_lock(void)
 {
@@ -399,6 +400,7 @@ static void autostart(void)
         if (e->p.type == CF_TYPE_NATIVE && e->p.autostart &&
             e->p.min_framework <= CF_FRAMEWORK_ABI) {
             int s = cf_mod_open(e->p.id, e->dir, e->p.entry);
+            if (s >= 0) cf_mod_language(s, language);
             rlog(s >= 0 ? "autostart ok" : "autostart error", e->p.id);
         }
     }
@@ -548,6 +550,7 @@ static void open_native(const CfEntry *e)
     } else {
         g_cur = s;
         g_menu.page = CF_PAGE_MODULE;
+        cf_mod_language(s, language);
         g_msg[0] = 0;
         if (cf_mod_data_mask()) cf_hmi_post(sync_data, 0);
         rlog("native", e->p.id);
@@ -631,6 +634,14 @@ static void run_cmd(CfCmd c)
     } else if (c.kind == CF_CMD_INSTALL) {
         const CfEntry *u = &g_usb[c.index];
         pkg("install", u->dir, u->p.id, u->p.version);
+    } else if (c.kind == CF_CMD_LOGGING) {
+        if (cf_log_set(!g_menu.logging) == 0) {
+            g_menu.logging = !g_menu.logging;
+            g_msg[0] = 0;
+            rlog("settings", "logging enabled");
+        } else {
+            msg(g_menu.english ? "Could not save logging setting" : "No se pudo guardar el ajuste de registros", 0);
+        }
     } else if (c.kind == CF_CMD_RESTART) {
         restart_cic();
     } else if (c.kind == CF_CMD_REMOVE) {
@@ -731,6 +742,7 @@ static void mod_enter(int slot)
     g_full = slot;
     g_cur = slot;
     g_menu.page = CF_PAGE_MODULE;
+    g_enter_ms = (unsigned long)mono_ms();
     g_entering = 1;
     cf_focus_reset(&g_focus);
     cam_start();
@@ -828,8 +840,8 @@ static CicFwStatus rt_attach(void *context, void *native_app)
     /* Keep the mapping of the BMW labels loaded at startup until reboot. */
     (void)route_target("R00");
 #endif
-    cf_log_start();
     memset(&g_menu, 0, sizeof g_menu);
+    g_menu.logging = cf_log_start();
     g_menu.installed = g_inst;
     g_menu.usb = g_usb;
     g_menu.framework_abi = CF_FRAMEWORK_ABI;
@@ -893,7 +905,8 @@ static CicFwStatus rt_open(void *context)
     g_menu.target = route_target(active_route->target);
     rlog("route focus", *g_menu.target ? g_menu.target : "Apps");
 #endif
-    if (g_entering && g_full >= 0) {
+    if (g_full >= 0 && g_entering && (g_native_page ||
+        cf_focus_startup_open(&g_focus, (unsigned long)mono_ms() - g_enter_ms))) {
         g_entering = 0;
         rlog("open", "ignored: entering module screen");
         rt_unlock();
@@ -995,7 +1008,9 @@ static int32_t rt_dispatch(void *context, uint32_t kind, uint32_t id, const void
             rt_unlock();
             return r ? r : 1;
         }
-        if (kind == CICFW_EV_VISIBILITY && id)
+        /* CIC may send visible before the same-route open during terminalUI entry. */
+        if (kind == CICFW_EV_KEY || (kind == CICFW_EV_VISIBILITY &&
+            (g_native_page ? id != 0 : id == 0)))
             g_entering = 0;
         if (g_full>=0)
             r=cf_mod_event(g_full,kind,id,parcel);

@@ -1,5 +1,10 @@
 #include "runtime/focus.h"
 
+int cf_focus_startup_open(const CfFocus *f, unsigned long elapsed)
+{
+    return !f->leaving && f->vis != 0 && (f->vis < 0 || elapsed < 1000UL);
+}
+
 void cf_focus_reset(CfFocus *f)
 {
     f->vis = -1;

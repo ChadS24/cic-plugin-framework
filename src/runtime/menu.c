@@ -132,6 +132,8 @@ int cf_menu_rows(const CfMenu *m, char rows[][CF_ROW_MAX], int max)
             set(rows[n++], m->english ? "Install and manage apps" : "Instalar y gestionar apps", 0);
             if (m->restart)
                 set(rows[n++], m->english ? "Restart CIC (apply changes)" : CF_RESTART_TEXT, 0);
+            set(rows[n++], m->english ? (m->logging ? "Logging: On" : "Logging: Off")
+                                      : (m->logging ? "Registros: activados" : "Registros: desactivados"), 0);
         } else {
             for (i = 0; i < m->ninstalled; ++i)
                 if (!strcmp(m->installed[i].p.id, m->target)) {
@@ -181,6 +183,7 @@ CfCmd cf_menu_select(CfMenu *m, int row)
         if (m->target && *m->target) {
             int i;
             if (!strcmp(m->target, "@settings")) {
+                if (row == (m->restart ? 2 : 1)) c.kind = CF_CMD_LOGGING;
                 if (!row) m->page = CF_PAGE_MANAGE;
                 if (row == 1 && m->restart && !m->busy) m->page = CF_PAGE_RESTART;
                 return c;
