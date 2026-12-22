@@ -90,6 +90,7 @@ typedef struct {
     int registered;       /* REG_MODEL sent */
     unsigned most_error;  /* last MOST error code, 0 = none */
     unsigned most_info;
+    unsigned char models[32]; /* bitmap of the 06/xx instances in the registry */
     unsigned char rx[2048];
 } CicFwMoip;
 ```
@@ -103,6 +104,7 @@ useful for diagnostics. A session is about 2.1 KiB: keep it in static or heap st
 |---|---|
 | `int cicfw_moip_open(m, port, deadline)` | Connect, handshake, register as `06/F7`, settle 2 s. `port` 0 means 10200 |
 | `int cicfw_moip_open_as(m, port, tester, deadline)` | Same, with another tester instance (`1`..`FE`) |
+| `int cicfw_moip_open_auto(m, port, route, each_ms, note, note_size)` | Find the tester that reaches the ECUs of this car and open it. See [automatic route](#automatic-route) |
 | `int cicfw_moip_send(ctx, target, tester, req, size, deadline)` | Send one allowlisted request. `0` sent, `-1` refused or I/O. `tester` must equal the session's |
 | `int cicfw_moip_receive(ctx, frame, deadline)` | Next diagnosis frame. `1` frame, `0` timeout, `-1` I/O, MOST error or registration lost |
 | `void cicfw_moip_close(ctx)` | Close the socket. Safe on an already closed session |
@@ -198,6 +200,19 @@ entry is still tried, and the result `-3` is reserved for the default.
 | F4 | K-CAN only (JBE, CAS, KOMBI) |
 | EF, EE, EC, DF | nothing seen |
 
+### Automatic route
+
+`cicfw_moip_open_auto` does not assume that the car offers `06/F7`. It opens `F7`, `FA`, `F4` and then every other
+`06/E0`..`06/FE` instance of the registry, and sends read-only identification to `12`, `40` and `10`:
+
+- `F7` or `FA` is used as soon as any of the three ECUs answers; a negative reply counts.
+- Another tester is used when `12` answers, or else the first one that got any reply.
+- `*route` receives the tester. Keep it and pass it again: later opens skip the search.
+- With no reply at all the first tester that opened is used, `*route` stays `0` and the next call searches again.
+- `note` receives one line with the registry instances and the result per tester, meant for the app log.
+
+A search costs about 2.5 s per tester that answers and 5 s per silent one. `moipq -a` runs it from the command line.
+
 Open question: concurrency with BMW's own users of `06/F7` and `06/FA`. Two clients on the same instance have
 not been tested.
 
@@ -245,7 +260,7 @@ One MOIP session, several read-only queries to one ECU. Built by `python tools/r
 and usable from a USB test build on the CIC.
 
 ```text
-moipq [-p port] [-t tester-hex] <ecu-hex> <request-hex> [request-hex ...]
+moipq [-p port] [-a | -t tester-hex] <ecu-hex> <request-hex> [request-hex ...]
 ```
 
 ```text

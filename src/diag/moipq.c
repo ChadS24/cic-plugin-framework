@@ -43,20 +43,28 @@ int main(int argc, char **argv)
     CicFwDiagFrame reply;
     unsigned char req[128], ecu[1], tester[1] = {CICFW_DIAG_TESTER};
     unsigned port = 0, nrc;
-    int i = 1, rc = 3, r, n, opened;
+    int i = 1, rc = 3, r, n, opened, automatic = 0;
     cicfw_u32 t0;
     for (;;) {
         if (argc - i > 1 && !strcmp(argv[i], "-p")) { port = (unsigned)atoi(argv[i + 1]); i += 2; continue; }
+        if (argc - i > 1 && !strcmp(argv[i], "-a")) { automatic = 1; i++; continue; }
         if (argc - i > 1 && !strcmp(argv[i], "-t") && parse_hex(argv[i + 1], tester, 1) == 1) { i += 2; continue; }
         break;
     }
     if (argc - i < 2 || parse_hex(argv[i], ecu, 1) != 1) {
-        fprintf(stderr, "usage: moipq [-p port] [-t tester] <ecu-hex> <request-hex>...\n");
+        fprintf(stderr, "usage: moipq [-p port] [-a | -t tester] <ecu-hex> <request-hex>...\n");
         return 3;
     }
     i++;
     t0 = cicfw_clock_ms();
-    opened = cicfw_moip_open_as(&m, port, tester[0], t0 + 10000u);
+    if (automatic) {
+        unsigned route = 0;
+        char note[400];
+        opened = cicfw_moip_open_auto(&m, port, &route, 8000u, note, sizeof note);
+        printf("MOIPQ route=%02X %s\n", route, note);
+        tester[0] = (unsigned char)m.tester;
+    } else
+        opened = cicfw_moip_open_as(&m, port, tester[0], t0 + 10000u);
     printf("MOIPQ tester=%02X open=%d ms=%u network=%d listed=%d\n", tester[0], opened,
            (unsigned)(cicfw_clock_ms() - t0), m.network, m.listed);
     fflush(stdout);

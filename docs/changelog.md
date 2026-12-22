@@ -11,6 +11,8 @@ The version text is `CF_VERSION_TEXT` in [runtime.c](../src/runtime/runtime.c). 
 - `hmi_popup`: Yes/No confirmation window over the module list, page or list screen (actions 122 and 123; BACK answers No).
 - Each template has a capability bit (8, 16, 32), a host pointer after `hmi_page` and a structure with `struct_size`. Without
   them a module keeps the content in its own list. The bits need the 0.9.1 flash XML, so install CFW 0.9.1 from USB.
+- Diagnosis: `cicfw_moip_open_auto` finds the tester that reaches the ECUs of the car and reports the `06/xx` instances
+  of the MOIP registry, for cars that do not offer `06/F7`. `CicFwMoip` gains `models`. See [MOIP API](develop/moip-api.md#automatic-route).
 - The native demo shows the three templates and their list fallback. See [BMW page](develop/bmw-page.md).
 - The first open of an app entry repaints the module rows once the capabilities arrive, so rows that depend on them (such as
   "Probar HMI BMW") appear without reopening the entry.

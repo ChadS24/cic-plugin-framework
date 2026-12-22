@@ -54,8 +54,50 @@ def run(args, script):
     return p, log
 
 
+def auto(listed, answers):
+    """Serve moipq -a: registry instances and {tester: ECU that replies}."""
+    srv = socket.socket(); srv.bind(('127.0.0.1', 0)); srv.listen(4)
+
+    def client(c):
+        reg = b''.join(bytes([0, 0, 6, i]) for i in listed)
+        try:
+            recv_frame(c); recv_frame(c)
+            c.sendall(bytes([0, 8, 6, 0xdb, 0, 1, 0, 2, 0, 4, 3, 4, 0, 12 + len(reg)]) +
+                      bytes([2, 0xdb, 0, 0, 2, 0, 10, 1, 12, 0]) + reg)
+            tester = recv_frame(c)[6]
+            while True:
+                r = recv_frame(c)
+                if answers.get(tester) == r[13]:
+                    f = bytearray(frame(0x0c, bytes([r[13], tester, 0x7f, r[14], 0x12]))); f[7] = tester
+                    c.sendall(f)
+        except Exception:
+            pass
+        c.close()
+
+    def accept():
+        try:
+            while True:
+                c, _ = srv.accept(); c.settimeout(60)
+                threading.Thread(target=client, args=(c,), daemon=True).start()
+        except OSError:
+            pass
+    threading.Thread(target=accept, daemon=True).start()
+    p = subprocess.run([str(EXE), '-p', str(srv.getsockname()[1]), '-a', '12', '1A80'],
+                       capture_output=True, text=True, timeout=90)
+    srv.close()
+    return p.stdout
+
+
 def main():
     fails = 0
+    for listed, answers, want in [
+            ([0xf4, 0xf7, 0xfa], {0xf7: 0x12}, ['route=F7 registry 06: F4 F7 FA; F7 reply=12', 'open=0']),
+            ([0xf4, 0xe5], {0xfa: 0x40}, ['route=FA', 'F7 silent', 'FA reply=40']),
+            ([0xf4, 0xe5], {0xf4: 0x40, 0xe5: 0x12}, ['route=E5', 'F4 reply=40', 'E5 reply=12']),
+            ([0x36], {}, ['route=00', 'F4 silent', 'tester=F7 open=0'])]:
+        out = auto(listed, answers)
+        if not all(w in out for w in want):
+            print('FAIL auto', want, out); fails += 1
     script = [
         lambda r: [frame(0x0b, b''), frame(0x0c, b'\x12\xf7\x7f\x22\x78'),
                    frame(0x0c, b'\x00\xf7\x62\xf1\x50'),            # other ECU: ignored
