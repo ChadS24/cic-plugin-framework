@@ -73,4 +73,7 @@ PIM provides examples of `raListModel` with lines and cells, `raBoolModel`, date
 4. If the button does not respond, check that its action exists in the XML and that the library processes that number. Independent updates of several models can leave an intermediate state visible.
 5. PIM uses properties 1, 2, 3, 6, 7, 17, 35 and 37. TerminalUIApp uses 1, 2, 22 and 26. The function of 35 remains to be isolated. Compare HLA with HLC keeping the same resources and record geometry and focus before generalizing.
 
-The test with `bmw::Image` keeps the images alive during the process. Destroying objects remains to be solved before allowing changing cover art in the SDK. See [integration limits](hmi-plugin-resources.md).
+`bmw::Image` keeps its own copy of the bytes (an internal `BufferStream`, copied by the copy constructor), and
+`updateModel(id, const Image&)` takes it by reference, so a cover can be replaced as often as needed. The CIC does not export
+the `Image` destructor: release an image by destroying its `BufferStream` at offset 4 (`BufferStream::~BufferStream` is
+exported). See [integration limits](hmi-plugin-resources.md).
