@@ -106,7 +106,7 @@ useful for diagnostics. A session is about 2.1 KiB: keep it in static or heap st
 | `int cicfw_moip_open_as(m, port, tester, deadline)` | Same, with another tester instance (`1`..`FE`) |
 | `int cicfw_moip_open_auto(m, port, route, each_ms, note, note_size)` | Find the tester that reaches the ECUs of this car and open it. See [automatic route](#automatic-route) |
 | `int cicfw_moip_send(ctx, target, tester, req, size, deadline)` | Send one allowlisted request. `0` sent, `-1` refused or I/O. `tester` must equal the session's |
-| `int cicfw_moip_receive(ctx, frame, deadline)` | Next diagnosis frame. `1` frame, `0` timeout, `-1` I/O, MOST error or registration lost |
+| `int cicfw_moip_receive(ctx, frame, deadline)` | Next diagnosis frame. `1` frame, `0` timeout, `-1` I/O, network off or MOST error (`most_error` set: only that request failed, the session is still usable) |
 | `void cicfw_moip_close(ctx)` | Close the socket. Safe on an already closed session |
 | `int cicfw_diag_query(m, target, req, size, reply, nrc, response_ms, pending_ms)` | Open if needed, send, wait for the reply of `target`, handle pending |
 | `int cicfw_diag_collect(m, target, req, size, frames, max, response_ms, idle_ms)` | Send once and gather replies from any source (functional addressing) |
@@ -250,9 +250,10 @@ does not match.
 2. Read events until the registry snapshot is seen **and** network status is `04`. With the default tester the
    registry must also list `06/F7` (`listed`).
 3. Send `REG_MODEL`; `registered = 1`.
-4. Read events for 2 s (settle). A network drop or loss of the registry entry in this window fails the open.
+4. Read events for 2 s (settle). A network drop in this window fails the open.
 5. Exchange requests. While a session is open every incoming frame updates `network`, `gateway` and
-   `most_error`; losing the gateway entry or the network makes `receive` return `-1`.
+   `most_error`; losing the network makes `receive` return `-1`. Losing the registry entry does not: the server also reports it
+   when an earlier session of the same client goes away. Unusual registry notices are skipped and replies over 512 bytes truncated.
 
 ## `moipq` command-line tool
 

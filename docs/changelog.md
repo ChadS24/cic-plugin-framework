@@ -4,6 +4,11 @@ The version text is `CF_VERSION_TEXT` in [runtime.c](../src/runtime/runtime.c). 
 `plugin.ini` (`min_framework`) is compared with `CF_FRAMEWORK_ABI`. Both are independent from the major ABIs of the
 [runtime](../include/cicfw/runtime.h) and the [module](../include/cicfw/module.h) contracts, which are still V1.
 
+## Unreleased
+
+- Diagnosis SDK (`diag.h`): a session no longer ends because of a registry notice, a MOST error of one ECU or a reply over
+  512 bytes, which is truncated. `cicfw_diag_collect` skips MOST errors. Rebuild the app to get it.
+
 ## 0.9.2 — installed apps update from the USB
 
 - The USB installer updates the apps that are **already installed** when `plugins/<id>/` on the stick has a higher version, then
