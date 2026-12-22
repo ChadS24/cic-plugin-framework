@@ -25,7 +25,8 @@ Texts follow the CIC language (Spanish or English).
 3. Select `+ Name`. The row shows `Working...` until it finishes.
 4. Restart the CIC when CFW offers it, so the new BMW entry and native code are loaded.
 
-Updating works the same way from **Options > Update to**. Removing an app keeps only its data folder.
+The [USB installer](install.md#app-updates) updates installed apps by itself when the stick has CFW and a higher app version.
+Without it, updating works the same way from **Options > Update to**. Removing an app keeps only its data folder.
 
 Versions are compared for equality only: a different version on the USB is offered as an update, whether it is newer or older.
 

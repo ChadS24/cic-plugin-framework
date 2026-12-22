@@ -20,7 +20,8 @@
 # Informe solo en el USB: CFWINSTALL.TXT. No toca AAP ni ningún otro plugin.
 # Progreso en pantalla con CFW/cfwsplash (cicfw-gfx --progress, LVGL sobre el
 # layermanager, como aapsplash): lee /tmp/cfw_progress y se cierra solo.
-# Los plugins (USB /plugins/<id>) se instalan después desde Ajustes > Ajustes CFW.
+# Las apps ya instaladas se actualizan si USB /plugins/<id> trae una versión mayor.
+# Las nuevas no se instalan aquí: Ajustes > CFW.
 PATH=/bin:/usr/bin:/sbin:/usr/sbin:/opt/bin:/mnt/EFS_RO/opt/bin:/mnt/EFS_RO/bin:/proc/boot
 export PATH
 umask 022
@@ -38,6 +39,7 @@ SPL=/tmp/cfwsplash
 SPLOWN=/tmp/cfwsplash.owner
 SPLPID=
 MIN_FREE_KB=64
+ABI=@ABI@
 SLOTS="R00 R01 R02 R03 R04 R05 R06 R07 R08 R09 R10 R11 R12 R13 R14 R15"
 [ -d "$PAY" ] || exit 0
 echo "CFW installer @VERSION@" > "$LOG" || exit 80
@@ -272,13 +274,70 @@ for F in slots.sh cfwtool slot.xml slot.manifest; do
  inst "$PAY/$F" "$DIR/menu/$F" 755 || exit 82
 done
 rm -f "$DIR"/menu/R0[0-3].so  # pre-0.9 per-entry copies of the bootstrap
+# ---- 2c. apps ya instaladas ----
+# newer A B: 0 si la versión A es mayor que B. Solo números separados por puntos
+# (hasta 4); cualquier otra forma no se compara y se deja al usuario.
+newer() {
+ case "$1$2" in *[!0-9.]*) return 1;; esac
+ OLDIFS=$IFS; IFS=.
+ set -- $1 : $2
+ IFS=$OLDIFS
+ A1=0 A2=0 A3=0 A4=0 B1=0 B2=0 B3=0 B4=0
+ N=0; W=A
+ for X in "$@"; do
+  if [ "$X" = : ]; then W=B; N=0; continue; fi
+  N=$((N + 1))
+  [ "$N" -le 4 ] && [ -n "$X" ] || return 1
+  eval "$W$N=$X"
+ done
+ for N in 1 2 3 4; do
+  eval "X=\$A$N; Y=\$B$N"
+  [ "$X" -gt "$Y" ] && return 0
+  [ "$X" -lt "$Y" ] && return 1
+ done
+ return 1
+}
+# Nunca instala una app que no esté, ni baja de versión. Un fallo deja la app
+# anterior (pkg.sh activa al final) y no detiene la instalación de CFW.
+update_apps() {
+ for SRC in "$USB"/plugins/*; do
+  [ -f "$SRC/plugin.ini" ] || continue
+  AID=${SRC##*/}
+  [ -f "$DIR/apps/$AID/active" ] || { echo "APP_NOT_INSTALLED $AID (Settings > CFW)"; continue; }
+  HAVE=; read HAVE < "$DIR/apps/$AID/active"
+  HAVE=${HAVE%%[!A-Za-z0-9._-]*}
+  IID=; IVER=; IMIN=0
+  while IFS='=' read K VAL; do
+   case "$K" in
+    id) IID=${VAL%%[!a-z0-9-]*};;
+    version) IVER=${VAL%%[!A-Za-z0-9._-]*};;
+    min_framework) IMIN=${VAL%%[!0-9]*};;
+   esac
+  done < "$SRC/plugin.ini"
+  [ "$IID" = "$AID" ] && [ -n "$IVER" ] || { echo "APP_SKIP_BAD_INI $AID"; continue; }
+  [ "$IVER" = "$HAVE" ] && { echo "APP_SAME $AID $HAVE"; continue; }
+  newer "$IVER" "$HAVE" || { echo "APP_KEPT $AID $HAVE (USB $IVER)"; continue; }
+  [ "${IMIN:-0}" -le "$ABI" ] || { echo "APP_NEEDS_CFW $AID $IVER"; continue; }
+  prog "60 ACTUALIZANDO / UPDATING $AID $IVER"
+  /bin/sh "$DIR/pkg.sh" install "$SRC" "$AID" "$IVER"
+  NOW=; read NOW < "$DIR/apps/$AID/active"
+  if [ "$NOW" = "$IVER" ]; then
+   echo "APP_UPDATED $AID $HAVE -> $IVER"; CHANGED=1
+  else
+   echo "APP_UPDATE_FAILED $AID $HAVE"
+   WHY=; [ -f "$DIR/pkg.status" ] && read WHY < "$DIR/pkg.status"; echo "  $WHY"
+  fi
+ done
+ return 0
+}
+update_apps
 # ---- 2d. entradas por plugin (R00..R15) ----
 # Una entrada BMW por app, en la sección de su plugin.ini (menu=; Apps o vacío =
 # Multimedia). Fuentes: apps activas del HDD. Sin sed en el CIC: cfwtool tmpl.
 prog "70 ENTRADAS DE APPS / APP ENTRIES"
 sync_slots || { echo SLOT_SYNC_FAILED; exit 88; }
 prog "85 COMPROBANDO / CHECKING"
-# ---- 2c. HmiMain alternativo en /mnt/hbuser (lee manifiestos de su propio ro) ----
+# ---- 2e. HmiMain alternativo en /mnt/hbuser (lee manifiestos de su propio ro) ----
 for ALT in "$HBUSER"/*/ro/Plugins; do
  [ -d "$ALT" ] || continue
  mkdir -p "$ALT/CFW" || { echo "ALT_DIR_FAIL $ALT"; continue; }

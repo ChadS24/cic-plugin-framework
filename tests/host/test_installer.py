@@ -56,6 +56,7 @@ class InstallerTests(unittest.TestCase):
         script = script.replace('USB=/fs/usb0', 'USB="%s"' % self.usb.as_posix())
         script = script.replace('DIR=/mnt/hbdebug/cicfw', 'DIR="%s"' % self.hdd.as_posix())
         script = script.replace('EFS=/mnt/EFS_RO', 'EFS="%s"' % self.efs.as_posix())
+        script = script.replace('@ABI@', '4')
         script = script.replace('HBUSER=/mnt/hbuser', 'HBUSER="%s/hbuser"' % t.as_posix())
         script = script.replace('V=/tmp/cfwtool', 'V="%s/cfwtool"' % t.as_posix())
         script = script.replace('WANT="$DIR/.slots"', 'WANT="%s/slots"' % t.as_posix())
@@ -133,6 +134,65 @@ class InstallerTests(unittest.TestCase):
         app.mkdir(parents=True)
         (app / 'plugin.ini').write_bytes(b'id=demo\nname=Demo\n')
         return script, app
+
+    def app_payload(self, name, version, extra=''):
+        app = self.usb / 'plugins' / name
+        app.mkdir(parents=True, exist_ok=True)
+        (app / 'plugin.ini').write_bytes(('[plugin]\r\nid=%s\r\nname=%s\r\nversion=%s\r\n%s' %
+                                          (name, name, version, extra)).encode())
+        (app / 'lib.so').write_bytes(version.encode())
+
+    def installed_app(self, name, version):
+        app = self.hdd / 'apps' / name
+        (app / version).mkdir(parents=True)
+        (app / 'active').write_bytes(version.encode() + b'\n')
+        (app / version / 'plugin.ini').write_bytes(('id=%s\nname=%s\nversion=%s\n' % (name, name, version)).encode())
+
+    def use_worker(self, edit=lambda s: s):
+        worker = (ROOT / 'packaging/hdd/pkg.sh').read_text(encoding='utf-8')
+        worker = worker.replace('PATH=/bin:', 'PATH="%s":/bin:' % msys(self.t / 'bin'))
+        worker = worker.replace('EFS=/mnt/EFS_RO', 'EFS="%s"' % self.efs.as_posix())
+        worker = worker.replace('HBUSER=/mnt/hbuser', 'HBUSER="%s/hbuser"' % self.t.as_posix())
+        worker = worker.replace('/tmp/cfw_menu_restart', '"$DIR/restart"')
+        (self.usb / 'CFW/pkg.sh').write_text(edit(worker), newline='\n')
+
+    def test_installer_updates_only_installed_older_apps(self):
+        self.use_worker()
+        have = {'old': '0.9.4', 'same': '1.0', 'newer': '0.10.0', 'abi': '1', 'text': '1-rc1'}
+        usb = {'old': '0.10.0', 'same': '1.0', 'newer': '0.9.9', 'abi': '2', 'text': '1-rc2', 'fresh': '1.0'}
+        for name, version in have.items():
+            self.installed_app(name, version)
+        for name, version in usb.items():
+            self.app_payload(name, version, 'min_framework=9\r\n' if name == 'abi' else 'min_framework=4\r\n')
+        rc, log = self.run_installer()
+        self.assertEqual(rc, 0, log)
+        for line in ('APP_UPDATED old 0.9.4 -> 0.10.0', 'APP_SAME same 1.0', 'APP_KEPT newer 0.10.0 (USB 0.9.9)',
+                     'APP_NEEDS_CFW abi 2', 'APP_KEPT text 1-rc1', 'APP_NOT_INSTALLED fresh', 'INSTALLED_REBOOTING'):
+            self.assertIn(line, log)
+        apps = self.hdd / 'apps'
+        self.assertEqual((apps / 'old/active').read_text().strip(), '0.10.0')
+        self.assertEqual((apps / 'old/0.10.0/lib.so').read_bytes(), b'0.10.0')
+        self.assertFalse((apps / 'old/0.9.4').exists())
+        for name in ('same', 'newer', 'abi', 'text'):
+            self.assertEqual((apps / name / 'active').read_text().strip(), have[name])
+        self.assertFalse((apps / 'fresh').exists())
+        self.assertFalse((self.hdd / 'pkg.lock').exists())
+        rc, log = self.run_installer()
+        self.assertEqual(rc, 0, log)
+        self.assertIn('APP_SAME old 0.10.0', log)
+        self.assertIn('UP_TO_DATE_NO_REBOOT', log)
+
+    def test_failed_app_update_keeps_previous(self):
+        self.use_worker(lambda s: s.replace('    phase verify', '    echo bad > "$dir/$ver.tmp/lib.so"\n    phase verify'))
+        self.installed_app('demo', '1.0')
+        self.app_payload('demo', '1.1')
+        rc, log = self.run_installer()
+        self.assertEqual(rc, 0, log)
+        self.assertIn('APP_UPDATE_FAILED demo 1.0', log)
+        self.assertIn('error install demo verify', log)
+        self.assertEqual((self.hdd / 'apps/demo/active').read_text().strip(), '1.0')
+        self.assertTrue((self.hdd / 'apps/demo/1.0/plugin.ini').is_file())
+        self.assertIn('PLUGIN_INSTALLED', log)
 
     def test_bad_copy_does_not_activate(self):
         script, app = self.prepare_worker()

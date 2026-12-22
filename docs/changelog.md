@@ -4,6 +4,12 @@ The version text is `CF_VERSION_TEXT` in [runtime.c](../src/runtime/runtime.c). 
 `plugin.ini` (`min_framework`) is compared with `CF_FRAMEWORK_ABI`. Both are independent from the major ABIs of the
 [runtime](../include/cicfw/runtime.h) and the [module](../include/cicfw/module.h) contracts, which are still V1.
 
+## 0.9.2 — installed apps update from the USB
+
+- The USB installer updates the apps that are **already installed** when `plugins/<id>/` on the stick has a higher version, then
+  restarts the CIC. It never installs a new app, never goes back to an older version and keeps the previous one if an update
+  fails. `CFWINSTALL.TXT` has one `APP_...` line per app. See [installing](user/install.md#app-updates).
+
 ## 0.9.1 — BMW list screen, Options menu and popup
 
 - `hmi_screen`: full-width BMW list screen (`hmiState`, state 50) with title, optional label and the module rows.

@@ -17,14 +17,14 @@
    LEEME.TXT           short instructions
    CFW/                CFW.so CFW.xml CFW.manifest runtime.so pkg.sh cfwtool cfwsplash
                        libcicfw-gfx.so LVGL-LICENCE.txt slots.sh slot.xml slot.manifest
-   plugins/<id>/       apps to install afterwards from Settings > CFW (optional)
+   plugins/<id>/       apps: installed ones are updated, new ones go through Settings > CFW (optional)
    ```
 
 3. With the CIC already started, insert the stick. A progress screen appears.
 4. If something changed the CIC reboots by itself. If everything was already up to date it does not.
 5. Open **Settings > CFW**.
 
-The installer writes its report to `CFWINSTALL.TXT` on the stick. It never touches Android Auto or other plugins.
+The installer writes its report to `CFWINSTALL.TXT` on the stick. It never touches Android Auto or other BMW plugins.
 
 <p align="center"><img src="../images/install-flow.svg" width="95%" alt="USB installer flow"></p>
 
@@ -35,8 +35,23 @@ The installer writes its report to `CFWINSTALL.TXT` on the stick. It never touch
 3. Before writing to flash, checks the free space (at least 64 KiB) and saves the current flash files in `CFWBACKUP/<n>/` on the
    stick.
 4. Writes `CFW.so`, `CFW.xml` and `CFW.manifest` to `/mnt/EFS_RO/Hmi/data/ro/Plugins/CFW/`.
-5. Creates one BMW menu entry per installed app (see [using CFW](using-cfw.md#app-entries)).
-6. Reboots only if something changed: `INSTALLED_REBOOTING` reboots, `UP_TO_DATE_NO_REBOOT` does not.
+5. Updates the installed apps the stick carries in a higher version (see [app updates](#app-updates)).
+6. Creates one BMW menu entry per installed app (see [using CFW](using-cfw.md#app-entries)).
+7. Reboots only if something changed: `INSTALLED_REBOOTING` reboots, `UP_TO_DATE_NO_REBOOT` does not.
+
+### App updates
+
+An app is updated only if it is already installed and the version on the stick is higher. Install new apps, or go back to an older
+version, from **Settings > CFW**. `CFWINSTALL.TXT` reports one line per app folder on the stick:
+
+| Line | Meaning |
+|---|---|
+| `APP_UPDATED id old -> new` | updated |
+| `APP_SAME` | the same version is installed |
+| `APP_KEPT` | the installed version is newer, or the versions are not plain numbers |
+| `APP_NOT_INSTALLED` | not installed: install it from Settings > CFW |
+| `APP_NEEDS_CFW` | the app needs a newer CFW |
+| `APP_UPDATE_FAILED` | the previous version stays active; the reason is in the next line |
 
 ## Files on the stick that change what the installer does
 

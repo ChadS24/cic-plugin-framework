@@ -204,6 +204,11 @@ def descriptor(menu, title):
     return b'<?xml version="1.0" encoding="utf-8"?>\n' + ET.tostring(root, encoding='utf-8') + b'\n'
 
 
+def framework_abi():
+    import re
+    return re.search(r'#define CF_FRAMEWORK_ABI (\d+)u', (ROOT / 'src/runtime/runtime.c').read_text(encoding='utf-8')).group(1)
+
+
 def stage_usb(pkg, cfwtool):
     """Raíz del USB de instalación (como el de AA): copie_scr.sh codificado + CFW/ + plugins/.
     Copia también un zip en out/CFW-<versión>-usb.zip para extraer en la raíz de un FAT32."""
@@ -227,15 +232,15 @@ def stage_usb(pkg, cfwtool):
         print('AVISO: sin out/gfx-package (python tools/build_gfx.py): instalador sin splash')
     ver = version()
     script = (ROOT / 'packaging/installer/copie_scr.plain.sh').read_text(encoding='utf-8')
-    script = script.replace('@VERSION@', ver).replace('\r\n', '\n').encode('utf-8')
+    script = script.replace('@VERSION@', ver).replace('@ABI@', framework_abi()).replace('\r\n', '\n').encode('utf-8')
     (usb / 'copie_scr.sh').write_bytes(transform(script))
     (usb / 'LEEME.TXT').write_bytes((
         'CFW ' + ver + ': extraer todo en la raiz de un USB FAT32.\r\n'
         'Insertar con el CIC ya arrancado. Informe: CFWINSTALL.TXT. Reinicia solo si cambia algo.\r\n'
         'Desinstalar: crear un archivo vacio CFW/uninstall (y CFW/uninstall_apps para borrar apps).\r\n'
         'Liberar espacio en /mnt/hbdebug: crear un archivo vacio CFW/clean_space (borra restos CicCmd*).\r\n'
-        'Plugins: carpeta plugins/; se instalan desde Ajustes / Settings > CFW.\r\n'
-        'Solo las apps instaladas tienen entrada BMW (menu=, max. 4).\r\n'
+        'Apps: carpeta plugins/. Las ya instaladas se actualizan solas; las nuevas, desde Settings > CFW.\r\n'
+        'Solo las apps instaladas tienen entrada BMW (menu=, max. 16).\r\n'
         'Espera a que termine la operacion y reinicia el CIC para aplicar cambios.\r\n'
         'Requiere REMOTE_HMI activo (como AAPlugin).\r\n').encode('ascii'))
     rel = ROOT / 'out' / f'CFW-{ver}-usb.zip'
@@ -267,7 +272,7 @@ def check_usb(usb):
         if not (usb / n).is_file():
             errs.append(f'usb missing {n}')
     plain = transform((usb / 'copie_scr.sh').read_bytes())
-    if not plain.startswith(b'#!/bin/ksh') or b'@VERSION@' in plain or b'\r' in plain:
+    if not plain.startswith(b'#!/bin/ksh') or b'@VERSION@' in plain or b'@ABI@' in plain or b'\r' in plain:
         errs.append('copie_scr.sh does not decode to the installer script')
     return errs
 
