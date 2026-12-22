@@ -18,6 +18,9 @@ int cf_hmi_set_rows(unsigned model, char rows[][CF_ROW_MAX], int n);
 int cf_hmi_set_bool(unsigned model, int value);
 void cf_hmi_set_text(unsigned model, const char *utf8);
 
+/* Muestra u oculta un componente (setProperty 3). -1 si faltan los símbolos. */
+int cf_hmi_set_visible(unsigned component, int visible);
+
 /* Dispara un <event> del XML (actionEvent). */
 void cf_hmi_trigger(unsigned event_id);
 

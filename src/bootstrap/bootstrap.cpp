@@ -263,9 +263,13 @@ static void register_input(Inst *in)
     h.object=in; h.stub=on_key_map; add(in->app,CF_ACTION_TERMINAL,h);
     h.stub=on_focus_map; focus(in->app,CF_STATE_TERMINAL,CF_EVENT_FOCUS,h);
     focus(in->app,CF_STATE_NATIVE,CF_EVENT_FOCUS,h);
+    focus(in->app,CF_STATE_SCREEN,CF_EVENT_FOCUS,h);
     h.stub=on_visible_map; focus(in->app,CF_STATE_TERMINAL,CF_EVENT_VISIBLE,h);
     focus(in->app,CF_STATE_NATIVE,CF_EVENT_VISIBLE,h);
-    g_input_caps=CICFW_HOST_CAP_KEY|CICFW_HOST_CAP_VISIBILITY|CICFW_HOST_CAP_HMI_PAGE;
+    focus(in->app,CF_STATE_SCREEN,CF_EVENT_VISIBLE,h);
+    /* The flash XML carries the page, list screen, options and popup states. */
+    g_input_caps=CICFW_HOST_CAP_KEY|CICFW_HOST_CAP_VISIBILITY|CICFW_HOST_CAP_HMI_PAGE|
+        CICFW_HOST_CAP_HMI_SCREEN|CICFW_HOST_CAP_HMI_OPTIONS|CICFW_HOST_CAP_HMI_POPUP;
 }
 
 /* addDataUpdateHandler is not in every profile: optional through dlsym. */

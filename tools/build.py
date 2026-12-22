@@ -93,7 +93,49 @@ def reserved_ids():
     if set(data) != expect:
         raise SystemExit(f'reserved.h CF_DATA_TYPES table {sorted(data)} != range {sorted(expect)}')
     start = v['CF_MODEL_NATIVE_FIRST']
-    return actions, {v['CF_MODEL_STATUS']} | set(range(start, start + v['CF_MODEL_NATIVE_COUNT'])), data, v
+    screen = v['CF_MODEL_SCREEN_FIRST']
+    models = {v['CF_MODEL_STATUS']} | set(range(start, start + v['CF_MODEL_NATIVE_COUNT'])) | \
+        set(range(screen, screen + v['CF_MODEL_SCREEN_COUNT']))
+    return actions, models, data, v
+
+
+def check_templates(root, ids):
+    """List screen with Options (state 50) and confirmation popup (state 60)."""
+    errs = []
+
+    def linked(state, event):
+        link = root.find(f".//actionEvent[@id='{event}']")
+        return link is not None and root.find(
+            f".//hmiAction[@id='{link.get('action')}'][@target='{state}']") is not None
+
+    first = ids['CF_MODEL_SCREEN_FIRST']
+    check = str(ids['CF_MODEL_CHECK'])
+    screen = root.find(f".//hmiState[@id='{ids['CF_STATE_SCREEN']}']")
+    popup = root.find(f".//popupHmiState[@id='{ids['CF_STATE_POPUP']}']")
+    if screen is None or not linked(ids['CF_STATE_SCREEN'], ids['CF_EVENT_TO_SCREEN']):
+        return ['CFW.xml list screen navigation missing']
+    if popup is None or root.find(f".//popupEvent[@id='{ids['CF_EVENT_TO_POPUP']}']"
+                                  f"[@target='{ids['CF_STATE_POPUP']}']") is None:
+        return ['CFW.xml popup navigation missing']
+    comps = [(e.tag, e.get('id'), e.get('model'), e.get('action')) for e in screen.find('components')]
+    if comps != [('label', str(ids['CF_COMP_SCREEN_LABEL']), str(first + 1), None),
+                 ('list', comps[1][1], str(ids['CF_MODEL_APPLIST']), str(ids['CF_ACTION_LIST']))] or \
+            screen.get('textModel') != str(first):
+        errs.append('CFW.xml list screen components invalid')
+    opts = screen.find('optionComponents')
+    want = [('button', str(ids['CF_COMP_OPTION_FIRST'] + i), str(first + 2 + i), str(118 + i), None)
+            for i in range(3)] + [('checkbox', str(ids['CF_COMP_OPTION_FIRST'] + 3), check, '121', str(first + 5))]
+    if opts is None or [(e.tag, e.get('id'), e.get('model'), e.get('action'), e.get('textModel'))
+                        for e in opts] != want:
+        errs.append('CFW.xml options menu invalid')
+    if root.find(f".//raBoolModel[@id='{check}']") is None:
+        errs.append('CFW.xml options checkbox model missing')
+    pc = [(e.tag, e.get('model'), e.get('action')) for e in popup.find('components')]
+    if popup.get('textModel') != str(first + 6) or pc != [
+            ('label', str(first + 7), None), ('button', str(first + 8), '122'), ('button', str(first + 9), '123')] or \
+            popup.find('components')[2].get('id') != str(ids['CF_COMP_POPUP_NO']):
+        errs.append('CFW.xml popup components invalid')
+    return errs
 
 
 def check_xml(path):
@@ -120,11 +162,13 @@ def check_xml(path):
         refs = {int(e.get(k)) for e in page.iter()
                 for k in ('model', 'textModel', 'tooltipModel') if k in e.attrib}
         images = {int(e.get('id')) for e in root.iter('imageIdModel')}
-        if refs != (models - {ids['CF_MODEL_STATUS']}) | images | {
+        nstart = ids['CF_MODEL_NATIVE_FIRST']
+        if refs != set(range(nstart, nstart + ids['CF_MODEL_NATIVE_COUNT'])) | images | {
                 int(radio), ids['CF_MODEL_APPLIST']}:
             errs.append('CFW.xml native model bindings invalid')
         if [b.get('action') for b in page.iter('button')] != ['113','115','116','117']:
             errs.append('CFW.xml native buttons invalid')
+    errs += check_templates(root, ids)
     if xd != data:
         errs.append(f'CFW.xml raDataRequestModel {sorted(set(xd.items()) ^ set(data.items()))} out of sync with reserved.h')
     if xa != actions:

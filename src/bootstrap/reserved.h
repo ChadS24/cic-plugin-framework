@@ -23,8 +23,21 @@
 #define CF_MODEL_NATIVE_FIRST 150u
 #define CF_MODEL_NATIVE_COUNT   7u
 #define CF_MODEL_RADIO        157u
+/* Plantillas 0.9.1: pantalla de lista (hmiState 5001) con menú Opciones y ventana
+ * emergente. Modelos de texto 161..170: 161 título, 162 etiqueta, 163..165 opciones,
+ * 166 texto de la casilla, 167 título y 168 texto del popup, 169 Sí, 170 No. */
+#define CF_STATE_SCREEN        50u
+#define CF_EVENT_TO_SCREEN     52u
+#define CF_STATE_POPUP         60u
+#define CF_EVENT_TO_POPUP      62u /* popupEvent: the HMI manages it as a popup */
+#define CF_MODEL_SCREEN_FIRST 161u
+#define CF_MODEL_SCREEN_COUNT  10u
+#define CF_MODEL_CHECK        171u
+#define CF_COMP_SCREEN_LABEL   53u /* componentes que se ocultan con texto NULL */
+#define CF_COMP_OPTION_FIRST   55u /* 55..57 opciones, 58 casilla */
+#define CF_COMP_POPUP_NO       65u
 #define CF_ACTION_FIRST      110u /* raAction reservadas para el runtime */
-#define CF_ACTION_COUNT      8u
+#define CF_ACTION_COUNT      14u /* 110..123 */
 #define CF_DATA_FIRST        230u /* raDataRequestModel: addDataUpdateHandler opcional */
 #define CF_DATA_COUNT        14u
 

@@ -67,7 +67,7 @@ Implemented in `include/cicfw/module.h` (V1 since framework ABI 2, extended up t
 C symbol `cicfw_module_query` -> `CicFwModuleV1 {abi_major, struct_size, init,
 shutdown, rows, select, event}`. The runtime provides `CicFwHostV1 {refresh,
 enter_fullscreen, leave_fullscreen, set_message, log, parcel_bytes, dir,
-native_app}` as a prefix. It is followed by capabilities, gfx_library, request_leave_fullscreen, data_dir, spawn_logged and hmi_page. Verify struct_size before reading each extension. Details and rules in [plugins](plugins.md), "Types".
+native_app}` as a prefix. It is followed by capabilities, gfx_library, request_leave_fullscreen, data_dir, spawn_logged, hmi_page, hmi_screen, hmi_options and hmi_popup. Verify struct_size before reading each extension. Details and rules in [plugins](plugins.md), "Types".
 
 ### Logging (framework ABI 4)
 

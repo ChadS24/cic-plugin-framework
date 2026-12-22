@@ -38,7 +38,7 @@ int spawnl(int mode, const char *path, const char *arg0, ...);
 #define CF_AUTO_MAX       2u      /* tantos seguidos -> autostart desactivado */
 #define CF_AUTO_STABLE_MS 120000u /* 2 min sin reinicio = arranque estable */
 #define CF_FRAMEWORK_ABI 4u /* 4: shared plugin logging and child capture */
-#define CF_VERSION_TEXT "CFW 0.9.0"
+#define CF_VERSION_TEXT "CFW 0.9.1"
 
 static const char *const kUsbRoots[] = { "/fs/usb0/plugins", "/fs/usb1/plugins" };
 /* Archivo vacío en la raíz del USB: no arrancar módulos native al encender. */
@@ -116,8 +116,15 @@ static unsigned g_poll_left;
 /* Módulo native en pantalla (página o terminalUI) y dueño de la pantalla completa. */
 static int g_cur = -1;
 static int g_full = -1;
-static int g_native_page;
-static int g_native_cap, g_page_callback;
+static int g_native_page;      /* BMW state shown by the module: 0, 30 page or 50 screen */
+static int g_page_callback;
+static uint32_t g_caps;        /* bootstrap capabilities of the active route */
+static int g_popup;            /* 1 popup shown, 2 closing after an answer */
+/* Showing a BMW state or the popup of the plugin focuses the Apps state once, before or after
+ * its visible event (IDEmu: state 50 visible, then Apps focus). That open is not the user's return. */
+static int g_native_skip;
+#define CF_NATIVE_SKIP_MS 5000u
+static unsigned g_popup_back;  /* event that returns to the state under the popup */
 static unsigned g_pending_event; /* triggerEvent diferido hasta soltar g_mx */
 /* Entrar en terminalUI hace que HmiMain llame a rt_open (foco de Apps) antes de
  * mostrar la terminalUI. Ese open no es una vuelta del usuario: se ignora una vez
@@ -655,7 +662,7 @@ static void run_cmd(CfCmd c)
         if (m >= 0) {
             if (g_full == m) {
                 g_full = -1;
-                g_native_page = g_entering = 0;
+                g_native_page = g_entering = g_popup = 0;
             }
             if (g_cur == m)
                 g_cur = -1;
@@ -766,19 +773,52 @@ static void mod_leave(int slot)
         cf_hmi_trigger(CF_EVENT_TO_APPS);
 }
 
+/* BMW templates: only from a select/action callback of the module on screen. */
+static int native_ok(int slot, uint32_t cap)
+{
+    return held_by_me() && g_page_callback && (g_caps & cap) && g_menu.page == CF_PAGE_MODULE &&
+        slot == g_cur && (g_full < 0 || (g_native_page && g_full == slot));
+}
+
+static int native_close(int slot)
+{
+    if (!g_native_page)
+        return -1;
+    mod_leave(slot);
+    return 0;
+}
+
+/* First call reserves the screen; later calls only navigate if the state changes. */
+static void native_show(int slot, int state, unsigned event)
+{
+    if (g_native_page == state)
+        return;
+    if (!g_native_page) {
+        g_full = slot;
+        g_entering = 1;
+        cf_focus_reset(&g_focus);
+        cam_start();
+    }
+    g_native_page = state;
+    g_pending_event = event;
+    g_native_skip = 1;
+    g_enter_ms = (unsigned long)mono_ms();
+    rlog("native page", state == CF_STATE_SCREEN ? "screen pending" : "enter pending");
+}
+
+static void text_or_empty(unsigned model, const char *utf8)
+{
+    cf_hmi_set_text(model, utf8 ? utf8 : "");
+}
+
 static int mod_page(int slot, const CicFwHmiPageV1 *p)
 {
     const char *fields[CF_MODEL_NATIVE_COUNT];
     unsigned i;
-    if (!held_by_me() || !g_page_callback || !g_native_cap || g_menu.page != CF_PAGE_MODULE ||
-        slot != g_cur || (g_full >= 0 && (!g_native_page || g_full != slot)))
+    if (!native_ok(slot, CICFW_HOST_CAP_HMI_PAGE))
         return -1;
-    if (!p) {
-        if (!g_native_page)
-            return -1;
-        mod_leave(slot);
-        return 0;
-    }
+    if (!p)
+        return native_close(slot);
     if (cf_hmi_set_bool(CF_MODEL_RADIO, p->checked != 0) != 0)
         return -1;
     fields[0] = p->title;
@@ -788,14 +828,92 @@ static int mod_page(int slot, const CicFwHmiPageV1 *p)
     for (i = 0; i < 3; ++i)
         fields[4+i] = p->tooltip[i];
     for (i = 0; i < CF_MODEL_NATIVE_COUNT; ++i)
-        cf_hmi_set_text(CF_MODEL_NATIVE_FIRST+i, fields[i] ? fields[i] : "");
-    if (!g_native_page) {
-        g_full = slot;
-        g_native_page = g_entering = 1;
-        cf_focus_reset(&g_focus);
-        cam_start();
-        g_pending_event = CF_EVENT_TO_NATIVE;
-        rlog("native page", "enter pending");
+        text_or_empty(CF_MODEL_NATIVE_FIRST+i, fields[i]);
+    native_show(slot, CF_STATE_NATIVE, CF_EVENT_TO_NATIVE);
+    return 0;
+}
+
+static int mod_screen(int slot, const CicFwHmiScreenV1 *p)
+{
+    if (!native_ok(slot, CICFW_HOST_CAP_HMI_SCREEN))
+        return -1;
+    if (!p)
+        return native_close(slot);
+    if (p->struct_size < sizeof *p)
+        return -1;
+    text_or_empty(CF_MODEL_SCREEN_FIRST, p->title);
+    text_or_empty(CF_MODEL_SCREEN_FIRST+1, p->label);
+    (void)cf_hmi_set_visible(CF_COMP_SCREEN_LABEL, p->label != 0);
+    native_show(slot, CF_STATE_SCREEN, CF_EVENT_TO_SCREEN);
+    return 0;
+}
+
+static int mod_options(int slot, const CicFwHmiOptionsV1 *p)
+{
+    unsigned i;
+    if (!native_ok(slot, CICFW_HOST_CAP_HMI_OPTIONS) || !p || p->struct_size < sizeof *p ||
+        cf_hmi_set_bool(CF_MODEL_CHECK, p->checked != 0) != 0)
+        return -1;
+    for (i = 0; i < 3; ++i) {
+        text_or_empty(CF_MODEL_SCREEN_FIRST+2+i, p->entry[i]);
+        (void)cf_hmi_set_visible(CF_COMP_OPTION_FIRST+i, p->entry[i] != 0);
+    }
+    text_or_empty(CF_MODEL_SCREEN_FIRST+5, p->check);
+    (void)cf_hmi_set_visible(CF_COMP_OPTION_FIRST+3, p->check != 0);
+    return 0;
+}
+
+static void skip_next_open(void)
+{
+    g_native_skip = 1;
+    g_enter_ms = (unsigned long)mono_ms();
+}
+
+static void popup_close(void)
+{
+    g_popup = 2;
+    g_pending_event = g_popup_back;
+    if (g_popup_back != CF_EVENT_TO_APPS)
+        skip_next_open(); /* back to the page or screen: not a return to the module list */
+}
+
+/* The popup went away without an answer (BACK): the module receives "No". */
+static void popup_gone(void)
+{
+    int answered = g_popup == 2;
+    g_popup = 0;
+    rlog("popup", answered ? "closed" : "dismissed");
+    if (!answered) {
+        g_page_callback = 1;
+        (void)cf_mod_event(g_full >= 0 ? g_full : g_cur, CICFW_MOD_EV_ACTION, CICFW_HMI_POPUP_NO, 0);
+        g_page_callback = 0;
+    }
+}
+
+static int mod_popup(int slot, const CicFwHmiPopupV1 *p)
+{
+    if (!native_ok(slot, CICFW_HOST_CAP_HMI_POPUP))
+        return -1;
+    if (!p) {
+        if (g_popup != 1)
+            return -1;
+        popup_close();
+        return 0;
+    }
+    if (p->struct_size < sizeof *p || !p->yes)
+        return -1;
+    text_or_empty(CF_MODEL_SCREEN_FIRST+6, p->title);
+    text_or_empty(CF_MODEL_SCREEN_FIRST+7, p->text);
+    text_or_empty(CF_MODEL_SCREEN_FIRST+8, p->yes);
+    text_or_empty(CF_MODEL_SCREEN_FIRST+9, p->no);
+    (void)cf_hmi_set_visible(CF_COMP_POPUP_NO, p->no != 0);
+    if (g_popup != 1) {
+        g_popup_back = g_native_page == CF_STATE_SCREEN ? CF_EVENT_TO_SCREEN :
+            g_native_page ? CF_EVENT_TO_NATIVE : CF_EVENT_TO_APPS;
+        g_popup = 1;
+        g_pending_event = CF_EVENT_TO_POPUP;
+        skip_next_open();
+        rlog("popup", "open pending");
     }
     return 0;
 }
@@ -859,6 +977,9 @@ static CicFwStatus rt_attach(void *context, void *native_app)
         env.set_message = mod_message;
         env.log = mod_log;
         env.hmi_page = mod_page;
+        env.hmi_screen = mod_screen;
+        env.hmi_options = mod_options;
+        env.hmi_popup = mod_popup;
         env.spawn_logged = cf_log_spawn;
         env.parcel_bytes = cf_hmi_parcel_bytes;
         env.native_app = native_app;
@@ -895,16 +1016,35 @@ static CicFwStatus rt_open(void *context)
             g_full = -1;
             g_entering = g_native_page = 0;
         }
+        g_popup = 0;
         active_route = route_of(context);
         cf_hmi_bind(active_route->app);
         if (cf_mod_data_mask()) cf_hmi_post(sync_data, 0);
         cf_mod_bind_app(active_route->app);
-        g_native_cap = (active_route->caps & CICFW_HOST_CAP_HMI_PAGE) != 0;
+        g_caps = active_route->caps;
         cf_mod_set_capabilities(active_route->caps);
     }
     g_menu.target = route_target(active_route->target);
     rlog("route focus", *g_menu.target ? g_menu.target : "Apps");
 #endif
+    if (g_native_skip && (unsigned long)mono_ms() - g_enter_ms < CF_NATIVE_SKIP_MS &&
+        (g_popup == 1 || (g_full >= 0 && g_native_page))) {
+        g_native_skip = g_entering = 0;
+        rlog("open", g_popup == 1 ? "ignored: opening popup" : "ignored: entering BMW state");
+        rt_unlock();
+        return CICFW_OK;
+    }
+    g_native_skip = 0;
+    if (g_popup && g_menu.page == CF_PAGE_MODULE && g_cur >= 0 &&
+        (g_full < 0 || g_native_page)) {
+        /* The popup closed (answer or BACK): stay on the module list, page or screen. */
+        popup_gone();
+        if (g_full < 0)
+            render();
+        rt_unlock();
+        return CICFW_OK;
+    }
+    g_popup = 0;
     if (g_full >= 0 && g_entering && (g_native_page ||
         cf_focus_startup_open(&g_focus, (unsigned long)mono_ms() - g_enter_ms))) {
         g_entering = 0;
@@ -970,8 +1110,13 @@ static int32_t rt_dispatch(void *context, uint32_t kind, uint32_t id, const void
 #endif
     if (kind == CICFW_EV_CAPABILITIES) {
         rt_lock();
-        g_native_cap = (id & CICFW_HOST_CAP_HMI_PAGE) != 0;
-        cf_mod_set_capabilities(id);
+        /* The bootstrap sends them right after the first open of an entry: repaint rows that
+         * depend on them (template rows of a module drawn without capabilities). */
+        int changed = g_caps != id;
+        g_caps = id;
+        cf_mod_set_capabilities(id); /* always: the first call also runs autostart */
+        if (changed && g_menu.page == CF_PAGE_MODULE && g_full < 0)
+            render();
         rt_unlock();
         return 1;
     }
@@ -984,6 +1129,13 @@ static int32_t rt_dispatch(void *context, uint32_t kind, uint32_t id, const void
             rlog("visibility", b);
         }
         rt_lock();
+        if (kind == CICFW_EV_VISIBILITY && g_popup && g_native_page && g_full >= 0) {
+            /* Page/screen under the popup: hidden while it opens, visible once it is gone. */
+            if (id)
+                popup_gone();
+            rt_unlock();
+            return 1;
+        }
         if (kind == CICFW_EV_VISIBILITY && g_cam_state == 1) {
             long now = mono_ms();
             /* A "visible" inside or right after a camera view is not the user's: cam_poll decides. */
@@ -1048,6 +1200,9 @@ static int32_t rt_dispatch(void *context, uint32_t kind, uint32_t id, const void
             }
         }
         g_page_callback = kind == CICFW_EV_ACTION;
+        if (kind == CICFW_EV_ACTION && g_popup == 1 &&
+            (id == CICFW_HMI_POPUP_YES || id == CICFW_HMI_POPUP_NO))
+            popup_close(); /* the module may open another popup from this callback */
         if (kind == CICFW_EV_DATA_UPDATE)
             r = cf_mod_data(g_full >= 0 ? g_full : g_cur, id, parcel);
         else

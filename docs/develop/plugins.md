@@ -66,7 +66,7 @@ ABI 2 introduced V1, 3 added graphics and input, 4 centralised logs and child pr
 | `init(host, &self)` | autostart or first opening (also after deleting and reinstalling the same version) |
 | `rows(self, rows, max)` | each repaint of its page. Return only the rows owned by the module |
 | `select(self, row)` | return `CICFW_SEL_STAY` for internal navigation or `CICFW_SEL_BACK` to leave the module |
-| `event(self, kind, id, parcel)` | actions 112 to 117, normalised keys and visibility, data 230..243, `FOCUS` on return from fullscreen |
+| `event(self, kind, id, parcel)` | actions 112 to 123, normalised keys and visibility, data 230..243, `FOCUS` on return from fullscreen |
 | `shutdown(self)` | when the plugin is deleted or the runtime closes |
 
 On a dedicated native entry, CFW adds no launcher exit to a nonempty list.
@@ -77,7 +77,7 @@ See the [callback example and compatibility rules](contracts.md#native-list-navi
 Host services (`CicFwHostV1`): `refresh` (any thread), `enter_fullscreen` / `leave_fullscreen` (only from callbacks),
 `set_message` (label, errors only), `log`, `parcel_bytes`, `dir`, `native_app` (`bmw::PluginApp *`, for modules such as AA
 that talk to the BMW framework), and the extensions `capabilities`, `gfx_library`, `request_leave_fullscreen`, `data_dir`,
-`spawn_logged` and `hmi_page` (the [BMW page](bmw-page.md)).
+`spawn_logged`, `hmi_page` and, from 0.9.1, `hmi_screen`, `hmi_options` and `hmi_popup` (the [BMW page](bmw-page.md)).
 
 Rules:
 
@@ -160,6 +160,9 @@ The flash XML is read only when HmiMain starts, so `CFW.xml` reserves ids up fro
 | Bar state, navigation action, event | 30 / 31 / 32 | [BMW page](bmw-page.md) |
 | Page actions | 113 to 117 | button, option and three tools |
 | Page models | 150 to 160 | texts, boolean and icons |
+| List screen, Options, popup | states 50 / 60, events 52 / 62 | [BMW page](bmw-page.md), "Templates" |
+| Options and popup actions | 118 to 123 | three entries, checkbox, Yes, No |
+| Template models | 161 to 171 | texts and checkbox boolean |
 
 Details of the contract in [architecture](../design/architecture.md) and [SDK contracts](contracts.md). See also
 [version history](../changelog.md) for the ABI each extension arrived with.

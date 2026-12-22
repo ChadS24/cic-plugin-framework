@@ -2,7 +2,8 @@
 
 A native module can publish one shared BMW screen: a title, a label, a button, a radio option, three tool
 icons with help texts and a list. The firmware interprets a fixed XML structure (state 30 in `CFW.xml`); the
-module only changes the values at runtime. Added in 0.8.5 without changing the ABI number.
+module only changes the values at runtime. Added in 0.8.5 without changing the ABI number; 0.9.1 adds a list screen, an
+Options menu and a popup ([Templates](#templates-091)).
 
 ## Which interface to choose
 
@@ -10,6 +11,9 @@ module only changes the values at runtime. Added in 0.8.5 without changing the A
 |---|---|---|
 | A plugin menu | state 10: `rows` and `select` | one-column list and a status label |
 | BMW screen with extra controls | state 30: `hmi_page` | fixed order, number of controls and icons |
+| Full-width BMW list with a title | state 50: `hmi_screen` | one optional label above the list |
+| Options menu (OPTION key) of that list | `hmi_options` | three entries and one checkbox |
+| Yes/No question | state 60: `hmi_popup` | one text, one or two buttons |
 | Own full-screen drawing | state 20: `enter_fullscreen` and a [renderer](graphics-input.md) | the renderer draws and recovers its overlay |
 | One BMW entry per app | [per-plugin entries](menu-entries.md) | up to sixteen, generated from the installed apps |
 
@@ -77,7 +81,69 @@ Models: title 150, label 151, button 152, option text 153 and boolean 157, helps
 references 56992, 57350, 56991). Models 230 to 243 are the data requests. Full table in
 [`reserved.h`](../../src/bootstrap/reserved.h). The XML reserves the structure of `toolbarHmiState`, separator and controls.
 `PluginApp` exposes `updateModel` for `BasicString`, `DataTableBase` and `bool` only; no public control constructor at runtime was
-found. HmiMain also contains image, gauge, input, checkbox, chart and locationInput components; they are not exposed yet.
+found. HmiMain also contains image, gauge, input, chart and locationInput components; they are not exposed yet. The checkbox is
+available inside the Options menu.
+
+## Templates (0.9.1)
+
+Three more BMW templates, each with its own host pointer, capability bit and `struct_size` in the structure the module
+passes. Set `struct_size = sizeof` the structure. Rules, text limits and the result (`0` sent, `-1` unavailable) are those of
+`hmi_page`. When a template is missing, show the same content in the module's own list: the demo does this for each of them.
+
+| Function | Capability | Structure | Actions to `event` |
+|---|---|---|---|
+| `hmi_screen` | `CICFW_HOST_CAP_HMI_SCREEN` (bit 8) | `CicFwHmiScreenV1`: `title`, `label` | list rows go to `select` (111) |
+| `hmi_options` | `CICFW_HOST_CAP_HMI_OPTIONS` (bit 16) | `CicFwHmiOptionsV1`: `entry[3]`, `check`, `checked` | `CICFW_HMI_OPTION1..3` (118 to 120), `CICFW_HMI_CHECK` (121) |
+| `hmi_popup` | `CICFW_HOST_CAP_HMI_POPUP` (bit 32) | `CicFwHmiPopupV1`: `title`, `text`, `yes`, `no` | `CICFW_HMI_POPUP_YES` (122), `CICFW_HMI_POPUP_NO` (123) |
+
+```c
+#define HAS(h, f, cap) ((h)->struct_size >= offsetof(CicFwHostV1, f) + sizeof (h)->f && \
+                        (h)->f && ((h)->capabilities & (cap)))
+
+static int show_list(const CicFwHostV1 *h, unsigned checked)
+{
+    CicFwHmiScreenV1 s = {0};
+    CicFwHmiOptionsV1 o = {0};
+    if (!HAS(h, hmi_screen, CICFW_HOST_CAP_HMI_SCREEN))
+        return -1;                                   /* keep the rows in the module list */
+    if (HAS(h, hmi_options, CICFW_HOST_CAP_HMI_OPTIONS)) {
+        o.struct_size = sizeof o;
+        o.entry[0] = "Sort";
+        o.entry[1] = "Delete all";                   /* NULL hides an entry */
+        o.check = "Show details";
+        o.checked = checked;
+        h->hmi_options(h->ctx, &o);
+    }
+    s.struct_size = sizeof s;
+    s.title = "Library";
+    s.label = NULL;                                  /* no label above the list */
+    return h->hmi_screen(h->ctx, &s);
+}
+```
+
+**List screen.** A plain `hmiState` (layout 5001) that fills the application pane, with the title in its header, an optional
+label and the same list model as the module menu: `rows` and `select` work as on the module page, including `« Volver`. The first call opens state 50,
+later calls update the texts. `hmi_page` and `hmi_screen` share the screen reservation: a module shows one or the other,
+and `NULL` to either returns to the module list. Do not request fullscreen at the same time.
+
+**Options.** The OPTION key on the list screen opens its Options menu: the BMW system entries first, then up to three
+entries and one checkbox. Entries or a checkbox passed as `NULL` are hidden. Like the page radio option, the checkbox does not change by itself: on
+`CICFW_HMI_CHECK` flip the value and publish the options again. Options may be published before or after `hmi_screen`.
+
+**Popup.** A confirmation window over the module list, the page or the list screen (not over fullscreen). `yes` is
+required; `no` passed as `NULL` hides the second button. After `CICFW_HMI_POPUP_YES` or `CICFW_HMI_POPUP_NO` the runtime
+closes the popup and returns to the screen beneath; the module may open another popup from that callback. Leaving the popup
+with BACK delivers `CICFW_HMI_POPUP_NO`. `hmi_popup(ctx, NULL)` closes it without an answer.
+
+| Control | Id | Model |
+|---|---:|---|
+| List screen: title, label, list | 50, 53, 54 | 161, 162, 103 |
+| Options entries, checkbox | 55 to 57, 58 | 163 to 165; text 166, boolean 171 |
+| Popup: title, text, Yes, No | 60, 63, 64, 65 | 167, 168, 169, 170 |
+
+Navigation: event 52 (action 51) opens state 50; `popupEvent` 62 opens the popup, which the HMI manages as a popup.
+Hidden components use `PluginApp::setProperty` with property 3: a hidden Options entry keeps an empty row in the menu, and
+without that symbol it stays visible with an empty text.
 
 ## Flow from a press to the page
 

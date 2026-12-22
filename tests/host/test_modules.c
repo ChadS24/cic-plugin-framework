@@ -78,6 +78,27 @@ static int f_page(int s, const CicFwHmiPageV1 *p)
     ++pages;
     return 0;
 }
+static unsigned screens, options, popups, last_checked, last_option1_hidden;
+static int f_screen(int s, const CicFwHmiScreenV1 *p)
+{
+    CHECK(s >= 0 && p && p->struct_size == sizeof *p && strcmp(p->title, "Lista BMW") == 0);
+    ++screens;
+    return 0;
+}
+static int f_options(int s, const CicFwHmiOptionsV1 *p)
+{
+    CHECK(s >= 0 && p && p->struct_size == sizeof *p && p->check);
+    last_checked = p->checked;
+    last_option1_hidden = p->entry[1] == NULL;
+    ++options;
+    return 0;
+}
+static int f_popup(int s, const CicFwHmiPopupV1 *p)
+{
+    CHECK(s >= 0 && p && p->struct_size == sizeof *p && p->yes && p->no);
+    ++popups;
+    return 0;
+}
 static void f_enter(int s) { (void)s; ++g_enter; }
 static void f_leave(int s) { (void)s; ++g_leave; }
 static void f_refresh(int s) { (void)s; ++g_refresh; }
@@ -129,9 +150,10 @@ int main(void)
     CHECK(cf_mod_find("native-demo") == s);
 
     n = cf_mod_rows(s, rows, CF_ROWS_MAX);
-    CHECK(n == 5);
+    CHECK(n == 7);
     CHECK(strcmp(rows[0], "Contador: 0") == 0);
-    CHECK(strcmp(rows[4], CF_BACK_TEXT) == 0);
+    CHECK(strcmp(rows[4], "Lista BMW") == 0);
+    CHECK(strcmp(rows[6], CF_BACK_TEXT) == 0);
 
     CHECK(cf_mod_select(s, 1) == CICFW_SEL_STAY);
     cf_mod_rows(s, rows, CF_ROWS_MAX);
@@ -147,8 +169,25 @@ int main(void)
     CHECK(strcmp(rows[3], "Teclas recibidas: 1") == 0);
 
     /* "« Volver" y filas fuera de rango vuelven a Apps. */
-    CHECK(cf_mod_select(s, 4) == CICFW_SEL_BACK);
+    CHECK(cf_mod_select(s, 6) == CICFW_SEL_BACK);
     CHECK(cf_mod_select(s, -1) == CICFW_SEL_BACK);
+
+    /* Without template capabilities the list and the question use the module list. */
+    CHECK(cf_mod_select(s, 4) == CICFW_SEL_STAY);
+    n = cf_mod_rows(s, rows, CF_ROWS_MAX);
+    CHECK(n == 7 && strcmp(rows[3], "Invertir orden") == 0 && strcmp(rows[6], "\xc2\xab Atr\xc3\xa1s") == 0);
+    CHECK(cf_mod_select(s, 3) == CICFW_SEL_STAY);
+    cf_mod_rows(s, rows, CF_ROWS_MAX);
+    CHECK(strcmp(rows[0], "Elemento 3") == 0);
+    CHECK(cf_mod_select(s, 4) == CICFW_SEL_STAY); /* Borrar todo -> question rows */
+    n = cf_mod_rows(s, rows, CF_ROWS_MAX);
+    CHECK(n == 2 && strcmp(rows[1], "No") == 0);
+    CHECK(cf_mod_select(s, 0) == CICFW_SEL_STAY);
+    n = cf_mod_rows(s, rows, CF_ROWS_MAX);
+    CHECK(n == 4 && strcmp(rows[0], "Invertir orden") == 0);
+    CHECK(cf_mod_select(s, 3) == CICFW_SEL_STAY); /* own back row */
+    n = cf_mod_rows(s, rows, CF_ROWS_MAX);
+    CHECK(n == 7 && strcmp(rows[0], "Contador: 1") == 0);
 
     /* Reabrir no recarga ni reinicia el estado. */
     CHECK(cf_mod_open("native-demo", "/apps/native-demo/1.0.0", "native_demo.so") == s);
@@ -179,6 +218,9 @@ int main(void)
     env.gfx_library="/mnt/hbdebug/cicfw/libcicfw-gfx.so";
     env.request_leave_fullscreen=f_request;
     env.hmi_page=f_page;
+    env.hmi_screen=f_screen;
+    env.hmi_options=f_options;
+    env.hmi_popup=f_popup;
     env.spawn_logged=f_spawn_logged;
     cf_mod_set_env(&env);
     s=cf_mod_open("probe","/apps/probe/1","probe.so");
@@ -197,13 +239,13 @@ int main(void)
     CHECK(data_calls==2);
     CHECK(g_host->capabilities==3u);
     cf_mod_set_capabilities(3u | CICFW_HOST_CAP_HMI_PAGE);
-    CHECK(cf_mod_rows(s, rows, CF_ROWS_MAX) == 6);
-    CHECK(cf_mod_rows_for_route(s, rows, CF_ROWS_MAX, 1) == 5);
-    CHECK(cf_mod_rows_for_route(s, rows, CF_ROWS_MAX, 0) == 6);
+    CHECK(cf_mod_rows(s, rows, CF_ROWS_MAX) == 8);
+    CHECK(cf_mod_rows_for_route(s, rows, CF_ROWS_MAX, 1) == 7);
+    CHECK(cf_mod_rows_for_route(s, rows, CF_ROWS_MAX, 0) == 8);
     policy = CICFW_BACK_PROVIDED;
-    CHECK(cf_mod_rows(s, rows, CF_ROWS_MAX) == 5);
+    CHECK(cf_mod_rows(s, rows, CF_ROWS_MAX) == 7);
     policy = 1;
-    CHECK(cf_mod_rows(s, rows, CF_ROWS_MAX) == 6);
+    CHECK(cf_mod_rows(s, rows, CF_ROWS_MAX) == 8);
     policy = 0;
     CHECK(cf_mod_select(s, 4) == CICFW_SEL_STAY);
     CHECK(cf_mod_rows(s, rows, CF_ROWS_MAX) == 4);
@@ -213,7 +255,32 @@ int main(void)
     CHECK(pages == 4);
     cf_mod_event(s, CICFW_MOD_EV_FOCUS, 1, 0);
     cf_mod_set_capabilities(3u);
-    CHECK(cf_mod_rows(s, rows, CF_ROWS_MAX) == 5);
+    CHECK(cf_mod_rows(s, rows, CF_ROWS_MAX) == 7);
+
+    /* 0.9.1 templates: list screen, Options and popup. */
+    cf_mod_set_capabilities(3u | CICFW_HOST_CAP_HMI_SCREEN | CICFW_HOST_CAP_HMI_OPTIONS |
+                            CICFW_HOST_CAP_HMI_POPUP);
+    CHECK(g_host->hmi_screen && g_host->hmi_options && g_host->hmi_popup);
+    CHECK(cf_mod_rows(s, rows, CF_ROWS_MAX) == 7);
+    CHECK(cf_mod_select(s, 4) == CICFW_SEL_STAY);
+    CHECK(screens == 1 && options == 1);
+    CHECK(cf_mod_rows(s, rows, CF_ROWS_MAX) == 4); /* three items + Volver, Options outside */
+    CHECK(cf_mod_event(s, CICFW_MOD_EV_ACTION, CICFW_HMI_CHECK, 0));
+    CHECK(last_checked == 1 && screens == 2);
+    cf_mod_rows(s, rows, CF_ROWS_MAX);
+    CHECK(strcmp(rows[0], "Elemento 1 - detalle") == 0);
+    CHECK(cf_mod_event(s, CICFW_MOD_EV_ACTION, CICFW_HMI_OPTION2, 0));
+    CHECK(popups == 1);
+    CHECK(cf_mod_rows(s, rows, CF_ROWS_MAX) == 4); /* popup shown: no question rows */
+    CHECK(cf_mod_event(s, CICFW_MOD_EV_ACTION, CICFW_HMI_POPUP_YES, 0));
+    CHECK(cf_mod_rows(s, rows, CF_ROWS_MAX) == 1); /* empty list: only Volver */
+    CHECK(last_option1_hidden);
+    cf_mod_event(s, CICFW_MOD_EV_FOCUS, 1, 0);
+    CHECK(cf_mod_rows(s, rows, CF_ROWS_MAX) == 7);
+    CHECK(cf_mod_select(s, 5) == CICFW_SEL_STAY); /* Restablecer -> popup */
+    CHECK(popups == 2);
+    CHECK(cf_mod_event(s, CICFW_MOD_EV_ACTION, CICFW_HMI_POPUP_NO, 0));
+    CHECK(!cf_mod_event(s, CICFW_MOD_EV_ACTION, CICFW_HMI_POPUP_NO, 0)); /* no question pending */
     CHECK(strcmp(g_host->data_dir,"/mnt/hbdebug/cicfw/data/probe")==0);
     {
         char path[] = "/apps/probe/1/child";

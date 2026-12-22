@@ -4,6 +4,18 @@ The version text is `CF_VERSION_TEXT` in [runtime.c](../src/runtime/runtime.c). 
 `plugin.ini` (`min_framework`) is compared with `CF_FRAMEWORK_ABI`. Both are independent from the major ABIs of the
 [runtime](../include/cicfw/runtime.h) and the [module](../include/cicfw/module.h) contracts, which are still V1.
 
+## 0.9.1 — BMW list screen, Options menu and popup
+
+- `hmi_screen`: full-width BMW list screen (`hmiState`, state 50) with title, optional label and the module rows.
+- `hmi_options`: Options menu of that screen with three entries and a checkbox (actions 118 to 121).
+- `hmi_popup`: Yes/No confirmation window over the module list, page or list screen (actions 122 and 123; BACK answers No).
+- Each template has a capability bit (8, 16, 32), a host pointer after `hmi_page` and a structure with `struct_size`. Without
+  them a module keeps the content in its own list. The bits need the 0.9.1 flash XML, so install CFW 0.9.1 from USB.
+- The native demo shows the three templates and their list fallback. See [BMW page](develop/bmw-page.md).
+- The first open of an app entry repaints the module rows once the capabilities arrive, so rows that depend on them (such as
+  "Probar HMI BMW") appear without reopening the entry.
+- The focus that HmiMain sends to the app list while a BMW state or the popup opens no longer counts as a return to the list.
+
 ## 0.9.0 — manifest-only menu entries
 
 - Each app entry `R00`..`R15` is now only a flash manifest that loads `CFW.so`. Its XML lives on the HDD in

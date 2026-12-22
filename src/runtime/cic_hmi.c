@@ -38,6 +38,9 @@ static struct {
     FnParcelAt pat;
     int (*u32)(const void *, unsigned *);
     char *vt_wstr;
+    void *(*parcel_bool)(void *, unsigned char);
+    void (*parcel_dtor)(void *);
+    void (*set_prop)(void *, unsigned, unsigned, const void *);
 } H;
 
 /*
@@ -107,6 +110,11 @@ int cf_hmi_init(void *native_app)
     H.psize = (FnParcelSize)dlsym(self, "_ZNK3bmw6Parcel4sizeEv");
     H.pat = (FnParcelAt)dlsym(self, "_ZN3bmw6ParcelixEj");
     H.u32 = (int (*)(const void *, unsigned *))dlsym(self, "_ZNK3bmw6Parcel10readUInt32ERj"); /* opcional */
+    /* Opcionales: ocultar componentes (propiedad RHMI 3, probado en coche por AAPlugin). */
+    H.parcel_bool = (void *(*)(void *, unsigned char))dlsym(self, "_ZN3bmw6ParcelC1Eb");
+    H.parcel_dtor = (void (*)(void *))dlsym(self, "_ZN3bmw6ParcelD1Ev");
+    H.set_prop = (void (*)(void *, unsigned, unsigned, const void *))dlsym(self,
+        "_ZN3bmw9PluginApp11setPropertyEjjRKNS_6ParcelE");
     H.vt_wstr = (char *)dlsym(self, "_ZTVN3bmw7Variant15ObjectContainerINS_11BasicStringItEEEE");
     if (!H.nw || !H.map_ctor || !H.map_idx || !H.map_clear || !H.wstr || !H.wstr_dtor ||
         !H.table_ctor || !H.upd_table || !H.upd_wstr || !H.trigger || !H.psize ||
@@ -153,6 +161,17 @@ int cf_hmi_set_bool(unsigned model, int value)
     if (!H.ready || !H.upd_bool)
         return -1;
     H.upd_bool(H.app, model, value != 0);
+    return 0;
+}
+
+int cf_hmi_set_visible(unsigned component, int visible)
+{
+    unsigned parcel[16]; /* bmw::Parcel ~20 B */
+    if (!H.ready || !H.parcel_bool || !H.parcel_dtor || !H.set_prop)
+        return -1;
+    H.parcel_bool(parcel, visible != 0);
+    H.set_prop(H.app, component, 3u, parcel);
+    H.parcel_dtor(parcel);
     return 0;
 }
 

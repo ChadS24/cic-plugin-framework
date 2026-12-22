@@ -13,7 +13,14 @@
       <raAction id="115" />
       <raAction id="116" />
       <raAction id="117" />
+      <raAction id="118" />
+      <raAction id="119" />
+      <raAction id="120" />
+      <raAction id="121" />
+      <raAction id="122" />
+      <raAction id="123" />
       <hmiAction id="31" target="30" />
+      <hmiAction id="51" target="50" />
     </actions>
     <models>
       <raDataModel id="102" />
@@ -43,6 +50,17 @@
       <imageIdModel id="158" imageId="56992" preinst="TRUE" />
       <imageIdModel id="159" imageId="57350" preinst="TRUE" />
       <imageIdModel id="160" imageId="56991" preinst="TRUE" />
+      <raDataModel id="161" />
+      <raDataModel id="162" />
+      <raDataModel id="163" />
+      <raDataModel id="164" />
+      <raDataModel id="165" />
+      <raDataModel id="166" />
+      <raDataModel id="167" />
+      <raDataModel id="168" />
+      <raDataModel id="169" />
+      <raDataModel id="170" />
+      <raBoolModel id="171" value="FALSE" />
     </models>
     <hmiStates>
       <hmiState id="10" text="Apps">
@@ -69,11 +87,32 @@
           <button id="40" model="160" tooltipModel="156" action="117" />
         </toolbarComponents>
       </toolbarHmiState>
+      <hmiState id="50" textModel="161">
+        <components>
+          <label id="53" model="162" />
+          <list id="54" model="103" action="111" />
+        </components>
+        <optionComponents>
+          <button id="55" model="163" action="118" />
+          <button id="56" model="164" action="119" />
+          <button id="57" model="165" action="120" />
+          <checkbox id="58" model="171" textModel="166" action="121" />
+        </optionComponents>
+      </hmiState>
+      <popupHmiState id="60" textModel="167">
+        <components>
+          <label id="63" model="168" />
+          <button id="64" model="169" action="122" />
+          <button id="65" model="170" action="123" />
+        </components>
+      </popupHmiState>
     </hmiStates>
     <events>
       <actionEvent id="23" action="21" />
       <actionEvent id="24" action="22" />
       <actionEvent id="32" action="31" />
+      <actionEvent id="52" action="51" />
+      <popupEvent id="62" target="60" />
     </events>
   </pluginApp>
 </pluginApps>

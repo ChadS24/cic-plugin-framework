@@ -95,6 +95,42 @@ typedef struct CicFwHmiPageV1 {
     uint32_t checked;
 } CicFwHmiPageV1;
 
+/* CFW 0.9.1 templates (docs/develop/bmw-page.md). Each one has its own capability
+ * bit and host pointer; set struct_size to sizeof the struct. Same calling rules as
+ * hmi_page: HMI select/action callbacks only, borrowed UTF-8, 0 sent, -1 unavailable. */
+#define CICFW_HOST_CAP_HMI_SCREEN  8u
+#define CICFW_HOST_CAP_HMI_OPTIONS 16u
+#define CICFW_HOST_CAP_HMI_POPUP   32u
+#define CICFW_HMI_OPTION1   118u
+#define CICFW_HMI_OPTION2   119u
+#define CICFW_HMI_OPTION3   120u
+#define CICFW_HMI_CHECK     121u
+#define CICFW_HMI_POPUP_YES 122u
+#define CICFW_HMI_POPUP_NO  123u /* also sent when the popup is dismissed with BACK */
+
+/* Full-width BMW list screen: title, optional label (NULL hides it) and the
+ * module's rows from rows()/select(). NULL returns to the module list. */
+typedef struct CicFwHmiScreenV1 {
+    uint32_t struct_size;
+    const char *title, *label;
+} CicFwHmiScreenV1;
+
+/* Options menu of the list screen (OPTION key). NULL entries are hidden. The module
+ * keeps `checked` itself, like the page radio option. */
+typedef struct CicFwHmiOptionsV1 {
+    uint32_t struct_size;
+    const char *entry[3];
+    const char *check;
+    uint32_t checked;
+} CicFwHmiOptionsV1;
+
+/* Confirmation popup over the module list, page or screen. `no` NULL hides the second
+ * button. The runtime closes it after an answer; NULL closes it without one. */
+typedef struct CicFwHmiPopupV1 {
+    uint32_t struct_size;
+    const char *title, *text, *yes, *no;
+} CicFwHmiPopupV1;
+
 typedef struct CicFwHostV1 {
     uint32_t abi_major;
     uint32_t struct_size;
@@ -126,6 +162,10 @@ typedef struct CicFwHostV1 {
     /* 0.8.5 experimental, check struct_size and pointer. HMI select/action
      * only. Show/update, or NULL to return. 0 submitted, -1 unavailable. */
     int (*hmi_page)(void *ctx, const CicFwHmiPageV1 *page);
+    /* 0.9.1, additive: check struct_size, pointer and the matching capability. */
+    int (*hmi_screen)(void *ctx, const CicFwHmiScreenV1 *screen);
+    int (*hmi_options)(void *ctx, const CicFwHmiOptionsV1 *options);
+    int (*hmi_popup)(void *ctx, const CicFwHmiPopupV1 *popup);
 } CicFwHostV1;
 
 /*
