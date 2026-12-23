@@ -4,7 +4,7 @@ The version text is `CF_VERSION_TEXT` in [runtime.c](../src/runtime/runtime.c). 
 `plugin.ini` (`min_framework`) is compared with `CF_FRAMEWORK_ABI`. Both are independent from the major ABIs of the
 [runtime](../include/cicfw/runtime.h) and the [module](../include/cicfw/module.h) contracts, which are still V1.
 
-## Unreleased
+## 0.9.6 — renderer launch and plugin.ini
 
 - SDK template: the native adapter starts the renderer with `spawn()` on the CIC. `fork()` fails in a multithreaded
   process on QNX 6.3, and HmiMain is one, so the renderer never started. The renderer gets its transport as descriptor 3.
