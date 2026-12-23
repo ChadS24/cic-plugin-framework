@@ -183,7 +183,7 @@ static void test_attach_failure(void)
 static void test_dispatch(void)
 {
     CicFwLoader l;
-    int parcel;
+    int parcel = 0;
     reset(); fresh(&l);
     /* antes de cargar: ignorado, sin tocar HDD */
     CHECK(cicfw_loader_dispatch(&l, CICFW_EV_ACTION, 110, &parcel) == 0);

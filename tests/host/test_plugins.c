@@ -261,6 +261,8 @@ static void test_utf8(void)
     CHECK(cf_utf8_to_utf16("\xc2\xab V", w, 8) == 3 && w[0] == 0xab && w[2] == 'V');
     CHECK(cf_utf8_to_utf16("\xe2\x82\xac", w, 8) == 1 && w[0] == 0x20ac);
     CHECK(cf_utf8_to_utf16("\xff" "a", w, 8) == 2 && w[0] == '?');
+    /* outside the BMP: one '?' for the four bytes, not four */
+    CHECK(cf_utf8_to_utf16("\xf0\x9f\x98\x80" "a", w, 8) == 2 && w[0] == '?' && w[1] == 'a');
     CHECK(cf_utf8_to_utf16("abcdefghij", w, 4) == 3 && w[3] == 0);
     CHECK(cf_hmi_init((void *)1) != 0); /* sin HmiMain: no listo */
 }

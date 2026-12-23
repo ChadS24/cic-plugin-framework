@@ -102,6 +102,7 @@ struct Inst {
     Tramp tramps[CF_ACTION_COUNT + CF_DATA_COUNT];
     Runnable runnable;
     unsigned bg_tries;
+    volatile int dead;             /* cf_destroy ran: app is gone, threads and runnables stop */
 };
 
 #define CF_MAX_INST 32u
@@ -169,6 +170,7 @@ static void bg_dtor(void *) {}
 static void bg_run(void *self)
 {
     Inst *in = static_cast<Runnable *>(self)->owner;
+    if (in->dead) return;
     CicFwStatus rc = cicfw_loader_attach(&in->loader, CF_RUNTIME_PATH);
     if (rc == CICFW_OK) input_capabilities(in);
     if (rc == CICFW_UNAVAILABLE && in->loader.state == CICFW_LOADER_EMPTY &&
@@ -185,7 +187,7 @@ static void *bg_thread(void *arg)
     t.tv_sec = CF_BG_FIRST_MS / 1000u;
     t.tv_nsec = 0;
     nanosleep(&t, 0); /* the HMI adapter is started by now */
-    if (in->loader.state == CICFW_LOADER_EMPTY)
+    if (!in->dead && in->loader.state == CICFW_LOADER_EMPTY)
         g_post(in->app, &in->runnable, 0);
     return 0;
 }
@@ -337,7 +339,7 @@ static void dlog(const char *what, const char *name)
 static int menu_load(Inst *in)
 {
     int run;
-    if (in->menu_loaded) return 1;
+    if (in->menu_loaded || in->dead) return 1;
     if (access(in->xml, 0) != 0) return 0;
     pthread_mutex_lock(&g_menu_mtx);
     run = !in->menu_loaded;
@@ -396,9 +398,9 @@ static void *menu_thread(void *arg)
     t.tv_sec = CF_XML_POLL_MS / 1000u;
     t.tv_nsec = (CF_XML_POLL_MS % 1000u) * 1000000L;
     unsigned waited = 0;
-    for (i = 0; !in->menu_loaded; ) {
+    for (i = 0; !in->menu_loaded && !in->dead; ) {
         nanosleep(&t, 0);
-        if (in->menu_loaded) break; /* loaded while sleeping */
+        if (in->menu_loaded || in->dead) break; /* loaded or destroyed while sleeping */
         if (!in->hmi_ready) continue;
         if (in->menu_posted) {
             if (++waited < 15u) continue; /* a post that never ran: try again */
@@ -432,9 +434,14 @@ static int defer_install(Inst *in, const char *name)
 {
     static const char dir[] = CF_ENTRY_XML_DIR;
     unsigned long *orig = *reinterpret_cast<unsigned long **>(in->app);
-    unsigned i, n;
+    unsigned i, n, slots = 0;
     pthread_t tid;
     if (!orig || !orig[2] || !orig[4]) return 0;
+    /* The copy must hold the whole primary vtable: without its end inside CF_VT_WORDS a
+     * virtual call past the copy would read this Inst. Keep the native start instead. */
+    for (i = 6; i < CF_VT_WORDS - 2 && !slots; ++i)
+        if (orig[i] == (unsigned long)(-4L)) slots = i;
+    if (!slots) return 0;
     {   /* entries installed before 0.9 keep their XML in flash next to the manifest */
         static const char ro[] = "/usr/Hmi/data/ro/Plugins/";
         char flash[96];
@@ -558,6 +565,7 @@ extern "C" void cf_destroy(void *app)
         return;
     Inst *in = inst_of(app);
     if (in) {
+        in->dead = 1; /* before the app goes: bg_thread, menu_thread and their runnables check it */
         cicfw_loader_shutdown(&in->loader);
         for (i = 0; i < CF_MAX_INST; ++i)
             if (g_insts[i] == in)

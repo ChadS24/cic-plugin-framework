@@ -52,6 +52,8 @@ class InstallerTests(unittest.TestCase):
         (bin_ / 'mount').write_text('#!/bin/sh\necho "mount $*" >> "%s"\n' % (t / 'mount.log').as_posix())
         (bin_ / 'df').write_text('#!/bin/sh\necho "Filesystem 1K-blocks Used Available Use% Mounted"\n'
                                  'echo "/dev/fs0p3 65024 63973 ${DF_FREE:-1050} 99%% /mnt/EFS_RO"\n')
+        for stub in bin_.iterdir():
+            stub.chmod(0o755)  # POSIX hosts only run executable stubs
         script = (ROOT / 'packaging/installer/copie_scr.plain.sh').read_text(encoding='utf-8')
         script = script.replace('USB=/fs/usb0', 'USB="%s"' % self.usb.as_posix())
         script = script.replace('DIR=/mnt/hbdebug/cicfw', 'DIR="%s"' % self.hdd.as_posix())
@@ -274,6 +276,28 @@ class InstallerTests(unittest.TestCase):
         rc, log = self.run_installer()
         self.assertIn('SLOT_REMOVED R00', log)
         self.assertFalse((plug / 'R00').exists())
+
+    def test_slots_read_plugin_ini_like_the_runtime(self):
+        # Blanks around '=', a comment and CRLF: accepted by plugin_ini.c, so also here.
+        self.slot_payload()
+        app = self.hdd / 'apps/spaced'
+        (app / '1.0').mkdir(parents=True)
+        (app / 'active').write_bytes(b'1.0\n')
+        (app / '1.0/plugin.ini').write_bytes(
+            b'[plugin]\r\n  id = spaced ; the id\r\nname = Spaced App \r\nversion = 1.0\r\n'
+            b'menu = Navigation\r\n')
+        rc, log = self.run_installer()
+        self.assertEqual(rc, 0, log)
+        self.assertNotIn('SLOT_SKIP_BAD_INI', log)
+        self.assertEqual((self.hdd / 'entries/R00.xml').read_bytes(),
+                         b'<p applicationType="Navigation" text="Spaced App"/>')
+        self.assertEqual((self.hdd / 'routes.ini').read_bytes(), b'R00=spaced\n')
+        update = self.usb / 'plugins/spaced'
+        update.mkdir(parents=True)
+        (update / 'plugin.ini').write_bytes(b'[plugin]\nid = spaced\nname = Spaced App\nversion = 1.1\n')
+        self.use_worker()
+        rc, log = self.run_installer()
+        self.assertIn('APP_UPDATED spaced 1.0 -> 1.1', log)
 
     def test_stale_empty_r02_without_shell_rmdir(self):
         for name in ('bmw-diagnostics', 'n57-monitor'):

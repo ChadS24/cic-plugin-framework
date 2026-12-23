@@ -12,6 +12,9 @@
 #include <sys/types.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#ifdef __QNXNTO__
+#include <spawn.h>
+#endif
 #define QUEUE_SIZE 128
 struct State {
     const CicFwHostV1 *host;
@@ -35,6 +38,39 @@ static void terminate_child(pid_t pid)
     }
     kill(pid, SIGKILL);
     while (waitpid(pid, &status, 0) < 0 && errno == EINTR) {}
+}
+/* Starts the renderer with `channel` as its transport; returns its PID or -1.
+ * HmiMain is multithreaded and QNX 6.3 fork() then fails with ENOSYS, so the CIC
+ * build uses spawn(): the child gets /dev/null as 0..2 and the transport as 3. */
+static pid_t launch_renderer(const char *dir, int channel)
+{
+    char executable[1200], number[32], parent[32];
+    pid_t pid;
+    snprintf(executable, sizeof executable, "%s/renderer", dir);
+    snprintf(parent, sizeof parent, "%ld", (long)getpid());
+#ifdef __QNXNTO__
+    {
+        char *argv[5];
+        int map[4], null = open("/dev/null", O_RDWR);
+        if (null < 0) return -1;
+        map[0] = map[1] = map[2] = null; map[3] = channel;
+        argv[0] = executable; argv[1] = "3"; argv[2] = parent; argv[3] = (char *)dir; argv[4] = 0;
+        pid = spawn(executable, 4, map, 0, argv, 0);
+        close(null);
+    }
+#else
+    snprintf(number, sizeof number, "%d", channel);
+    pid = fork();
+    if (pid == 0) {
+        long limit = sysconf(_SC_OPEN_MAX); int i;
+        if (limit < 0) limit = 1024;
+        for (i = 3; i < limit; ++i) if (i != channel) close(i);
+        execl(executable, executable, number, parent, dir, (char *)0);
+        _exit(127);
+    }
+#endif
+    (void)number;
+    return pid;
 }
 static void worker_error(struct State *state, const char *text)
 {
@@ -61,19 +97,8 @@ static void *worker(void *unused)
         if (launch && pid <= 0) {
             int pair[2];
             if (socketpair(AF_UNIX, SOCK_DGRAM, 0, pair) == 0) {
-                char executable[1200], channel[32], parent[32];
-                snprintf(executable, sizeof executable, "%s/renderer", state->dir);
-                snprintf(channel, sizeof channel, "%d", pair[1]);
-                snprintf(parent, sizeof parent, "%ld", (long)getpid());
                 fcntl(pair[0], F_SETFD, FD_CLOEXEC);
-                pid = fork();
-                if (pid == 0) {
-                    long limit = sysconf(_SC_OPEN_MAX); int i;
-                    if (limit < 0) limit = 1024;
-                    for (i = 3; i < limit; ++i) if (i != pair[1]) close(i);
-                    execl(executable, executable, channel, parent, state->dir, (char *)0);
-                    _exit(127);
-                }
+                pid = launch_renderer(state->dir, pair[1]);
                 close(pair[1]);
                 if (pid > 0) {
                     fd = pair[0]; fcntl(fd, F_SETFL, O_NONBLOCK);

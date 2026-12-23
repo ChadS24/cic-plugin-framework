@@ -308,6 +308,7 @@ update_apps() {
   HAVE=${HAVE%%[!A-Za-z0-9._-]*}
   IID=; IVER=; IMIN=0
   while IFS='=' read K VAL; do
+   ini_kv
    case "$K" in
     id) IID=${VAL%%[!a-z0-9-]*};;
     version) IVER=${VAL%%[!A-Za-z0-9._-]*};;

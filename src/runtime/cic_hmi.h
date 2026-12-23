@@ -36,7 +36,7 @@ int cf_hmi_parcel_bytes(const void *parcel, unsigned char *buf, unsigned cap);
 
 /*
  * Ejecuta fn una vez tras ms milisegundos mediante PluginApp::post(Runnable*, ms).
- * Hasta 4 temporizadores; -1 si fn ya está pendiente, no hay hueco o falta el símbolo.
+ * Hasta 6 temporizadores; -1 si fn ya está pendiente, no hay hueco o falta el símbolo.
  * Puede ejecutarse en otro hilo del framework: el llamante debe sincronizar.
  */
 int cf_hmi_post(void (*fn)(void), unsigned ms);

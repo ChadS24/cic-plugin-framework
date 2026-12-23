@@ -76,7 +76,7 @@ int cicfw_diag_allowed(const unsigned char *r, unsigned n)
 
 int cicfw_diag_clear_allowed(const unsigned char *r, unsigned n)
 {
-    if (!r || r[0] != 0x14) return 0;
+    if (!r || !n || r[0] != 0x14) return 0;
     if (n == 3) return r[1] == 0xff && (r[2] == 0x00 || r[2] == 0xff);
     if (n == 4) return r[1] == 0xff && r[2] == 0xff && r[3] == 0xff;
     return 0;
@@ -203,8 +203,11 @@ static int next_event(CicFwMoip *m, CicFwMoipEvent *ev, cicfw_u32 deadline)
 {
     Sock s = (Sock)m->sock;
     unsigned len;
-    int r = xfer(s, m->rx, 4, 0, deadline);
+    /* The caller's deadline applies to the first byte only: once a header has begun it is
+     * read whole, or the bytes already taken would leave the stream out of step. */
+    int r = xfer(s, m->rx, 1, 0, deadline);
     if (r <= 0) return r;
+    if (xfer(s, m->rx + 1, 3, 0, cicfw_clock_ms() + 1000u) != 1) return -1;
     len = (unsigned)m->rx[0] << 8 | m->rx[1];
     if (len < 4u) return -1;
     if (len > sizeof m->rx) {                   /* larger than any frame we use: read past it */
@@ -443,7 +446,7 @@ int cicfw_diag_query(CicFwMoip *m, unsigned target, const unsigned char *req, un
     cicfw_u32 deadline;
     unsigned guard;
     if (nrc) *nrc = 0;
-    if (!request_ok(req, n)) return -1;
+    if (!m || !reply || !request_ok(req, n)) return -1;
     if (m->sock < 0 && cicfw_moip_open_as(m, 0, m->tester ? m->tester : CICFW_DIAG_TESTER,
                                           cicfw_clock_ms() + 8000u)) return -1;
     if (cicfw_moip_send(m, target, m->tester, req, n, cicfw_clock_ms() + 1000u)) goto fail;

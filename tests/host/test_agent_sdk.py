@@ -55,6 +55,12 @@ class AgentSdkTests(unittest.TestCase):
                             ('min_framework=3','min_framework=3\nmenu=Garage')):
                 (project/'plugin.ini').write_text(original.replace(old,new))
                 with self.assertRaisesRegex(ValueError,'metadata'):self.sdk.validate_project(kit,project)
+            # Same dialect as the CIC parser: blanks and comments are fine, ':' and other key case are not.
+            (project/'plugin.ini').write_text(original.replace('id=demo','id = demo ; comment'))
+            self.assertEqual(self.sdk.validate_project(kit,project),'demo')
+            for old,new in (('id=demo','id: demo'),('id=demo','ID=demo')):
+                (project/'plugin.ini').write_text(original.replace(old,new))
+                with self.assertRaises((ValueError,self.sdk.configparser.Error)):self.sdk.validate_project(kit,project)
 
     def test_provenance_detects_source_change(self):
         with tempfile.TemporaryDirectory() as td:

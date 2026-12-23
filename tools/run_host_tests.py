@@ -37,7 +37,7 @@ def main() -> int:
     OUT.mkdir(parents=True, exist_ok=True)
     rc = 0
     for name, srcs in TESTS.items():
-        exe = OUT / (name + ".exe")
+        exe = OUT / (name + (".exe" if os.name == "nt" else ""))
         extra = ["-std=gnu99"] if name in ("test_gfx_qnx", "test_gfx_sdk") else []
         if name == "test_routes":
             extra = ["-DCF_ROUTES"]
