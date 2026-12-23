@@ -38,7 +38,7 @@ int spawnl(int mode, const char *path, const char *arg0, ...);
 #define CF_AUTO_MAX       2u      /* tantos seguidos -> autostart desactivado */
 #define CF_AUTO_STABLE_MS 120000u /* 2 min sin reinicio = arranque estable */
 #define CF_FRAMEWORK_ABI 4u /* 4: shared plugin logging and child capture */
-#define CF_VERSION_TEXT "CFW 0.9.2"
+#define CF_VERSION_TEXT "CFW 0.9.5"
 
 static const char *const kUsbRoots[] = { "/fs/usb0/plugins", "/fs/usb1/plugins" };
 /* Archivo vacío en la raíz del USB: no arrancar módulos native al encender. */
@@ -233,8 +233,16 @@ static void cam_poll(void)
         cf_cam_visibility(&g_cam, 0, now);
         cf_focus_set(&g_focus, 0);
     } else if (act == CF_CAM_SHOW) {
-        rlog("camera guard", "view gone: overlay back");
         g_entering = 0;
+        if (g_cam.reopen && !g_native_page) {
+            /* The page lost the focus to the view: open it again, or its keys never come back. */
+            rlog("camera guard", "view gone: overlay back, page opened again");
+            g_enter_ms = (unsigned long)now;
+            g_entering = 1;
+            g_menu.page = CF_PAGE_MODULE;
+            g_pending_event = CF_EVENT_TO_TERMINAL;
+        } else
+            rlog("camera guard", "view gone: overlay back");
         cf_mod_event(g_full, CICFW_MOD_EV_VISIBILITY, 1, 0);
         cf_cam_visibility(&g_cam, 1, now);
         cf_focus_set(&g_focus, 1);
@@ -1052,6 +1060,13 @@ static CicFwStatus rt_open(void *context)
         rt_unlock();
         return CICFW_OK;
     }
+    if (g_full >= 0 && !g_native_page && g_cam_state == 1 && cf_cam_keeps(&g_cam)) {
+        /* The view left HmiMain on our menu page: cam_poll brings the overlay back after it. */
+        cf_cam_page(&g_cam, 0);
+        rlog("open", "ignored: camera view");
+        rt_unlock();
+        return CICFW_OK;
+    }
     g_msg[0] = 0;
     if (g_full >= 0) {
         /* Vuelta desde la pantalla completa: seguir en la página del módulo. */
@@ -1138,6 +1153,7 @@ static int32_t rt_dispatch(void *context, uint32_t kind, uint32_t id, const void
         }
         if (kind == CICFW_EV_VISIBILITY && g_cam_state == 1) {
             long now = mono_ms();
+            cf_cam_page(&g_cam, id);
             /* A "visible" inside or right after a camera view is not the user's: cam_poll decides. */
             if (id && cf_cam_hold(&g_cam, now)) {
                 rt_unlock();

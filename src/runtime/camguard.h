@@ -21,9 +21,14 @@ enum { CF_CAM_NONE = 0, CF_CAM_HIDE = 1, CF_CAM_SHOW = 2 };
 
 typedef struct CfCam {
     const CfCamBuild *build;
-    int view, off, app_before, took;
+    int view, off, took;
+    int home;             /* application while the overlay is on screen, -1 not seen yet */
+    int app_before;       /* application just before the view: the focus loss may have changed it already */
+    int page;             /* the plugin's page has the focus: only from HmiMain's events */
+    int reopen;           /* with SHOW: the page must be opened again, or no key reaches the module */
+    int bounced;          /* this view came right after a reopening */
     int vis;              /* last overlay visibility seen: -1 unknown, 0 hidden, 1 visible */
-    long lost_ms, gone_ms;
+    long lost_ms, gone_ms, reopen_ms;
 } CfCam;
 
 typedef unsigned long (*CfCamRead)(unsigned long address);
@@ -38,8 +43,12 @@ void cf_cam_init(CfCam *cam, const CfCamBuild *build);
 int cf_cam_app(const CfCam *cam, CfCamRead read);
 /* Record the overlay visibility the module was told about. */
 void cf_cam_visibility(CfCam *cam, unsigned visible, long now);
+/* Record a focus event of the plugin's page, also one that is held back. */
+void cf_cam_page(CfCam *cam, unsigned focused);
 /* One poll tick (about 250 ms). HIDE: a view came up. SHOW: it is gone and AA-style resume applies. */
 int cf_cam_step(CfCam *cam, int app, long now);
+/* 1 when the plugin's menu page coming to the front is the view's doing, not the user leaving the overlay. */
+int cf_cam_keeps(const CfCam *cam);
 /* 1 while "visible" events must be held back: view on screen or 2 s after it. */
 int cf_cam_hold(const CfCam *cam, long now);
 

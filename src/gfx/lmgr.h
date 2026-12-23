@@ -15,8 +15,10 @@ typedef struct {
     void (*unmap)(void *, int);
     int (*update)(void *, int);
     int (*show)(void *, int);
-    /* Optional: push only rectangle x,y,w,h of every mapped buffer. NULL = update. */
-    int (*update_rect)(void *, int, int, int, int, int);
+    /* Optional: bring rectangle x,y,w,h (source rows stride apart) to every mapped
+     * buffer itself, sending only what changed and the whole image to new buffers.
+     * 1 something sent, 0 nothing changed, -1 error. NULL = cf_gfx_blit_rect. */
+    int (*push)(void *, const unsigned char *, unsigned, int, int, int, int);
 } CfLmgrOps;
 typedef struct {
     const CfLmgrOps *ops;

@@ -81,12 +81,13 @@ require 32-bit SH4 pointers and correct vaddr/flags offsets.
 
 `_gf_get_format` VA 0xce80: driver 0x20000005 -> GF BGRA8888 **0x1420**;
 driver 0x10000003 -> GF RGB565 LE **0x1310**. Those targets are accepted; other
-formats are discarded. Its `vaddr` is not written to nor is a supposed CPU
-flag interpreted: the observed surface returned `flags=0x1028079`, without the bit previously required.
-Each target has a BGRA8888 staging image in its own memory, wrapped by means of
+formats are discarded. The flags are not interpreted (`0x1028079` observed).
+The provider keeps a cached copy of the image shown and sends only the runs that differ. On the first
+frame it times CPU writes to `vaddr` (BGRA8888 only, checked by reading back, in the byte order GF
+stores two known pixels) against the GF blit and
+keeps the faster one; without a usable `vaddr` it always uses GF. For that blit, each target has a BGRA8888 staging image in its own memory, wrapped by means of
 `gf_surface_attach` and transferred with `gf_context_set_surface`, `gf_draw_begin`,
-`gf_draw_blit2`, `gf_draw_flush` and `gf_draw_end`. GF manages access to the target
-and the format conversion; its mapping is not presumed to be CPU-writable.
+`gf_draw_blit2`, `gf_draw_flush` and `gf_draw_end`, and GF does the format conversion.
 SID, format and dimensions are validated; the core requires the exact screen size.
 The context, source surface and own memory are released when the target is removed.
 Additional cost: one BGRA8888 image per known buffer (up to four).

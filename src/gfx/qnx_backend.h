@@ -10,8 +10,13 @@ typedef struct {
     int widths[CF_GFX_MAX_BUFFERS + 1], heights[CF_GFX_MAX_BUFFERS + 1];
     int sid[CF_GFX_MAX_BUFFERS + 1];
     unsigned char *dvaddr[CF_GFX_MAX_BUFFERS + 1];
-    unsigned dstride[CF_GFX_MAX_BUFFERS + 1];
-    /* One staging image shared by every VFB source: written once per change. */
+    unsigned dstride[CF_GFX_MAX_BUFFERS + 1], dformat[CF_GFX_MAX_BUFFERS + 1];
+    unsigned char fresh[CF_GFX_MAX_BUFFERS + 1]; /* has none of the earlier frames */
+    int direct;            /* 0 not measured, 1 CPU writes to the VFB, -1 GF blit from master */
+    /* Byte k of a VFB pixel is byte order[k] of our BGRA pixel, or fixed[k] if order[k] is 4. */
+    unsigned char order[4], fixed[4];
+    unsigned char *shadow; /* cached copy of what every non-fresh VFB shows */
+    /* One staging image shared by every VFB source, for the GF blit. */
     unsigned char *master;
     int master_w, master_h;
     const char *owner_path;

@@ -46,6 +46,8 @@ def main() -> int:
         libs = ["-lws2_32"] if os.name == "nt" and name in ("test_moip_diag", "moipq") else []
         if name in ("test_moip_diag", "moipq"):
             extra = ["-std=gnu99"] if os.name != "nt" else []
+        if name == "test_gfx_qnx" and os.name == "nt":
+            libs = ["-static"]  # clock_gettime: no winpthread DLL in PATH
         cmd = ["gcc", *FLAGS, *extra, *[str(ROOT / s) for s in srcs], "-o", str(exe), *libs]
         if subprocess.call(cmd) != 0:
             print(f"BUILD FAIL {name}")

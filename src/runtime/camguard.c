@@ -6,6 +6,7 @@
 #define LOSS_WINDOW_MS 3000L
 #define HOLD_MS        2000L
 #define GONE_TICKS     2
+#define APP_MAIN_MENU  15
 
 /* profile, application manager, vtable pointer. Same table as the AA plugin's camera guard. */
 static const CfCamBuild kBuilds[] = {
@@ -26,6 +27,7 @@ static const CfCamBuild kBuilds[] = {
     {"B1009-500-1023AJ (Build 100)", 0x08ffc040UL, 0x08f1a264UL},
     {"B1009-500-1023B (Build 103)", 0x08ffb2b0UL, 0x08f19574UL},
     {"B1107-501-1123I (Build 23)", 0x092e0850UL, 0x091e0a78UL},
+    {"B1107-501-1123O (Build 38)", 0x092e14ecUL, 0x091e170cUL},
     {"B1107-501-1123B (F10 1107)", 0x092defa8UL, 0x091df1d4UL},
     {"B1107-501-1123Q (F10 Rev 71363)", 0x092e18f8UL, 0x091e1adcUL},
     {"B1003-500-0947B (Build 51)", 0x08dc6f08UL, 0x08d005bcUL}
@@ -56,9 +58,10 @@ void cf_cam_init(CfCam *cam, const CfCamBuild *build)
 {
     cam->build = build;
     cam->view = cam->off = cam->took = 0;
-    cam->app_before = -1;
+    cam->page = cam->reopen = cam->bounced = 0;
+    cam->home = cam->app_before = -1;
     cam->vis = -1;
-    cam->lost_ms = cam->gone_ms = 0;
+    cam->lost_ms = cam->gone_ms = cam->reopen_ms = 0;
 }
 
 int cf_cam_app(const CfCam *cam, CfCamRead read)
@@ -75,6 +78,28 @@ void cf_cam_visibility(CfCam *cam, unsigned visible, long now)
         cam->lost_ms = now ? now : 1L;
 }
 
+void cf_cam_page(CfCam *cam, unsigned focused)
+{
+    cam->page = focused != 0;
+}
+
+int cf_cam_keeps(const CfCam *cam)
+{
+    return cam->view && cam->took;
+}
+
+/* The view is gone and the overlay was its: is the user still where the overlay belongs? */
+static int back_home(const CfCam *cam, int app)
+{
+    if (app < 0 || cam->home < 0 || app == cam->home)
+        return 1;
+    /* The view's focus loss had already moved HmiMain here, so this is no sign of the user leaving. */
+    if (app != cam->app_before)
+        return 0;
+    /* Main menu again after a view that came right back over the reopened page: it was the MENU key. */
+    return !(cam->bounced && app == APP_MAIN_MENU);
+}
+
 int cf_cam_step(CfCam *cam, int app, long now)
 {
     int view = app >= VIEW_LOW && app <= VIEW_HIGH;
@@ -84,26 +109,34 @@ int cf_cam_step(CfCam *cam, int app, long now)
             return CF_CAM_NONE;
         cam->view = 1;
         cam->gone_ms = 0;
-        /* The overlay was up, or its focus loss came just before (reverse gear: ~1.3 s). */
-        cam->took = cam->vis == 1 || (cam->vis == 0 && cam->lost_ms && now - cam->lost_ms < LOSS_WINDOW_MS);
+        cam->bounced = cam->reopen_ms && now - cam->reopen_ms < LOSS_WINDOW_MS;
+        cam->reopen_ms = 0;
+        /* The overlay was up or just starting, or its focus loss came just before (reverse gear: ~1.3 s). */
+        cam->took = cam->vis != 0 || (cam->lost_ms && now - cam->lost_ms < LOSS_WINDOW_MS);
         return CF_CAM_HIDE;
     }
     if (!cam->view) {
-        if (app >= 0)
+        if (app >= 0) {
             cam->app_before = app;
+            if (cam->home < 0 && cam->vis == 1)
+                cam->home = app;
+        }
         return CF_CAM_NONE;
     }
-    /* Another application in front after the view: the user left, the overlay stays hidden. */
-    if (cam->took && cam->app_before >= 0 && app >= 0 && app != cam->app_before)
-        cam->took = 0;
     if (++cam->off < GONE_TICKS)
         return CF_CAM_NONE;
     cam->view = cam->off = 0;
     cam->gone_ms = now ? now : 1L;
-    if (cam->took) {
+    /* Another application in front after the view: the user left, the overlay stays hidden. */
+    if (cam->took && back_home(cam, app)) {
         cam->took = 0;
+        /* A page opened under the view never comes to the front by itself (car, AA 2026-12-22). */
+        cam->reopen = !cam->page || cam->home < 0;
+        if (cam->reopen)
+            cam->reopen_ms = cam->gone_ms;
         return CF_CAM_SHOW;
     }
+    cam->took = 0;
     return CF_CAM_NONE;
 }
 

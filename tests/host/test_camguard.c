@@ -25,7 +25,7 @@ int main(void)
     long t = 1000L;
     unsigned i;
     /* rows are unique per (appmgr, vptr) pair that the symbol check can tell apart */
-    assert(cf_cam_row_count() >= 20 && cf_cam_row(0) && !cf_cam_row(cf_cam_row_count()));
+    assert(cf_cam_row_count() >= 21 && cf_cam_row(0) && !cf_cam_row(cf_cam_row_count()));
     g_vptr = 0x091e1320UL; g_app = 5;
     b = cf_cam_match(0x091e1320UL - 8UL, rd);
     assert(b && b->appmgr == 0x092e1100UL);
@@ -87,6 +87,38 @@ int main(void)
     run(&c, 12, &t);
     assert(run(&c, -1, &t) == CF_CAM_NONE);
     assert(run(&c, 12, &t) == CF_CAM_NONE && c.view && c.off == 0);
+
+    /* PDC on the E9x: the focus loss puts the main menu (15) in front before the view. */
+    #define PDC_START() do { cf_cam_init(&c, b); cf_cam_visibility(&c, 1, t); cf_cam_page(&c, 1); run(&c, 9, &t); \
+        cf_cam_visibility(&c, 0, t); cf_cam_page(&c, 0); run(&c, 15, &t); \
+        assert(run(&c, 11, &t) == CF_CAM_HIDE && c.took == 1 && cf_cam_keeps(&c)); } while (0)
+    PDC_START();                                                   /* back on the plugin's application */
+    run(&c, 9, &t);
+    assert(run(&c, 9, &t) == CF_CAM_SHOW && c.reopen == 1 && !cf_cam_keeps(&c));
+    PDC_START();                                                   /* left on the menu by the view */
+    run(&c, 15, &t);
+    assert(run(&c, 15, &t) == CF_CAM_SHOW && c.reopen == 1);
+    cf_cam_visibility(&c, 1, t);                                   /* the view comes right back: MENU was the user's */
+    assert(run(&c, 11, &t) == CF_CAM_HIDE && c.bounced == 1);
+    run(&c, 15, &t);
+    assert(run(&c, 15, &t) == CF_CAM_NONE && !c.took);
+    PDC_START();                                                   /* the menu for one tick, then home */
+    run(&c, 15, &t);
+    assert(run(&c, 9, &t) == CF_CAM_SHOW);
+    PDC_START();                                                   /* radio chosen during the view */
+    run(&c, 6, &t);
+    assert(run(&c, 6, &t) == CF_CAM_NONE && !c.took);
+    PDC_START();                                                   /* the page got its focus back by itself */
+    cf_cam_page(&c, 1);
+    run(&c, 9, &t);
+    assert(run(&c, 9, &t) == CF_CAM_SHOW && c.reopen == 0);
+
+    /* Opened with the view already on screen: its page again after it, whatever is in front. */
+    cf_cam_init(&c, b);
+    cf_cam_page(&c, 1);
+    assert(run(&c, 11, &t) == CF_CAM_HIDE && c.took == 1);
+    run(&c, 15, &t);
+    assert(run(&c, 15, &t) == CF_CAM_SHOW && c.reopen == 1);
 
     puts("test_camguard OK");
     return 0;

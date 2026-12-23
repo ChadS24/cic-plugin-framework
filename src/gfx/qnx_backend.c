@@ -90,8 +90,6 @@ extern int gf_draw_begin(void *);
 extern void gf_draw_end(void *);
 extern int gf_draw_flush(void *);
 extern int gf_draw_blit2(void *, void *, void *, int, int, int, int, int, int);
-extern void gf_context_set_fgcolor(void *, unsigned);
-extern void gf_draw_rect(void *, int, int, int, int);
 #include <time.h>
 extern int lmgrComponentConnect(void);
 extern int lmgrComponentDisconnect(void);
@@ -169,117 +167,181 @@ static int get_(void *u, int c, int v[3])
     return rc;
 }
 
-#ifdef CF_GFXDIAG
-/* GFXDIAG (temporary, car white-background hunt). Only in libcicfw-gfx.so builds
- * with -DCF_GFXDIAG; never in the installer splash. Timed phases from the first
- * present, one per 10 s, logged to stderr:
- *  1 HWFILL : gf_draw_rect green on the VFB, no blit   -> tests GF hw draw path
- *  2 BLITBARS: staging = vertical bars R,G,B,W,K, blit2 -> tests attach+blit2
- *  3 CPUBARS: CPU writes horizontal bars R,G,B to VFB vaddr -> tests direct path
- *  4 normal (staging restored after phase 2). */
-#define GFXDIAG_PHASE_S 10
-static int diag_phase(void)
+/* Runs of equal pixels shorter than this are sent with their neighbours. */
+#define RUN_GAP 8
+#define PROBE_ROWS 128
+static unsigned clock_ms(void)
 {
-    static time_t t0;
-    static int last = -1;
-    int ph;
-    if (!t0) t0 = time(0);
-    ph = (int)((time(0) - t0) / GFXDIAG_PHASE_S) + 1;
-    if (ph > 4) ph = 4;
-    if (ph != last) { fprintf(stderr, "GFXDIAG phase %d\n", ph); last = ph; }
-    return ph;
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return (unsigned)t.tv_sec * 1000u + (unsigned)(t.tv_nsec / 1000000);
 }
-static void bars_v(unsigned char *p, int w, int h, unsigned stride)
+static unsigned *vfb_pixel(const CfQnxGfx *q, int i, int x, int y)
 {
-    static const unsigned c[5] = {0xFFFF0000u, 0xFF00FF00u, 0xFF0000FFu, 0xFFFFFFFFu, 0xFF000000u};
-    int x, y;
-    for (y = 0; y < h; ++y) {
-        unsigned *row = (unsigned *)(p + (size_t)y * stride);
-        for (x = 0; x < w; ++x) row[x] = c[x * 5 / w];
-    }
+    return (unsigned *)(q->dvaddr[i] + (size_t)y * q->dstride[i] + (size_t)x * 4u);
 }
-static void bars_h(unsigned char *p, int w, int h, unsigned stride)
+static unsigned *shadow_pixel(const CfQnxGfx *q, int x, int y)
 {
-    static const unsigned c[3] = {0xFFFF0000u, 0xFF00FF00u, 0xFF0000FFu};
-    int x, y;
-    for (y = 0; y < h; ++y) {
-        unsigned *row = (unsigned *)(p + (size_t)y * stride);
-        unsigned v = c[y * 3 / h];
-        for (x = 0; x < w; ++x) row[x] = v;
-    }
+    return (unsigned *)q->shadow + (size_t)y * (unsigned)q->master_w + x;
 }
-/* returns 1 if the diag phase handled the present */
-static int diag_present(CfQnxGfx *q)
+static unsigned to_vfb(const CfQnxGfx *q, unsigned v)
 {
-    static unsigned char *backup;
-    static int logged[4];
-    int ph = diag_phase(), i, rc;
-    if (ph == 2 && !backup && q->master) {
-        size_t n = (size_t)q->master_w * (unsigned)q->master_h * 4u;
-        backup = malloc(n);
-        if (backup) memcpy(backup, q->master, n);
-        bars_v(q->master, q->master_w, q->master_h, (unsigned)q->master_w * 4u);
-    }
-    if (ph >= 3 && backup) {
-        memcpy(q->master, backup, (size_t)q->master_w * (unsigned)q->master_h * 4u);
-        free(backup); backup = (unsigned char *)1; /* never again */
-    }
-    if (ph == 4) return 0;
-    for (i = 0; i <= CF_GFX_MAX_BUFFERS; ++i) if (q->handles[i]) {
-        if (ph == 3) {
-            if (q->dvaddr[i]) bars_h(q->dvaddr[i], q->widths[i], q->heights[i], q->dstride[i]);
-            rc = 0;
-        } else {
-            if (gf_draw_begin(q->contexts[i]) != 0) return 1;
-            if (ph == 1) {
-                gf_context_set_fgcolor(q->contexts[i], 0x0000FF00u);
-                gf_draw_rect(q->contexts[i], 0, 0, q->widths[i] - 1, q->heights[i] - 1);
-                rc = 0;
-            } else rc = gf_draw_blit2(q->contexts[i], q->sources[i], 0, 0, 0,
-                                     q->widths[i] - 1, q->heights[i] - 1, 0, 0);
-            if (rc == 0) rc = gf_draw_flush(q->contexts[i]);
-            gf_draw_end(q->contexts[i]);
+    unsigned k, out = 0;
+    for (k = 0; k < 4; ++k)
+        out |= (q->order[k] < 4 ? (v >> (q->order[k] * 8u)) & 255u : q->fixed[k]) << (k * 8u);
+    return out;
+}
+static void cpu_rect(CfQnxGfx *q, int i, int x, int y, int w, int h)
+{
+    int row, n;
+    int same = !memcmp(q->order, "\0\1\2\3", 4), turned = !memcmp(q->order, "\3\0\1\2", 4);
+    for (row = y; row < y + h; ++row) {
+        volatile unsigned *d = vfb_pixel(q, i, x, row);
+        const unsigned *s = shadow_pixel(q, x, row);
+        if (turned) {
+            for (n = w; n--; ++s) *d++ = *s << 8 | *s >> 24;
+            continue;
         }
-        if (!logged[ph - 1]) fprintf(stderr, "GFXDIAG phase %d sid=%d rc=%d vaddr=%p stride=%u\n",
-                                     ph, q->sid[i], rc, q->dvaddr[i], q->dstride[i]);
+        if (!same) {
+            unsigned last = *s, out = to_vfb(q, last);
+            for (n = w; n--; ++s) { if (*s != last) { last = *s; out = to_vfb(q, last); } *d++ = out; }
+            continue;
+        }
+        for (n = w; n >= 4; n -= 4, d += 4, s += 4) { d[0] = s[0]; d[1] = s[1]; d[2] = s[2]; d[3] = s[3]; }
+        while (n--) *d++ = *s++;
     }
-    logged[ph - 1] = 1;
-    return 1;
 }
-#else
-static int diag_present(CfQnxGfx *q) { (void)q; return 0; }
-#endif
-static int update_(void *u, int c)
+static int gf_rect(CfQnxGfx *q, int i, int x, int y, int w, int h)
+{
+    int rc;
+    if (gf_draw_begin(q->contexts[i]) != 0) return -1;
+    rc = gf_draw_blit2(q->contexts[i], q->sources[i], 0, x, y, x + w - 1, y + h - 1, x, y);
+    if (rc == 0) rc = gf_draw_flush(q->contexts[i]);
+    gf_draw_end(q->contexts[i]);
+    if (rc != 0) { fprintf(stderr, "GF blit/flush failed: %d\n", rc); return -1; }
+    return 0;
+}
+static void to_master(CfQnxGfx *q, int x, int y, int w, int h)
+{
+    int row;
+    for (row = y; row < y + h; ++row)
+        memcpy(q->master + ((size_t)row * (unsigned)q->master_w + (unsigned)x) * 4u,
+               shadow_pixel(q, x, row), (size_t)w * 4u);
+}
+/* The VFB may keep its bytes in another order than the format GF reports: written raw, a
+ * black background came out red in the car (2026-12-22). Let GF draw two known pixels
+ * and read what it stored. 0 learned, 1 not a byte order (GF only), -1 error. */
+static int learn_order(CfQnxGfx *q, int i)
+{
+    static const unsigned known[2] = {0xff112233u, 0xff445566u};
+    volatile unsigned *d = vfb_pixel(q, i, 0, 0);
+    unsigned *m = (unsigned *)q->master, got[2], k, c, t0;
+    if (q->master_w < 2) return 1;
+    d[0] = d[1] = 0x5a5a5a5au;
+    m[0] = known[0]; m[1] = known[1];
+    if (gf_rect(q, i, 0, 0, 2, 1) != 0) return -1;
+    t0 = clock_ms(); /* the flush may return before the blit ends */
+    do { got[0] = d[0]; got[1] = d[1]; }
+    while ((got[0] == 0x5a5a5a5au || got[1] == 0x5a5a5a5au) && clock_ms() - t0 < 200u);
+    for (k = 0; k < 4; ++k) {
+        unsigned v = (got[0] >> (k * 8u)) & 255u;
+        for (c = 0; c < 4; ++c) if (((known[0] >> (c * 8u)) & 255u) == v) break;
+        q->order[k] = (unsigned char)c; q->fixed[k] = (unsigned char)v;
+    }
+    fprintf(stderr, "overlay pixel: FF112233 stored as %08X, FF445566 as %08X\n", got[0], got[1]);
+    for (c = 0; c < 3; ++c) if (!memchr(q->order, (int)c, 4)) return 1;
+    return to_vfb(q, known[0]) == got[0] && to_vfb(q, known[1]) == got[1] ? 0 : 1;
+}
+/* Car 2026-12-22: staging + GF blit takes ~1 s per full frame (GF reads the uncached
+ * staging in software). CPU writes to the VFB showed the right colours in the car
+ * (2026-12-13). Time both on the first frame, before it is shown, and keep the faster. */
+static int choose_path(CfQnxGfx *q, int i)
+{
+    int rows = q->master_h / 2, y, x, ok = 1;
+    unsigned t0, cpu, gf;
+    q->direct = -1;
+    if (!q->dvaddr[i] || q->dformat[i] != 0x1420u || ((size_t)q->dvaddr[i] & 3u) ||
+        (q->dstride[i] & 3u) || q->dstride[i] < (unsigned)q->master_w * 4u || rows < 1) return 0;
+    if (rows > PROBE_ROWS) rows = PROBE_ROWS;
+    y = learn_order(q, i);
+    if (y) return y < 0 ? -1 : 0;
+    t0 = clock_ms();
+    cpu_rect(q, i, 0, 0, q->master_w, rows);
+    for (y = 0; y < rows; y += 16) for (x = 0; x < q->master_w; x += 64)
+        if (*(volatile unsigned *)vfb_pixel(q, i, x, y) != to_vfb(q, *shadow_pixel(q, x, y))) ok = 0;
+    cpu = clock_ms() - t0;
+    t0 = clock_ms();
+    to_master(q, 0, rows, q->master_w, rows);
+    if (gf_rect(q, i, 0, rows, q->master_w, rows) != 0) return -1;
+    gf = clock_ms() - t0;
+    if (ok && cpu <= gf) q->direct = 1;
+    fprintf(stderr, "overlay path: %s (%d rows: cpu=%u ms gf=%u ms readback=%s)\n",
+            q->direct == 1 ? "direct" : "GF blit", rows, cpu, gf, ok ? "ok" : "differs");
+    return 0;
+}
+static int send_rect(CfQnxGfx *q, int fresh, int x, int y, int w, int h)
+{
+    int i;
+    for (i = 0; i <= CF_GFX_MAX_BUFFERS; ++i) if (q->handles[i] && q->fresh[i] == fresh) break;
+    if (i > CF_GFX_MAX_BUFFERS) return 0;
+    if (q->direct != 1) to_master(q, x, y, w, h);
+    for (i = 0; i <= CF_GFX_MAX_BUFFERS; ++i) if (q->handles[i] && q->fresh[i] == fresh) {
+        if (q->direct == 1 && q->dvaddr[i] && q->dformat[i] == 0x1420u) cpu_rect(q, i, x, y, w, h);
+        else {
+            if (q->direct == 1) to_master(q, x, y, w, h);
+            if (gf_rect(q, i, x, y, w, h) != 0) return -1;
+        }
+    }
+    return 0;
+}
+/* Page changes and moving gauges repaint large areas that mostly keep their pixels:
+ * compare with the shadow and send only the runs that differ. */
+static int push_(void *u, const unsigned char *src, unsigned stride, int x, int y, int w, int h)
 {
     CfQnxGfx *q = u;
-    int i, rc;
-    if (diag_present(q)) return lmgrUpdateVfb(c);
-    for (i = 0; i <= CF_GFX_MAX_BUFFERS; ++i) if (q->handles[i]) {
-        if (gf_draw_begin(q->contexts[i]) != 0) return -1;
-        rc = gf_draw_blit2(q->contexts[i], q->sources[i], 0, 0, 0,
-                           q->widths[i] - 1, q->heights[i] - 1, 0, 0);
-        if (rc == 0) rc = gf_draw_flush(q->contexts[i]);
-        gf_draw_end(q->contexts[i]);
-        if (rc != 0) { fprintf(stderr, "GF blit/flush failed: %d\n", rc); return -1; }
+    int row, i, sent = 0, top = 0, left = 0, right = 0, rows = 0;
+    if (!q->shadow || ((size_t)src & 3u) || (stride & 3u) || x < 0 || y < 0 || w < 1 || h < 1 ||
+        x + w > q->master_w || y + h > q->master_h) return -1;
+    for (row = 0; row < h; ++row) {
+        const unsigned *s = (const unsigned *)(src + (size_t)row * stride);
+        unsigned *d = shadow_pixel(q, x, y + row);
+        int first = -1, last = -1, at;
+        for (at = 0; at < w; ++at) {
+            if (s[at] == d[at]) continue;
+            d[at] = s[at];
+            if (q->direct == 1 && first >= 0 && at - last > RUN_GAP) {
+                if (send_rect(q, 0, x + first, y + row, last - first + 1, 1) != 0) return -1;
+                first = -1;
+            }
+            if (first < 0) first = at;
+            last = at;
+        }
+        if (first >= 0) sent = 1;
+        if (q->direct == 1) {
+            if (first >= 0 && send_rect(q, 0, x + first, y + row, last - first + 1, 1) != 0) return -1;
+            continue;
+        }
+        /* Each GF call has a fixed cost: join the changed rows into bands. */
+        if (first >= 0) {
+            if (!rows) { top = row; left = first; right = last; }
+            if (first < left) left = first;
+            if (last > right) right = last;
+            rows = row - top + 1;
+        }
+        if (rows && (row == h - 1 || row - (top + rows) >= RUN_GAP)) {
+            if (send_rect(q, 0, x + left, y + top, right - left + 1, rows) != 0) return -1;
+            rows = 0;
+        }
     }
-    return lmgrUpdateVfb(c);
-}
-static int update_rect_(void *u, int c, int x, int y, int w, int h)
-{
-    CfQnxGfx *q = u;
-    int i, rc;
-    if (diag_present(q)) return lmgrUpdateVfb(c);
-    for (i = 0; i <= CF_GFX_MAX_BUFFERS; ++i) if (q->handles[i]) {
-        if (x + w > q->widths[i] || y + h > q->heights[i]) return -1;
-        if (gf_draw_begin(q->contexts[i]) != 0) return -1;
-        rc = gf_draw_blit2(q->contexts[i], q->sources[i], 0, x, y,
-                           x + w - 1, y + h - 1, x, y);
-        if (rc == 0) rc = gf_draw_flush(q->contexts[i]);
-        gf_draw_end(q->contexts[i]);
-        if (rc != 0) { fprintf(stderr, "GF rect blit/flush failed: %d\n", rc); return -1; }
+    for (i = 0; i <= CF_GFX_MAX_BUFFERS; ++i) if (q->handles[i] && q->fresh[i]) {
+        if (!q->direct && choose_path(q, i) != 0) return -1;
+        if (send_rect(q, 1, 0, 0, q->master_w, q->master_h) != 0) return -1;
+        for (i = 0; i <= CF_GFX_MAX_BUFFERS; ++i) q->fresh[i] = 0;
+        return 1;
     }
-    return lmgrUpdateVfb(c);
+    return sent;
 }
+static int update_(void *u, int c) { (void)u; return lmgrUpdateVfb(c); }
 static int show_(void *u, int c)
 {
     CfQnxGfx *q = u;
@@ -301,9 +363,8 @@ static int map_(void *user, int sid, CfGfxSurface *s)
     if (!gf_surface_get_info(handle, &info)) { gf_surface_free(handle); return -1; }
     fprintf(stderr, "VFB sid=%d %dx%d format=%x stride=%u flags=%x vaddr=%p\n",
             sid, info.width, info.height, info.format, info.stride, info.flags, info.vaddr);
-    /* GF owns the destination's mapping/format/coherency. Only wrap our own
-     * BGRA8888 staging memory and transfer through a GF drawing context, as the
-     * AA splash does. Destination vaddr and guessed CPU flags are never used. */
+    /* Our own BGRA8888 staging memory and a GF drawing context, as the AA splash
+     * does. push_ writes to the destination vaddr instead when that is faster. */
     if (info.format == 0x1420u || info.format == 0x1310u) s->format = CF_GFX_BGRA8888;
     else { gf_surface_free(handle); return 1; }
     if (info.sid != (unsigned)sid ||
@@ -316,9 +377,10 @@ static int map_(void *user, int sid, CfGfxSurface *s)
     bytes = (size_t)info.width * (unsigned)info.height * 4u;
     if (!q->master) {
         q->master = staging_alloc(bytes);
+        q->shadow = calloc(1, bytes);
         q->master_w = info.width; q->master_h = info.height;
     }
-    if (!q->master || q->master_w != info.width || q->master_h != info.height) {
+    if (!q->master || !q->shadow || q->master_w != info.width || q->master_h != info.height) {
         gf_surface_free(handle); return -1;
     }
     pixels = q->master;
@@ -331,6 +393,7 @@ static int map_(void *user, int sid, CfGfxSurface *s)
     }
     q->handles[i] = handle; q->sid[i] = sid;
     q->dvaddr[i] = info.vaddr; q->dstride[i] = info.stride;
+    q->dformat[i] = info.format; q->fresh[i] = 1;
     q->sources[i] = source; q->contexts[i] = context; q->pixels[i] = pixels;
     q->widths[i] = info.width; q->heights[i] = info.height;
     s->pixels = pixels; s->width = info.width; s->height = info.height;
@@ -347,12 +410,13 @@ static void unmap_(void *user, int sid)
         gf_surface_free(q->handles[i]); q->handles[i] = 0;
         q->pixels[i] = 0;
         for (i = 0; i <= CF_GFX_MAX_BUFFERS; ++i) if (q->handles[i]) return;
-        staging_free(q->master, q->master_w, q->master_h); q->master = 0; return;
+        staging_free(q->master, q->master_w, q->master_h); q->master = 0;
+        free(q->shadow); q->shadow = 0; q->direct = 0; return;
     }
 }
 const CfLmgrOps cf_qnx_lmgr_ops = {
     connect_, disconnect_, register_, unregister_, get_, map_, unmap_, update_, show_,
-    update_rect_
+    push_
 };
 int cf_qnx_gfx_init(CfQnxGfx *q, int *w, int *h)
 {
@@ -377,6 +441,7 @@ void cf_qnx_gfx_finish(CfQnxGfx *q)
         unmap_(q, q->sid[i]);
     }
     staging_free(q->master, q->master_w, q->master_h); q->master = 0;
+    free(q->shadow); q->shadow = 0;
     if (q->display) { gf_display_detach(q->display); q->display = 0; }
     if (q->dev) { gf_dev_detach(q->dev); q->dev = 0; }
 }

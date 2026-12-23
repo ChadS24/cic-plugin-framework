@@ -48,6 +48,7 @@ int cf_lmgr_present(CfLmgr *l, const unsigned char *p, size_t n)
 {
     int pass, i, before;
     if (!l->registered || !p || n != (size_t)l->width * (unsigned)l->height * 4u) return -1;
+    if (l->ops->push) return cf_lmgr_present_rect(l, p, (unsigned)l->width * 4u, 0, 0, l->width, l->height);
     for (pass = 0; pass <= CF_GFX_MAX_BUFFERS; ++pass) {
         before = l->count;
         for (i = 0; i < before; ++i)
@@ -80,16 +81,27 @@ int cf_lmgr_present_rect(CfLmgr *l, const unsigned char *p, unsigned stride,
     /* Before the first show the overlay has no content yet: callers send a full
      * frame first; a partial one would show stale memory around it. */
     if (!l->show_attempted && (x || y || w != l->width || h != l->height)) return -1;
+    if (l->ops->push) {
+        for (pass = 0; pass <= CF_GFX_MAX_BUFFERS; ++pass) {
+            int sent = l->ops->push(l->user, p, stride, x, y, w, h);
+            if (sent < 0) return -1;
+            if (!sent && l->show_attempted) return 0; /* the screen already shows this */
+            before = l->count;
+            if (l->ops->update(l->user, CF_GFX_CID) != 0 || collect(l) != 0) return -1;
+            if (before == l->count) {
+                if (l->show_attempted) return 0;
+                l->show_attempted = 1;
+                return l->ops->show(l->user, CF_GFX_CID);
+            }
+        }
+        return -1;
+    }
     for (i = 0; i < l->count; ++i)
         if (!shared_earlier(l, i) && cf_gfx_blit_rect(&l->surface[i], x, y, w, h, p, stride) != 0)
             return -1;
     for (pass = 0; pass <= CF_GFX_MAX_BUFFERS; ++pass) {
-        int rc;
         before = l->count;
-        rc = l->ops->update_rect && pass == 0
-            ? l->ops->update_rect(l->user, CF_GFX_CID, x, y, w, h)
-            : l->ops->update(l->user, CF_GFX_CID);
-        if (rc != 0 || collect(l) != 0) return -1;
+        if (l->ops->update(l->user, CF_GFX_CID) != 0 || collect(l) != 0) return -1;
         if (before == l->count) {
             if (l->show_attempted) return 0;
             l->show_attempted = 1;

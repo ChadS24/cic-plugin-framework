@@ -306,8 +306,6 @@ def main():
     gfx_objs=[]
     for name in ('sdk', 'qnx_backend', 'lmgr', 'pixels'):
         obj=b / ('sdk_' + name + '.o')
-        # CF_GFXDIAG (off): car diagnosis 2026-12-13 done, blit + CPU paths OK;
-        # add -DCF_GFXDIAG to rebuild the timed phases.
         t.run('ntosh-gcc-3.3.5', CFLAGS + ['-std=gnu99', '-D_QNX_SOURCE',
               '-c', ROOT / ('src/gfx/' + name + '.c'), '-o', obj])
         gfx_objs.append(obj)

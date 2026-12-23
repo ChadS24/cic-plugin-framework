@@ -4,7 +4,25 @@ The version text is `CF_VERSION_TEXT` in [runtime.c](../src/runtime/runtime.c). 
 `plugin.ini` (`min_framework`) is compared with `CF_FRAMEWORK_ABI`. Both are independent from the major ABIs of the
 [runtime](../include/cicfw/runtime.h) and the [module](../include/cicfw/module.h) contracts, which are still V1.
 
-## Unreleased
+## 0.9.5 — back after camera and PDC
+
+- An app comes back after the camera or PDC view also when the view moved the CIC to its main menu first. Its page is
+  opened again, so the iDrive reaches it. The app's own menu page in front after the view no longer closes it.
+- An app opened during the view is shown when the view ends.
+- MENU during the view: the page may come back once; if the view returns over it, the app stays hidden.
+- Camera/PDC guard on HmiMain B1107-501-1123O.
+
+## 0.9.4 — overlay colours
+
+- Direct writes keep the byte order that GF uses in the screen buffer, read back from two known pixels on the first frame.
+  In 0.9.3 a black background came out red. The app log states it as `overlay pixel:`.
+
+## 0.9.3 — faster overlay
+
+- Graphics provider: only the pixels that changed are sent to the screen, so a page change no longer sends the whole
+  background. The ABI does not change; apps get it without being rebuilt.
+- On the first frame the provider times CPU writes to the screen buffer against the GF blit and keeps the faster. The app
+  log states it as `overlay path:`.
 
 - Diagnosis SDK (`diag.h`): a session no longer ends because of a registry notice, a MOST error of one ECU or a reply over
   512 bytes, which is truncated. `cicfw_diag_collect` skips MOST errors. Rebuild the app to get it.
