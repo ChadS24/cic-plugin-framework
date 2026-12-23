@@ -111,6 +111,11 @@ static int tmpl(const char *in, const char *out, const char *menu, const char *t
         } else
             fputc(buf[i], f);
     }
+    /* A failed write in the middle may leave nothing for fclose to report. */
+    if (ferror(f)) {
+        fclose(f);
+        return 1;
+    }
     return fclose(f) == 0 ? 0 : 1;
 }
 
@@ -118,10 +123,10 @@ int main(int argc, char **argv)
 {
     if (argc == 7 && strcmp(argv[1], "tmpl") == 0) {
         int a;
-        for (a = 4; a < 7; ++a) { /* plugin.ini con CRLF */
+        for (a = 4; a < 7; ++a) { /* plugin.ini with CRLF or blanks before the line end */
             size_t n = strlen(argv[a]);
-            if (n && argv[a][n - 1] == '\r')
-                argv[a][n - 1] = 0;
+            while (n && (argv[a][n - 1] == '\r' || argv[a][n - 1] == ' ' || argv[a][n - 1] == '\t'))
+                argv[a][--n] = 0;
         }
         return tmpl(argv[2], argv[3], argv[4], argv[5], argv[6]);
     }

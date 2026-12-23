@@ -4,6 +4,23 @@ The version text is `CF_VERSION_TEXT` in [runtime.c](../src/runtime/runtime.c). 
 `plugin.ini` (`min_framework`) is compared with `CF_FRAMEWORK_ABI`. Both are independent from the major ABIs of the
 [runtime](../include/cicfw/runtime.h) and the [module](../include/cicfw/module.h) contracts, which are still V1.
 
+## Unreleased
+
+- SDK template: the native adapter starts the renderer with `spawn()` on the CIC. `fork()` fails in a multithreaded
+  process on QNX 6.3, and HmiMain is one, so the renderer never started. The renderer gets its transport as descriptor 3.
+  Regenerate the SDK and rebuild apps made from the template.
+- `plugin.ini` is read the same way everywhere: blanks around `=`, a `;` or `#` comment and CRLF are accepted by the
+  installer and the menu-entry scripts, as the runtime already did. Before, such an app was installed but got no BMW
+  menu entry and no update from the USB. The SDK check accepts only `=` and exact key names, like the CIC.
+- Bootstrap: an entry keeps its native start when the end of the `PluginApp` vtable is not found, and its background
+  threads stop once the entry is destroyed.
+- Runtime: `routes.ini` is read whole with sixteen long ids; six timers instead of four; a character outside the BMP
+  shows as one `?`.
+- Diagnosis SDK (`diag.h`): a deadline that ends inside a frame header no longer leaves the session out of step;
+  `cicfw_diag_query` refuses a null session or reply. Rebuild the app to get it.
+- `cfwtool tmpl` reports a failed write.
+- Host tests also run on Linux and macOS (test binaries without `.exe`, executable stubs).
+
 ## 0.9.5 — back after camera and PDC
 
 - An app comes back after the camera or PDC view also when the view moved the CIC to its main menu first. Its page is

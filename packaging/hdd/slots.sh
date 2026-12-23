@@ -1,4 +1,15 @@
 # Shared by the USB installer and the package worker.
+# ini_kv: normalise one "key = value ; comment" line already split at '=' into K and VAL,
+# as the runtime parser (plugin_ini.c) reads it: blanks around the key and before the
+# value are dropped, and so is a ';' or '#' comment. Trailing blanks and a CR are left to
+# the callers' own filters and to cfwtool tmpl. Only parameter expansion: no sed on the CIC.
+ini_kv() {
+ K=${K#"${K%%[! 	]*}"}
+ K=${K%%[ 	]*}
+ VAL=${VAL%%[;#]*}
+ VAL=${VAL#"${VAL%%[! 	]*}"}
+}
+
 inst() {
  if "$V" verify "$2" "$1"; then echo "SAME $2"; return 0; fi
  cp "$1" "$2.new" || { echo "CP_FAIL $2"; rm -f "$2.new"; return 1; }
@@ -35,6 +46,7 @@ NSLOT=0
 add_slot() {
  PID=; PNAME=; PMENU=
  while IFS='=' read K VAL; do
+  ini_kv
   case "$K" in
    id) PID=$VAL;;
    name) PNAME=$VAL;;

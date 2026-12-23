@@ -69,7 +69,7 @@ static CfRoute *route_of(void *context)
 static const char *route_target(const char *slot)
 {
     static char id[CF_ID_MAX];
-    static char buf[512];
+    static char buf[640]; /* 16 lines "Rnn=<id up to 31>" with CRLF: 592 */
     size_t n = strlen(slot);
     int fd, len;
     char *line;

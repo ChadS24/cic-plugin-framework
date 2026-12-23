@@ -66,7 +66,10 @@ unsigned cf_utf8_to_utf16(const char *s, unsigned short *out, unsigned cap)
                 c = ((c & 0x0f) << 12) | ((p[0] & 0x3fu) << 6) | (p[1] & 0x3f);
                 p += 2;
             } else {
+                /* Outside the BMP or malformed: one '?' for the whole sequence. */
                 c = '?';
+                while ((*p & 0xc0) == 0x80)
+                    ++p;
             }
         }
         out[n++] = (unsigned short)c;
@@ -196,7 +199,7 @@ static void rn_dtor(void *self) { (void)self; }
 
 /* Varios temporizadores a la vez: un Runnable falso por hueco. run() recibe el
  * objeto, así se sabe qué hueco se dispara. */
-#define CF_POST_SLOTS 4
+#define CF_POST_SLOTS 6 /* the runtime posts five different functions */
 static void (*g_post_fn[CF_POST_SLOTS])(void);
 static void *g_rn_object[CF_POST_SLOTS][1];
 static void *g_rn_vtable[5];

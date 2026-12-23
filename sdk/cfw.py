@@ -67,7 +67,11 @@ def validate_project(root, project):
     lock = json.loads((project / 'sdk.lock.json').read_text(encoding='utf-8'))
     if lock.get('sdk_sha256') != digest:
         raise ValueError('SDK lock mismatch; use the SDK that generated this project')
-    ini = configparser.ConfigParser(interpolation=None)
+    # Same dialect as the CIC parser (src/runtime/plugin_ini.c): '=' only, case-sensitive
+    # keys, ';' or '#' starts a comment anywhere in the line.
+    ini = configparser.ConfigParser(interpolation=None, delimiters=('=',), comment_prefixes=(';', '#'),
+                                    inline_comment_prefixes=(';', '#'), strict=False)
+    ini.optionxform = str
     ini.read(project / 'plugin.ini', encoding='utf-8')
     if not ini.has_section('plugin'):
         raise ValueError('plugin.ini needs [plugin]')
